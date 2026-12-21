@@ -109,7 +109,7 @@ public sealed class WorkerRenderCaptureTests
         var request = new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(),
             new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96);
         var actual = await new WorkerRenderCapture().CaptureAsync(request);
-        var referenceBytes = await CaptureBrowserReferencePngAsync(design.RootElement, 320, 160);
+        var referenceBytes = await CaptureBrowserReferenceAsync(design.RootElement, 320, 160);
         var actualImage = DecodeRgbaPng(actual.Bytes);
         var referenceImage = DecodeRgbaPng(referenceBytes);
 
@@ -120,7 +120,27 @@ public sealed class WorkerRenderCaptureTests
             "Text-region raster differs from pinned Chromium reference beyond 0.5% pixels with channel delta above 16/255.");
     }
 
-    private static async Task<byte[]> CaptureBrowserReferencePngAsync(JsonElement design, int width, int height)
+    [RendererBrowserFact]
+    public async Task MatchesConfiguredJpegBackgroundAgainstPinnedBrowserReference()
+    {
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 64, "height": 64, "unit": "px", "background": { "kind": "transparent" } },
+          "elements": [], "variables": [], "guides": []
+        }
+        """);
+        const string background = "#f3f1ed";
+        var result = await new WorkerRenderCapture().CaptureAsync(new RenderCaptureRequest(design.RootElement,
+            new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Jpeg, 96,
+            JpegBackground: background));
+        var reference = await CaptureBrowserReferenceAsync(design.RootElement, 64, 64, jpeg: true, jpegBackground: background);
+        Assert.Equal("image/jpeg", result.MediaType);
+        Assert.True(result.Bytes.AsSpan().SequenceEqual(reference), "Worker JPEG differs from the pinned browser reference using the configured background.");
+    }
+
+    private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
+        bool jpeg = false, string jpegBackground = "#ffffff")
     {
         var renderingRoot = Path.Combine(AppContext.BaseDirectory, "rendering");
         var manifestPath = Path.Combine(renderingRoot, "fonts", "manifest.json");
@@ -153,10 +173,12 @@ public sealed class WorkerRenderCaptureTests
         await page.AddScriptTagAsync(new PageAddScriptTagOptions { Path = Path.Combine(renderingRoot, "renderer.iife.js") });
         var ids = fonts.Select(font => font.Id).ToArray();
         await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,{}, {supportedFontIds:new Set(payload.fontIds),assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, fontIds = ids });
+        if (jpeg) await page.EvaluateAsync("color => { document.body.style.background = color; }", jpegBackground);
         return await page.ScreenshotAsync(new PageScreenshotOptions
         {
-            Type = ScreenshotType.Png,
-            OmitBackground = true,
+            Type = jpeg ? ScreenshotType.Jpeg : ScreenshotType.Png,
+            Quality = jpeg ? 90 : null,
+            OmitBackground = !jpeg,
             Scale = ScreenshotScale.Device,
             Clip = new Clip { X = 0, Y = 0, Width = width, Height = height },
             Animations = ScreenshotAnimations.Disabled,
