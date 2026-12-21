@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is authorized and active. B01 and B02 are verified: exact licensed fonts and coverage checks are in place, and a live browser review passed for the shared SVG renderer. B03 remains in progress; hosted capture reached Chromium but failed because the runner lacked a usable sandbox helper. The workflow now configures Playwright's downloaded helper with root ownership and setuid so the next run can exercise PDF/PNG/JPEG capture without disabling Chromium sandboxing.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is authorized and active. B01–B03 are verified: exact licensed fonts and coverage checks, live browser renderer review, and hosted sandboxed PDF/PNG/JPEG capture with inspected dimensions. B04 is in progress for readiness, timeout, network isolation and bounded file output.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03. Hosted run S0012-C20 started Chromium sandboxed and passed PNG/JPEG dimension checks. PDF inspection measured 25.0613 mm for the nominal 25.4 mm page when no trusted CSS `@page` size was supplied. The worker now emits the plan-required explicit `@page` size and sets `PreferCSSPageSize=true`; rerun the three-format capture and verify all dimensions. B03 remains in progress until capture passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
+Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. Implement and verify explicit font/image/layout readiness, a 30-second deadline, deny-by-default browser request handling, and a root-confined byte-capped output path. B05–B08 remain after B04.
 
 ## Phase 1 final acceptance
 
