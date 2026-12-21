@@ -107,7 +107,14 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
             peakScratchBytes = scratchPeakBytes,
             apiProbe = new { requestsPerSecond = 5, requestCount = apiLatencies.Count, p95Ms = Math.Round(apiP95Ms, 2), paths = new[] { "/health/live", "/api/v1/capabilities" } },
         };
-        output.WriteLine("DOCRESA_RENDER_BENCHMARK=" + JsonSerializer.Serialize(report));
+        var reportJson = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
+        output.WriteLine("DOCRESA_RENDER_BENCHMARK=" + reportJson);
+        var reportPath = Environment.GetEnvironmentVariable("DOCRESA_BENCH_REPORT_PATH");
+        if (!string.IsNullOrWhiteSpace(reportPath))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
+            await File.WriteAllTextAsync(reportPath, reportJson);
+        }
         Assert.True(processTreePeakKb > 0, "process_tree_rss_sampler_did_not_observe_test_host");
         Assert.True(processTreePeakKb <= 2 * 1024 * 1024, $"process_tree_rss_budget_exceeded_kb:{processTreePeakKb}");
         Assert.True(apiLatencies.Count >= 20, $"api_probe_sample_count_too_small:{apiLatencies.Count}");

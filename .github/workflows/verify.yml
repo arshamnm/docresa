@@ -2,6 +2,17 @@ name: Verify
 
 on:
   workflow_dispatch:
+    inputs:
+      renderer_benchmarks:
+        description: Run the 1/100/500 renderer benchmark suite
+        required: false
+        type: boolean
+        default: false
+      export_renderer_goldens:
+        description: Export candidate PNGs for manual review; does not update approved files
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -105,12 +116,30 @@ jobs:
       - name: Run local verification suite
         env:
           DOCRESA_RUN_RENDER_TESTS: "1"
-          DOCRESA_RUN_RENDER_BENCHMARKS: "1"
+          DOCRESA_RUN_RENDER_BENCHMARKS: ${{ inputs.renderer_benchmarks && '1' || '0' }}
           DOCRESA_BENCH_API: http://127.0.0.1:5080
           DOCRESA_BENCH_TMPDIR: ${{ runner.temp }}/docresa-render-benchmark
+          DOCRESA_BENCH_REPORT_PATH: ${{ runner.temp }}/docresa-render-benchmark/report.json
+          DOCRESA_RENDER_GOLDEN_OUTPUT_DIR: ${{ inputs.export_renderer_goldens && format('{0}/renderer-golden-candidates', runner.temp) || '' }}
         run: |
           mkdir -p "$DOCRESA_BENCH_TMPDIR"
           TMPDIR="$DOCRESA_BENCH_TMPDIR" pnpm verify
+      - name: Upload renderer golden candidates
+        if: always() && inputs.export_renderer_goldens
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: renderer-golden-candidates
+          path: ${{ runner.temp }}/renderer-golden-candidates
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload renderer benchmark report
+        if: always() && inputs.renderer_benchmarks
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: renderer-benchmark-report
+          path: ${{ runner.temp }}/docresa-render-benchmark/report.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Stop API, Worker and web services
         if: always()
         shell: bash

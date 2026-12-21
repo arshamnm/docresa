@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Text;
+using System.Security.Cryptography;
 using Docresa.Worker.Rendering;
 using Microsoft.Playwright;
 using Xunit;
@@ -118,6 +119,46 @@ public sealed class WorkerRenderCaptureTests
             "Full-page raster differs from pinned Chromium reference beyond 0.5% pixels with channel delta above 16/255.");
         Assert.True(ChangedPixelRatio(actualImage.Pixels, referenceImage.Pixels, 320, 160, 40, 40, 240, 80) <= 0.005,
             "Text-region raster differs from pinned Chromium reference beyond 0.5% pixels with channel delta above 16/255.");
+
+        var goldenDirectory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
+        var approvedDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../packages/renderer/fixtures/goldens"));
+        var fullGoldenPath = Path.Combine(approvedDirectory, "bidi-mixed-line.full.png");
+        var textGoldenPath = Path.Combine(approvedDirectory, "bidi-mixed-line.text.png");
+        if (!string.IsNullOrWhiteSpace(goldenDirectory))
+        {
+            Directory.CreateDirectory(goldenDirectory);
+            var textReference = await CaptureBrowserReferenceAsync(design.RootElement, 320, 160, clipX: 40, clipY: 40, clipWidth: 240, clipHeight: 80);
+            await File.WriteAllBytesAsync(Path.Combine(goldenDirectory, Path.GetFileName(fullGoldenPath)), referenceBytes);
+            await File.WriteAllBytesAsync(Path.Combine(goldenDirectory, Path.GetFileName(textGoldenPath)), textReference);
+            var manifest = new
+            {
+                fixture = "bidi-mixed-line",
+                source = "Pinned Chromium rendering the shared schema-v1 renderer bundle in a separate reference context",
+                width = 320,
+                height = 160,
+                textCrop = new { x = 40, y = 40, width = 240, height = 80 },
+                maximumPixelsOverChannelDelta16 = 0.005,
+                files = new[]
+                {
+                    new { path = Path.GetFileName(fullGoldenPath), sha256 = Convert.ToHexString(SHA256.HashData(referenceBytes)).ToLowerInvariant() },
+                    new { path = Path.GetFileName(textGoldenPath), sha256 = Convert.ToHexString(SHA256.HashData(textReference)).ToLowerInvariant() },
+                },
+            };
+            await File.WriteAllTextAsync(Path.Combine(goldenDirectory, "manifest.json"), JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        else
+        {
+            Assert.True(File.Exists(fullGoldenPath), $"approved_visual_golden_missing:{fullGoldenPath}");
+            Assert.True(File.Exists(textGoldenPath), $"approved_text_region_golden_missing:{textGoldenPath}");
+            var approvedFull = DecodeRgbaPng(await File.ReadAllBytesAsync(fullGoldenPath));
+            var approvedText = DecodeRgbaPng(await File.ReadAllBytesAsync(textGoldenPath));
+            Assert.Equal((320, 160), (approvedFull.Width, approvedFull.Height));
+            Assert.Equal((240, 80), (approvedText.Width, approvedText.Height));
+            Assert.True(ChangedPixelRatio(actualImage.Pixels, approvedFull.Pixels, 320, 160, 0, 0, 320, 160) <= 0.005,
+                "Worker raster differs from approved immutable full-page golden beyond 0.5% pixels with channel delta above 16/255.");
+            Assert.True(ChangedPixelRatio(CropRgba(actualImage.Pixels, 320, 40, 40, 240, 80), approvedText.Pixels, 240, 80, 0, 0, 240, 80) <= 0.005,
+                "Worker raster differs from approved immutable text-region golden beyond 0.5% pixels with channel delta above 16/255.");
+        }
     }
 
     [RendererBrowserFact]
@@ -140,7 +181,7 @@ public sealed class WorkerRenderCaptureTests
     }
 
     private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
-        bool jpeg = false, string jpegBackground = "#ffffff")
+        bool jpeg = false, string jpegBackground = "#ffffff", int clipX = 0, int clipY = 0, int? clipWidth = null, int? clipHeight = null)
     {
         var renderingRoot = Path.Combine(AppContext.BaseDirectory, "rendering");
         var manifestPath = Path.Combine(renderingRoot, "fonts", "manifest.json");
@@ -180,7 +221,7 @@ public sealed class WorkerRenderCaptureTests
             Quality = jpeg ? 90 : null,
             OmitBackground = !jpeg,
             Scale = ScreenshotScale.Device,
-            Clip = new Clip { X = 0, Y = 0, Width = width, Height = height },
+            Clip = new Clip { X = clipX, Y = clipY, Width = clipWidth ?? width, Height = clipHeight ?? height },
             Animations = ScreenshotAnimations.Disabled,
         });
     }
@@ -197,6 +238,14 @@ public sealed class WorkerRenderCaptureTests
             if (Enumerable.Range(0, 4).Any(channel => Math.Abs(left[start + channel] - right[start + channel]) > channelDelta)) changed++;
         }
         return changed / (double)(cropWidth * cropHeight);
+    }
+
+    private static byte[] CropRgba(byte[] pixels, int imageWidth, int x, int y, int width, int height)
+    {
+        var crop = new byte[checked(width * height * 4)];
+        for (var row = 0; row < height; row++)
+            Buffer.BlockCopy(pixels, ((y + row) * imageWidth + x) * 4, crop, row * width * 4, width * 4);
+        return crop;
     }
 
     private static (int Width, int Height, byte[] Pixels) DecodeRgbaPng(byte[] png)
