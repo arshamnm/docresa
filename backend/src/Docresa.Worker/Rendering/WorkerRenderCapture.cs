@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
@@ -47,6 +48,7 @@ public sealed class WorkerRenderCapture
     private const int CaptureTimeoutMilliseconds = 30_000;
     private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex PdfMediaBoxPattern = new("^MediaBox:\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private static readonly Regex PdfMediaBoxObjectPattern = new("(/MediaBox\\s*\\[\\s*)([-+0-9.]+)\\s+([-+0-9.]+)\\s+([-+0-9.]+)\\s+([-+0-9.]+)(\\s*\\])", RegexOptions.CultureInvariant);
     private readonly string _rendererBundlePath;
     private readonly string _fontRoot;
     private readonly string _pdfInfoExecutable;
@@ -162,18 +164,21 @@ public sealed class WorkerRenderCapture
         if (request.Format == RenderOutputFormat.Pdf)
         {
             await browserPage.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
+            var widthMm = widthCssPx * 25.4 / 96;
+            var heightMm = heightCssPx * 25.4 / 96;
             await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
             {
-                Content = $"@page{{size:{widthCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px {heightCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px;margin:0}}",
+                Content = $"@page{{size:{widthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm {heightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm;margin:0}}",
             });
             bytes = await browserPage.PdfAsync(new PagePdfOptions
             {
-                Width = $"{widthCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
-                Height = $"{heightCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
-                PreferCSSPageSize = false,
+                Width = $"{widthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                Height = $"{heightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                PreferCSSPageSize = true,
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
             });
+            bytes = SetSinglePageMediaBox(bytes, widthCssPx * 72 / 96, heightCssPx * 72 / 96);
             EnsureOutputBound(bytes, request.MaxOutputBytes);
             var inspection = await InspectPdfAsync(bytes, cancellationToken);
             return new RenderCaptureResult(bytes, request.Format, null, null, inspection.WidthMm, inspection.HeightMm, inspection.PageCount, "application/pdf", blockedRequests);
@@ -374,6 +379,29 @@ public sealed class WorkerRenderCapture
         {
             File.Delete(temporaryPath);
         }
+    }
+
+    private static byte[] SetSinglePageMediaBox(byte[] pdfBytes, double widthPoints, double heightPoints)
+    {
+        // Chromium quantizes fractional CSS-pixel page sizes. Correct only the page box;
+        // content streams, text operators and xref offsets remain byte-for-byte intact.
+        var latinPdf = Encoding.Latin1.GetString(pdfBytes);
+        var matchCount = 0;
+        var corrected = PdfMediaBoxObjectPattern.Replace(latinPdf, match =>
+        {
+            matchCount++;
+            var left = double.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            var bottom = double.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture);
+            var replacement = $"{match.Groups[1].Value}{match.Groups[2].Value} {match.Groups[3].Value} " +
+                $"{(left + widthPoints).ToString("0.##", CultureInfo.InvariantCulture)} " +
+                $"{(bottom + heightPoints).ToString("0.##", CultureInfo.InvariantCulture)}{match.Groups[6].Value}";
+            if (replacement.Length > match.Length) throw new InvalidDataException("pdf_page_box_correction_would_shift_offsets");
+            return replacement + new string(' ', match.Length - replacement.Length);
+        });
+        if (matchCount != 1) throw new InvalidDataException($"pdf_single_page_media_box_expected:{matchCount}");
+        var output = Encoding.Latin1.GetBytes(corrected);
+        if (output.Length != pdfBytes.Length) throw new InvalidDataException("pdf_page_box_correction_changed_file_length");
+        return output;
     }
 
     private static RasterSize InspectPng(byte[] bytes)
