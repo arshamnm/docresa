@@ -90,6 +90,33 @@ public sealed partial class DocresaOptionsValidator(IHostEnvironment environment
                 errors.Add("Storage.RootPath is required in Production.");
             }
 
+            if (string.IsNullOrWhiteSpace(options.Storage.TemporaryRootPath))
+            {
+                errors.Add("Storage.TemporaryRootPath is required in Production.");
+            }
+            else if (!Path.IsPathFullyQualified(options.Storage.TemporaryRootPath))
+            {
+                errors.Add("Storage.TemporaryRootPath must be absolute in Production.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(options.Storage.RootPath) && !Path.IsPathFullyQualified(options.Storage.RootPath))
+            {
+                errors.Add("Storage.RootPath must be absolute in Production.");
+            }
+            else if (Path.IsPathFullyQualified(options.Storage.RootPath)
+                && Path.IsPathFullyQualified(options.Storage.TemporaryRootPath))
+            {
+                var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Storage.RootPath));
+                var temporary = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.Storage.TemporaryRootPath));
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (root.Equals(temporary, comparison)
+                    || root.StartsWith(temporary + Path.DirectorySeparatorChar, comparison)
+                    || temporary.StartsWith(root + Path.DirectorySeparatorChar, comparison))
+                {
+                    errors.Add("Storage.RootPath and Storage.TemporaryRootPath must be separate.");
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(options.Identity.KeyRingPath))
             {
                 errors.Add("Identity.KeyRingPath is required in Production.");

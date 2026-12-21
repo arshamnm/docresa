@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "page": { "width": 210, "height": 297, "unit": "mm", "background": { "kind": "color", "color": "#ffffff" } },
+  "elements": [
+    { "kind": "text", "id": "10000000-0000-4000-a000-000000000001", "name": "عنوان فارسی", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 96, "transform": [1, 0, 0, 1, 12, 20], "segments": [{ "kind": "literal", "text": "سلام " }, { "kind": "variable", "variableId": "20000000-0000-4000-a000-000000000001" }], "fontId": "docresa-test-font", "fontSize": 32, "fontWeight": 400, "color": "#183f4a", "alignment": "start", "direction": "rtl", "lineHeight": 1.4, "wrap": "word", "overflow": "error" },
+    { "kind": "rectangle", "id": "10000000-0000-4000-a000-000000000002", "name": "پس‌زمینه کارت", "visible": true, "locked": false, "opacity": 0.8, "width": 520, "height": 320, "transform": [1, 0, 0, 1, 0, 0], "fill": "#d9edf0", "stroke": null, "strokeWidth": 0, "cornerRadius": 12 }
+  ],
+  "variables": [{ "id": "20000000-0000-4000-a000-000000000001", "key": "name", "label": "نام", "required": true, "defaultValue": null }],
+  "guides": [{ "axis": "x", "position": 24 }, { "axis": "y", "position": 36 }]
+}

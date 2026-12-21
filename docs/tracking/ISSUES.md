@@ -13,6 +13,19 @@
 - Next action: none.
 - Resolution: The upstream MIT source is pinned in `external/json-everything`, referenced from `Docresa.Infrastructure`, and built with the full solution. `dotnet list package --vulnerable` confirms no package dependency; see [S0007-C09](sessions/S0007.md#s0007-c09). The fee-conditioned prebuilt NuGet binary is not used.
 
+## ISS-0002 — PostgreSQL 17 cannot unpack in managed Docker daemon
+
+- State: open
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1A/A05, A12
+- First observed: [S0007-C13](sessions/S0007.md#s0007-c13)
+- Symptom and reproduction: Starting `postgres:17.5-alpine` via the managed Docker 29.9.2 daemon fails while unpacking `/usr/lib/llvm19` with `no space left on device`; retry after removing disposable workspace build output fails the same way.
+- Expected behavior: Start an isolated PostgreSQL 17 instance to apply the initial migration to an empty database and verify a real WorkerHeartbeat write.
+- Impact: A05 and the end-to-end A12 clean-start check cannot yet be verified; no database-backed success is claimed.
+- Next action: Obtain enough writable Docker daemon storage or another supported local PostgreSQL 17 runtime, then rerun the documented migration and heartbeat integration check.
+- Resolution: none.
+
 Append issues using this format and the next unused ID. Link the issue from its milestone/session; preserve resolved history.
 
 ```text

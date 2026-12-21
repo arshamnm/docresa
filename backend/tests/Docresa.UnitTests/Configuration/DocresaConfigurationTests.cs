@@ -89,6 +89,7 @@ public sealed class DocresaConfigurationTests
         var failures = result.Failures ?? Array.Empty<string>();
         Assert.Contains(failures, error => error.Contains("Database.ConnectionString", StringComparison.Ordinal));
         Assert.Contains(failures, error => error.Contains("Storage.RootPath", StringComparison.Ordinal));
+        Assert.Contains(failures, error => error.Contains("Storage.TemporaryRootPath", StringComparison.Ordinal));
         Assert.Contains(failures, error => error.Contains("Identity.KeyRingPath", StringComparison.Ordinal));
     }
 

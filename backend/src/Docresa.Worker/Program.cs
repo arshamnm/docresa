@@ -1,10 +1,19 @@
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Persistence;
+using Docresa.Infrastructure.Storage;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDocresaConfiguration();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
 builder.Services.AddDocresaPersistence(configuration.Database.ConnectionString);
+if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
+    && !string.IsNullOrWhiteSpace(configuration.Storage.TemporaryRootPath))
+{
+    builder.Services.AddDocresaPrivateStorage(
+        configuration.Storage.RootPath,
+        configuration.Storage.TemporaryRootPath,
+        (long)configuration.Limits.MinFreeStorageMiB * 1024 * 1024);
+}
 builder.Services.AddHostedService<WorkerHeartbeatService>();
 using var host = builder.Build();
 await host.RunAsync();

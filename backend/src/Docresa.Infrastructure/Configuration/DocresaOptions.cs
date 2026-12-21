@@ -126,6 +126,7 @@ public sealed class DatabaseSecrets
 public sealed class StorageSecrets
 {
     public string RootPath { get; set; } = string.Empty;
+    public string TemporaryRootPath { get; set; } = string.Empty;
 }
 
 public sealed class IdentitySecrets

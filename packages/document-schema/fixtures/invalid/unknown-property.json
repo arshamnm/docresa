@@ -1,0 +1,1 @@
+{ "schemaVersion": 1, "page": { "width": 10, "height": 10, "unit": "px", "background": { "kind": "transparent" } }, "elements": [], "variables": [], "guides": [], "customCss": "url(https://example.invalid)" }

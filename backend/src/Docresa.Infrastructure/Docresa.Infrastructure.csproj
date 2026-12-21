@@ -12,4 +12,7 @@
     <ProjectReference Include="../../../external/json-everything/src/JsonSchema/JsonSchema.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../../packages/document-schema/v1/document.schema.json" Link="document-schema/v1/document.schema.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

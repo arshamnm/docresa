@@ -12,5 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../../config/docresa.example.json" Link="config/docresa.example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="../../../packages/document-schema/v1/document.schema.json" Link="document-schema/v1/document.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../packages/document-schema/fixtures/**/*.json" Link="document-schema/fixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

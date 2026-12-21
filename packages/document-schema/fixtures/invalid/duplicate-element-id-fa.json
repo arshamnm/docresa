@@ -1,0 +1,4 @@
+{ "schemaVersion": 1, "page": { "width": 20, "height": 20, "unit": "px", "background": { "kind": "transparent" } }, "elements": [
+  { "kind": "rectangle", "id": "10000000-0000-4000-a000-000000000030", "name": "اول", "visible": true, "locked": false, "opacity": 1, "width": 4, "height": 4, "transform": [1, 0, 0, 1, 0, 0], "fill": "#ffffff", "stroke": null, "strokeWidth": 0, "cornerRadius": 0 },
+  { "kind": "ellipse", "id": "10000000-0000-4000-a000-000000000030", "name": "دوم", "visible": true, "locked": false, "opacity": 1, "width": 4, "height": 4, "transform": [1, 0, 0, 1, 4, 0], "fill": "#ffffff", "stroke": null, "strokeWidth": 0 }
+ ], "variables": [], "guides": [] }
