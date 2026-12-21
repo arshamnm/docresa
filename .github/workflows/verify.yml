@@ -9,6 +9,24 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      DOCRESA_TEST_CONNECTION_STRING: "Host=127.0.0.1;Port=5432;Database=docresa;Username=docresa;Password=docresa-ci-only"
+      DOCRESA_EF_CONNECTION_STRING: "Host=127.0.0.1;Port=5432;Database=docresa;Username=docresa;Password=docresa-ci-only"
+      DOCRESA_SECRETS_FILE: ${{ runner.temp }}/docresa-ci-secrets.json
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_DB: docresa
+          POSTGRES_USER: docresa
+          POSTGRES_PASSWORD: docresa-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U docresa -d docresa"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +45,33 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Restore .NET tools and packages
         run: dotnet tool restore && dotnet restore backend/Docresa.sln
+      - name: Create ephemeral service secrets
+        run: node scripts/create-ci-secrets.mjs
+      - name: Apply explicit EF migration
+        run: pnpm db:migrate
+      - name: Start API, Worker and web services
+        shell: bash
+        run: |
+          pnpm dev > "$RUNNER_TEMP/docresa-dev.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/docresa-dev.pid"
+      - name: Check liveness, readiness and same-origin API proxy
+        shell: bash
+        run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:5080/health/live >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:5080/health/live
+          curl --fail --silent http://127.0.0.1:5080/health/ready
+          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities
+      - name: Check PostgreSQL migration and WorkerHeartbeat integration
+        run: pnpm test:integration
       - name: Assert manual-only trigger
         run: pnpm workflow:check
       - name: Run local verification suite
         run: pnpm verify
+      - name: Stop API, Worker and web services
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/docresa-dev.pid" ]; then kill "$(cat "$RUNNER_TEMP/docresa-dev.pid")" || true; fi

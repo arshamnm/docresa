@@ -17,6 +17,7 @@
     "typecheck": "node scripts/verify.mjs typecheck",
     "build": "node scripts/verify.mjs build",
     "test": "node scripts/verify.mjs test",
+    "test:integration": "node scripts/verify.mjs integration",
     "verify": "node scripts/verify.mjs verify",
     "infra:up": "node scripts/database.mjs up",
     "infra:down": "node scripts/database.mjs down",

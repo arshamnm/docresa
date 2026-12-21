@@ -34,6 +34,13 @@ const tasks = {
     pnpmRun("--filter", "@docresa/document-schema", "run", "test");
     dotnetRun("test", "backend/tests/Docresa.UnitTests/Docresa.UnitTests.csproj", "--configuration", "Release");
   },
+  integration() {
+    if (!process.env.DOCRESA_TEST_CONNECTION_STRING) {
+      console.error("Set DOCRESA_TEST_CONNECTION_STRING to a dedicated PostgreSQL 17 test database before running integration tests.");
+      process.exit(2);
+    }
+    dotnetRun("test", "backend/tests/Docresa.IntegrationTests/Docresa.IntegrationTests.csproj", "--configuration", "Release");
+  },
   contract() {
     pnpmRun("contract:generate");
     run("git", ["diff", "--exit-code", "--", "docs/contracts/openapi.v1.json", "apps/web/src/api/generated.ts", "packages/document-schema/src/generated/document-v1.ts"]);
@@ -50,7 +57,7 @@ const tasks = {
 };
 
 if (!tasks[task]) {
-  console.error("Usage: node scripts/verify.mjs lint|typecheck|test|build|contract|workflow|tracking|verify");
+  console.error("Usage: node scripts/verify.mjs lint|typecheck|test|integration|build|contract|workflow|tracking|verify");
   process.exit(2);
 }
 
