@@ -4,6 +4,7 @@
     <RootNamespace>Docresa.Api</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />
     <ProjectReference Include="../Docresa.Infrastructure/Docresa.Infrastructure.csproj" />

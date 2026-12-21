@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A04, A06, and A07 are verified; A05 persistence/heartbeat is in progress because the managed Docker daemon cannot unpack PostgreSQL 17. The backend solution, schema adapters, shared fixture corpus, and filesystem unit checks pass. The web skeleton builds/lints/typechecks, the workspace lock is exact, and JsonSchema.Net is built from pinned MIT source. Migration execution, renderer feasibility, and product workflows remain unverified or unimplemented.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A04, A06–A08 are verified; A05 persistence/heartbeat remains in progress because the managed Docker daemon cannot unpack PostgreSQL 17; A09 is in progress. The backend solution, schema adapters, shared fixture corpus, filesystem unit checks, API contract and generated client checks pass. Migration execution, full-service startup, renderer feasibility, and product workflows remain unverified or unimplemented.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1A from A08 in [S0007](tracking/sessions/S0007.md): implement the API error/correlation/OpenAPI contract while keeping ISS-0002 open for later A05/A12 database verification. A06 storage and A07 schema validation are verified. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for frontend work.
+Continue authorized milestone 1A from A09 in [S0007](tracking/sessions/S0007.md): configure the single-origin local proxy and Compose full-service scaffold while keeping ISS-0002 open for later A05/A12 database verification. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for frontend work.
 
 ## Phase 1 final acceptance
 

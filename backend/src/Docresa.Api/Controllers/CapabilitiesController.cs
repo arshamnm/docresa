@@ -6,11 +6,19 @@ namespace Docresa.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/capabilities")]
+[Produces("application/json")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class CapabilitiesController(IOptions<DocresaOptions> options) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<CapabilitiesResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status401Unauthorized, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    [ProducesResponseType<Docresa.Api.Infrastructure.DocresaProblemDetails>(StatusCodes.Status500InternalServerError, "application/problem+json")]
     public ActionResult<CapabilitiesResponse> Get()
     {
         var settings = options.Value;

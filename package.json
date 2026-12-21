@@ -8,6 +8,8 @@
     "pnpm": ">=10.34.10 <11"
   },
   "scripts": {
-    "tracking:check": "node scripts/check-tracking.mjs"
+    "tracking:check": "node scripts/check-tracking.mjs",
+    "openapi:generate": "node scripts/generate-openapi.mjs",
+    "contract:generate": "pnpm --filter @docresa/document-schema run generate && pnpm openapi:generate && pnpm --filter @docresa/web run contract:types"
   }
 }

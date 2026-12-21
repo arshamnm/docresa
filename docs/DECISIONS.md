@@ -40,6 +40,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 
   Status note: this describes the authorization state when S0005 was recorded. The user's instruction to read and act on [INITIATE.md](prompts/INITIATE.md) subsequently authorized milestone 1A only; see [S0006](tracking/sessions/S0006.md). This does not alter the visual design decision or authorize a later milestone.
 
+
+## DEC-0006 — Keep TypeScript within the OpenAPI generator peer range
+
+- Date: 2026-12-21
+- Status: active
+- Source: A08 exact tool compatibility review in [S0007](tracking/sessions/S0007.md).
+- Decision: Pin TypeScript 5.9.3 in the web and document-schema workspaces while using `openapi-typescript` 7.13.0.
+- Reason: The generator declares a TypeScript `^5.x` peer range. TypeScript 6.0.3 was outside that declared range even though it was accepted by the Next/ESLint toolchain.
+- Consequences: Regenerate and typecheck both document schema types and REST client types after the downgrade; keep exact package pins and the workspace lock in sync.
+- Evidence: [S0007-C21](tracking/sessions/S0007.md#s0007-c21), locked install and successful generator/typecheck checks.
+
 ## New decision format
 
 ## DEC-0005 — Build JsonSchema.Net from MIT source

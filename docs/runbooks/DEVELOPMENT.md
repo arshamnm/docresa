@@ -10,7 +10,7 @@ Version resolution date: 2026-12-21. Use the exact versions below; do not instal
 | pnpm | 10.34.10 | Latest 10.x registry release on resolution date; `packageManager` pins it. | MIT. |
 | Next.js | 16.5.3 | Latest stable 16.x registry release on resolution date; package declares Node `>=20.9.0`, compatible with Node 24. | MIT. |
 | React / React DOM | 19.3.1 | Latest stable 19.x registry release; within Next.js 16 peer range. | MIT. |
-| TypeScript | 6.0.3 | Latest stable release compatible with `eslint-config-next` 16.5.3's `<6.1.0` peer range. | Apache-2.0. |
+| TypeScript | 5.9.3 | Pinned because the required `openapi-typescript` 7.13.0 generator declares a TypeScript 5 peer; also supported by the pinned Next/ESLint toolchain. | Apache-2.0. |
 | ESLint | 10.17.0 | Latest registry release; supported by `typescript-eslint` 8.76.0. | MIT. |
 | `@next/eslint-plugin-next` | 16.5.3 | Same patch as Next.js; use directly with flat ESLint config to avoid stale transitive ESLint 9 peer declarations. | MIT. |
 | `typescript-eslint` | 8.76.0 | Declares ESLint `^8.57 || ^9 || ^10` and TypeScript `<6.1.0`. | MIT. |
@@ -77,3 +77,7 @@ The secret file must provide both `Storage.RootPath` and `Storage.TemporaryRootP
 ### Document schema v1
 
 The source of truth is `packages/document-schema/v1/document.schema.json` (draft 2020-12). Regenerate the TypeScript discriminated union with `pnpm --filter @docresa/document-schema run generate`, then run its `typecheck` and `test` scripts. AJV applies the schema and semantic checks; the backend adapter uses the pinned source-built JsonSchema.Net validator plus the same semantic checks. Both consume `packages/document-schema/fixtures/valid` and `fixtures/invalid`, including Farsi and English examples. Production callers supply their supported font IDs and ready asset IDs; the adapters do not claim unimplemented fonts or assets.
+
+### HTTP API and generated client
+
+Build the API in Release, then run `pnpm contract:generate`. The command regenerates document-schema TypeScript, starts the API privately in Development using checked-in non-secret defaults, exports a normalized OpenAPI 3.1 snapshot to `docs/contracts/openapi.v1.json`, and regenerates `apps/web/src/api/generated.ts`. The TypeScript `api` wrapper in `apps/web/src/api/client.ts` uses `openapi-fetch`, same-origin credentials and `no-store`. Production does not map the OpenAPI route. Re-run `pnpm --filter @docresa/web run typecheck` after generation.
