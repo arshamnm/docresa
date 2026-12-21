@@ -33,6 +33,41 @@ public sealed class WorkerRenderCaptureTests
     }
 
     [RendererBrowserFact]
+    public async Task CapturesA4AndCustomPagesAtEverySupportedRasterDpi()
+    {
+        var capture = new WorkerRenderCapture();
+        var pages = new[]
+        {
+            (Width: 210d, Height: 297d, Unit: "mm", Pixels: new[] { (794, 1123), (1240, 1754), (2480, 3508) }),
+            (Width: 203.2d, Height: 152.4d, Unit: "mm", Pixels: new[] { (768, 576), (1200, 900), (2400, 1800) }),
+            (Width: 640d, Height: 480d, Unit: "px", Pixels: new[] { (640, 480), (1000, 750), (2000, 1500) }),
+        };
+        var dpis = new[] { 96, 150, 300 };
+        foreach (var page in pages)
+        {
+            using var design = JsonDocument.Parse($"""
+            {{
+              "schemaVersion": 1,
+              "page": {{ "width": {page.Width}, "height": {page.Height}, "unit": "{page.Unit}", "background": {{ "kind": "transparent" }} }},
+              "elements": [], "variables": [], "guides": []
+            }}
+            """);
+            foreach (var (dpi, index) in dpis.Select((value, index) => (value, index)))
+            {
+                var output = await capture.CaptureAsync(new RenderCaptureRequest(design.RootElement,
+                    new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, dpi));
+                Assert.Equal(page.Pixels[index], (output.PixelWidth, output.PixelHeight));
+            }
+            var pdf = await capture.CaptureAsync(new RenderCaptureRequest(design.RootElement,
+                new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Pdf, 96));
+            var widthMm = page.Unit == "mm" ? page.Width : page.Width * 25.4 / 96;
+            var heightMm = page.Unit == "mm" ? page.Height : page.Height * 25.4 / 96;
+            Assert.InRange(Math.Abs(pdf.PhysicalWidthMm!.Value - widthMm), 0, 0.1);
+            Assert.InRange(Math.Abs(pdf.PhysicalHeightMm!.Value - heightMm), 0, 0.1);
+        }
+    }
+
+    [RendererBrowserFact]
     public async Task CapturesPngJpegAndSinglePagePdfWithInspectedDimensions()
     {
         using var design = JsonDocument.Parse("""
