@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04 are verified. B05 has synthetic section 6.3 fixture records, overflow-error enforcement, mixed-script PDF text extraction and exact A4/custom raster dimensions at 96/150/300 DPI. Chromium page-box quantization produced A4 sizes outside the 0.1 mm tolerance; a byte-length-preserving MediaBox correction is in progress, with hosted validation pending. Goldens, transparency/JPEG and manual shaping evidence remain after that.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04 are verified. B05 has synthetic section 6.3 fixture records, overflow-error enforcement, selectable mixed-script PDF fragments, exact A4/custom raster dimensions at 96/150/300 DPI, and physical PDF page sizes validated in hosted run `50909597724`. A byte-length-preserving single-page MediaBox adjustment handles Chromium's fractional CSS-pixel quantization. Full/text-region golden comparisons, pixel-level transparency/JPEG checks, manual shaping review, B06 interaction, B07 benchmarks and B08 ADR remain.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B05. Hosted runs confirmed exact raster dimensions across A4/custom mm/px at 96/150/300 DPI and selectable PDF text. Chromium's A4 MediaBox quantization misses the required 0.1 mm tolerance. A bounded MediaBox correction now changes only the single page's box, retains byte length/content streams and targets 0.01-point precision; run the hosted suite to verify physical size and text extraction. Then expand full/text-region goldens and transparency/JPEG checks; keep the plan tolerance and perform manual bidi review before B06.
+Continue authorized milestone 1B with B05. Run `50909597724` passed exact raster dimensions across A4/custom mm/px at 96/150/300 DPI, PDF MediaBox dimensions within 0.1 mm using the bounded single-page correction, and selectable Latin/Persian text fragments. Next add controlled complete-page and text-region goldens and pixel-level transparent PNG/JPEG-background checks. Preserve the tolerance and perform manual bidi/shaping review before B06.
 
 ## Phase 1 final acceptance
 
