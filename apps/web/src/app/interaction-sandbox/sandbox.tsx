@@ -97,11 +97,11 @@ export default function InteractionSandbox() {
           <p>محورهای سند همیشه چپ به راست‌اند؛ زوم فقط روی نمای بوم اعمال می‌شود.</p>
         </div>
         <div className="sandbox-actions">
-          <button type="button" onClick={group} disabled={selectedIds.length < 2}>گروه‌بندی</button>
-          <button type="button" onClick={ungroup}>بازکردن گروه‌ها</button>
-          <button type="button" onClick={() => setZoom(value => clampZoom(value, -0.25))}>− زوم</button>
-          <output aria-label="Zoom level">{Math.round(zoom * 100)}%</output>
-          <button type="button" onClick={() => setZoom(value => clampZoom(value, 0.25))}>+ زوم</button>
+          <button type="button" data-testid="group-elements" onClick={group} disabled={selectedIds.length < 2}>گروه‌بندی</button>
+          <button type="button" data-testid="ungroup-elements" onClick={ungroup}>بازکردن گروه‌ها</button>
+          <button type="button" data-testid="zoom-out" onClick={() => setZoom(value => clampZoom(value, -0.25))}>− زوم</button>
+          <output aria-label="Zoom level" data-testid="zoom-level">{Math.round(zoom * 100)}%</output>
+          <button type="button" data-testid="zoom-in" onClick={() => setZoom(value => clampZoom(value, 0.25))}>+ زوم</button>
         </div>
       </header>
       <section className="sandbox-workspace" aria-label="Document interaction workspace">
@@ -139,7 +139,7 @@ export default function InteractionSandbox() {
           selectableTargets={[".sandbox-stage .interaction-item"]}
           selectByClick
           selectFromInside={false}
-          continueSelect
+          continueSelect={false}
           toggleContinueSelect="shift"
           onSelectEnd={event => setSelectedIds([...new Set(event.selected.map(targetElement => (targetElement as HTMLElement).dataset.elementId).filter((id): id is string => Boolean(id)))])}
         />
