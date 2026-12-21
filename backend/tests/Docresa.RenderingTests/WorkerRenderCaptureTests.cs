@@ -156,7 +156,7 @@ public sealed class WorkerRenderCaptureTests
         return await page.ScreenshotAsync(new PageScreenshotOptions
         {
             Type = ScreenshotType.Png,
-            OmitBackground = false,
+            OmitBackground = true,
             Scale = ScreenshotScale.Device,
             Clip = new Clip { X = 0, Y = 0, Width = width, Height = height },
             Animations = ScreenshotAnimations.Disabled,
