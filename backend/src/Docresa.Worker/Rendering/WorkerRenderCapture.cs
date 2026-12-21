@@ -82,11 +82,15 @@ public sealed class WorkerRenderCapture
             ChromiumSandbox = true,
             Timeout = request.TimeoutMilliseconds,
         });
-        var deviceScaleFactor = request.Format is RenderOutputFormat.Pdf ? 1f : request.Dpi / 96f;
+        var isPdf = request.Format is RenderOutputFormat.Pdf;
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
-            ViewportSize = new ViewportSize { Width = (int)Math.Ceiling(widthCssPx), Height = (int)Math.Ceiling(heightCssPx) },
-            DeviceScaleFactor = deviceScaleFactor,
+            ViewportSize = new ViewportSize
+            {
+                Width = isPdf ? (int)Math.Ceiling(widthCssPx) : widthPx,
+                Height = isPdf ? (int)Math.Ceiling(heightCssPx) : heightPx,
+            },
+            DeviceScaleFactor = 1,
             AcceptDownloads = false,
             ServiceWorkers = ServiceWorkerPolicy.Block,
         });
@@ -140,12 +144,14 @@ public sealed class WorkerRenderCapture
             assets = assetPayload,
             pageWidthPx = widthCssPx,
             pageHeightPx = heightCssPx,
+            rasterWidthPx = widthPx,
+            rasterHeightPx = heightPx,
             jpegBackground = request.JpegBackground,
             format = request.Format.ToString().ToLowerInvariant(),
         };
         try
         {
-            await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),assets:resolver}); const host=document.getElementById('render-root'); host.replaceChildren(result.svg); host.style.width=`${payload.pageWidthPx}px`; host.style.height=`${payload.pageHeightPx}px`; document.body.style.width=`${payload.pageWidthPx}px`; document.body.style.height=`${payload.pageHeightPx}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const fontId of payload.fontIds) await document.fonts.load(`16px \"${fontId}\"`); for (const image of host.querySelectorAll('image')) if (image.decode) await image.decode(); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); if (document.fonts.status !== 'loaded' || [...host.querySelectorAll('image')].some(image => !image.complete || image.naturalWidth === 0)) throw new Error('renderer_not_ready'); for (const block of host.querySelectorAll('[data-overflow-policy=error]')) if (block.scrollWidth > block.clientWidth || block.scrollHeight > block.clientHeight) throw new Error('text_overflow'); return true; }", payload);
+            await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),assets:resolver}); const host=document.getElementById('render-root'); const renderWidth=payload.format==='pdf'?payload.pageWidthPx:payload.rasterWidthPx; const renderHeight=payload.format==='pdf'?payload.pageHeightPx:payload.rasterHeightPx; host.replaceChildren(result.svg); host.style.width=`${renderWidth}px`; host.style.height=`${renderHeight}px`; document.body.style.width=`${renderWidth}px`; document.body.style.height=`${renderHeight}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const fontId of payload.fontIds) await document.fonts.load(`16px \"${fontId}\"`); for (const image of host.querySelectorAll('image')) if (image.decode) await image.decode(); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); if (document.fonts.status !== 'loaded' || [...host.querySelectorAll('image')].some(image => !image.complete || image.naturalWidth === 0)) throw new Error('renderer_not_ready'); for (const block of host.querySelectorAll('[data-overflow-policy=error]')) if (block.scrollWidth > block.clientWidth || block.scrollHeight > block.clientHeight) throw new Error('text_overflow'); return true; }", payload);
         }
         catch (PlaywrightException exception) when (blockedRequests > 0)
         {
@@ -181,7 +187,7 @@ public sealed class WorkerRenderCapture
             Quality = request.Format == RenderOutputFormat.Jpeg ? 90 : null,
             OmitBackground = request.Format == RenderOutputFormat.Png,
             Scale = ScreenshotScale.Device,
-            Clip = new Clip { X = 0, Y = 0, Width = (float)Math.Ceiling(widthCssPx), Height = (float)Math.Ceiling(heightCssPx) },
+            Clip = new Clip { X = 0, Y = 0, Width = widthPx, Height = heightPx },
             Animations = ScreenshotAnimations.Disabled,
         });
         EnsureOutputBound(bytes, request.MaxOutputBytes);
