@@ -90,6 +90,8 @@ jobs:
           sudo chown root:root "$sandbox"
           sudo chmod 4755 "$sandbox"
           test -u "$sandbox"
+          echo "CHROME_DEVEL_SANDBOX=$sandbox" >> "$GITHUB_ENV"
+          ls -l "$sandbox"
       - name: Assert manual-only trigger
         run: pnpm workflow:check
       - name: Run local verification suite

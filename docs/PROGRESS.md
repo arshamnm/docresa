@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03. Hosted run S0012-C16 passed liveness, readiness, database integration and browser/PDF tool installation, then failed when Chromium reported `No usable sandbox!`. The workflow now configures the downloaded sandbox helper. Rerun the manual workflow and verify actual PDF/PNG/JPEG output; B03 remains in progress until that passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
+Continue authorized milestone 1B with B03. Hosted run S0012-C18 passed liveness, readiness, database integration and browser/PDF preparation, then failed when Chromium reported `No usable sandbox!`. The workflow now exports the root-owned/setuid helper path through `CHROME_DEVEL_SANDBOX`; rerun and verify actual PDF/PNG/JPEG output. B03 remains in progress until capture passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
 
 ## Phase 1 final acceptance
 
