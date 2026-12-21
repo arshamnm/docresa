@@ -164,14 +164,17 @@ public sealed class WorkerRenderCapture
             await browserPage.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
             var widthMm = widthCssPx * 25.4 / 96;
             var heightMm = heightCssPx * 25.4 / 96;
+            const double chromiumPdfMmCompensation = 0.12;
+            var pdfWidthMm = widthMm + chromiumPdfMmCompensation;
+            var pdfHeightMm = heightMm + chromiumPdfMmCompensation;
             await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
             {
-                Content = $"@page{{size:{widthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm {heightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm;margin:0}}",
+                Content = $"@page{{size:{pdfWidthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm {pdfHeightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm;margin:0}}",
             });
             bytes = await browserPage.PdfAsync(new PagePdfOptions
             {
-                Width = $"{widthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
-                Height = $"{heightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                Width = $"{pdfWidthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                Height = $"{pdfHeightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
                 PreferCSSPageSize = true,
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
