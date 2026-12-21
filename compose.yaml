@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: docresa
+      POSTGRES_USER: docresa
+      POSTGRES_PASSWORD: ${DOCRESA_LOCAL_DB_PASSWORD:?Set DOCRESA_LOCAL_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - docresa-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docresa -d docresa"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  docresa-db:

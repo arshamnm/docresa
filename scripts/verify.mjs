@@ -1,0 +1,57 @@
+import { spawnSync } from "node:child_process";
+
+const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+const dotnet = process.env.DOTNET ?? (process.platform === "win32" ? "dotnet.exe" : "dotnet");
+
+function run(command, args, cwd = process.cwd()) {
+  const result = spawnSync(command, args, { cwd, stdio: "inherit", shell: false, env: process.env });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+function pnpmRun(...args) {
+  run(pnpm, args);
+}
+
+function dotnetRun(...args) {
+  run(dotnet, args);
+}
+
+const [task] = process.argv.slice(2);
+const tasks = {
+  lint() {
+    pnpmRun("--filter", "@docresa/web", "run", "lint");
+  },
+  typecheck() {
+    pnpmRun("--filter", "@docresa/document-schema", "run", "typecheck");
+    pnpmRun("--filter", "@docresa/web", "run", "typecheck");
+  },
+  build() {
+    dotnetRun("build", "backend/Docresa.sln", "--configuration", "Release");
+    pnpmRun("--filter", "@docresa/web", "run", "build");
+  },
+  test() {
+    pnpmRun("--filter", "@docresa/document-schema", "run", "test");
+    dotnetRun("test", "backend/tests/Docresa.UnitTests/Docresa.UnitTests.csproj", "--configuration", "Release");
+  },
+  contract() {
+    pnpmRun("contract:generate");
+    run("git", ["diff", "--exit-code", "--", "docs/contracts/openapi.v1.json", "apps/web/src/api/generated.ts", "packages/document-schema/src/generated/document-v1.ts"]);
+  },
+  workflow() {
+    run(process.execPath, ["scripts/check-workflow-triggers.mjs"]);
+  },
+  tracking() {
+    pnpmRun("tracking:check");
+  },
+  verify() {
+    for (const name of ["lint", "typecheck", "test", "build", "contract", "workflow", "tracking"]) tasks[name]();
+  },
+};
+
+if (!tasks[task]) {
+  console.error("Usage: node scripts/verify.mjs lint|typecheck|test|build|contract|workflow|tracking|verify");
+  process.exit(2);
+}
+
+tasks[task]();

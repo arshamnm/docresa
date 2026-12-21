@@ -4,9 +4,11 @@ Docresa is planned as a web app for creating reusable, single-page documents and
 
 ## Project status
 
-Milestone 1A (reproducible foundation) is authorized and in progress. The repository baseline at initiation contained the Phase 1 plans, frontend brief, design references, development tracker, and its Node consistency checker. It did not contain application source, dependency manifests or lockfiles, migrations, application tests, or a runnable product. No product behavior or test result is claimed by this baseline.
+Phase 1 milestone 1A is active under the user's authorization to continue through milestones 1A–1H. A01–A04 and A06–A11 are verified. A05 and A12 are blocked pending real PostgreSQL migration/heartbeat evidence because the managed Docker daemon cannot unpack PostgreSQL 17. See [docs/PROGRESS.md](docs/PROGRESS.md), the [1A milestone record](docs/tracking/milestones/1A.md), and [session S0008](docs/tracking/sessions/S0008.md) for current checks and limits.
 
-Track current status in [docs/PROGRESS.md](docs/PROGRESS.md). The [milestone records](docs/tracking/milestones/) own task status; [session records](docs/tracking/sessions/) contain actual authorization, work, and check evidence. Read [AGENTS.md](AGENTS.md) and the [tracking workflow](docs/tracking/README.md) before implementation.
+The implementation work includes the Next.js web scaffold, .NET API and Worker, PostgreSQL/Identity migration code, private file storage, document schema adapters, generated OpenAPI/client types, and unit/integration test scaffolds. The complete product workflows and rendering remain unfinished.
+
+Read [AGENTS.md](AGENTS.md) and the [tracking workflow](docs/tracking/README.md) before continuing implementation. The standing authorization does not extend beyond Phase 1.
 
 ## Product and technical constraints
 
@@ -15,7 +17,7 @@ Track current status in [docs/PROGRESS.md](docs/PROGRESS.md). The [milestone rec
 - CI is manual-only (`workflow_dispatch`); do not add push, pull-request, or scheduled triggers.
 - The selected Direction A (مسیر الف) gallery and editor in [docs/ui_design](docs/ui_design/README.md) are the approved visual references. The frontend brief and implementation specification define behavior and scope.
 - Phase 1 uses the specified Next.js/TypeScript web app, .NET API and worker, PostgreSQL, and private filesystem architecture. Renderer and editor-interaction choices remain subject to the 1B evidence gate.
-- Do not scaffold later phases or start a milestone without its explicit authorization.
+- Do not scaffold work beyond the authorized Phase 1 scope; honor predecessor gates and keep blockers explicit.
 
 See [the development plan](docs/plans/Docresa_Development_Plan.md), [Phase 1 implementation specification](docs/plans/Docresa_Phase_1_Implementation_Plan.md), and [frontend brief](docs/plans/Docresa_Phase_1_Frontend_Brief.md) for complete requirements.
 

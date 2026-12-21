@@ -40,7 +40,21 @@ Version resolution date: 2026-12-21. Use the exact versions below; do not instal
 
 ## Local setup
 
-Install the pinned Node.js and .NET SDK versions, Docker Engine with Compose v2, and Git. Activate Node 24.24.0 with the version manager used on the host. Run `corepack enable` only if the installed Node distribution supplies Corepack; otherwise install pnpm 10.34.10 using the official pnpm installation instructions. Then use `pnpm install --frozen-lockfile` from the repository root. Backend commands use the pinned SDK selected by `global.json`; PostgreSQL runs from the repository Compose file once A09 is implemented.
+Install the pinned Node.js and .NET SDK versions, Docker Engine with Compose v2, and Git. Activate Node 24.24.0 with the version manager used on the host. Run `corepack enable` only if the installed Node distribution supplies Corepack; otherwise install pnpm 10.34.10 using the official pnpm installation instructions. Then use `pnpm install --frozen-lockfile` from the repository root. Backend commands use the pinned SDK selected by `global.json`; PostgreSQL 17 is configured in the repository Compose file. Runtime availability depends on writable Docker daemon storage.
+
+The cross-platform root commands use a Node.js process runner instead of shell-specific chaining:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm contract:check
+pnpm verify
+```
+
+`pnpm test` runs the document-schema tests and backend unit tests. Database-backed integration tests require a dedicated PostgreSQL 17 database and the explicit `DOCRESA_TEST_CONNECTION_STRING`; run those with the commands in the PostgreSQL section below. `pnpm verify` runs lint, typecheck, those unit tests, the Release solution/web build, and contract regeneration with a clean-diff assertion. `pnpm contract:generate` is available when intentionally updating the checked-in contract outputs.
 
 The checked-in non-secret defaults are `config/docresa.example.json`. `config/docresa.development.example.json` is the optional local-origin overlay (`http://localhost:3000`); use it via `DOCRESA_ENV_CONFIG_FILE` during development. Optional private non-secret overrides are identified by `DOCRESA_CONFIG_FILE`. Secret paths are identified only by `DOCRESA_SECRETS_FILE`; database, storage, Identity key-ring, and SMTP sections are rejected from the non-secret files. Config file contents are strict JSON with unknown keys rejected. Configuration values are not taken from environment variables. Filesystem, database, and key-ring values are required in Production. SMTP is required there when confirmation or recovery is enabled. The local profile disables recovery and requires no fake email adapter.
 
@@ -81,3 +95,13 @@ The source of truth is `packages/document-schema/v1/document.schema.json` (draft
 ### HTTP API and generated client
 
 Build the API in Release, then run `pnpm contract:generate`. The command regenerates document-schema TypeScript, starts the API privately in Development using checked-in non-secret defaults, exports a normalized OpenAPI 3.1 snapshot to `docs/contracts/openapi.v1.json`, and regenerates `apps/web/src/api/generated.ts`. The TypeScript `api` wrapper in `apps/web/src/api/client.ts` uses `openapi-fetch`, same-origin credentials and `no-store`. Production does not map the OpenAPI route. Re-run `pnpm --filter @docresa/web run typecheck` after generation.
+
+### Local service startup and one-origin API proxy
+
+The database is the only Compose service for local development. Start it with `pnpm infra:up` after copying `.env.example` to `.env` and setting a local database password. The PostgreSQL port is bound to loopback. Copy `config/docresa.secrets.example.json` to the ignored `config/secrets.local.json`, replace the password and both separate absolute storage roots, then set `DOCRESA_SECRETS_FILE` to that path in the shell used for the API, Worker, and migration command.
+
+Apply the schema explicitly with `pnpm db:migrate`; this command reads the connection string from the private secrets file for EF tooling and never prints it. Then `pnpm dev` starts the API on `127.0.0.1:5080`, the Worker, and Next.js on `127.0.0.1:3000`. Next rewrites browser `/api/*` requests to the API, so the browser stays on one origin. It does not rewrite API paths in production.
+
+Open `http://localhost:3000/dev/api-check` in Development to see a real request to `/api/v1/capabilities` and its HTTP/config-version result. The route returns not-found outside Development. The check does not substitute sample data or prove database readiness. `/health/live` reports process liveness; `/health/ready` returns only a generic healthy/unhealthy status and remains unhealthy until the database is available and migrated.
+
+Stop local processes with Ctrl+C. Stop PostgreSQL with `pnpm infra:down`; its named data volume remains for the next local start.
