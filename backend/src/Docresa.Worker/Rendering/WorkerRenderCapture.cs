@@ -162,18 +162,14 @@ public sealed class WorkerRenderCapture
         if (request.Format == RenderOutputFormat.Pdf)
         {
             await browserPage.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
-            var widthPoints = widthCssPx * 72 / 96;
-            var heightPoints = heightCssPx * 72 / 96;
             await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
             {
-                Content = $"@page{{size:{widthPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt {heightPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt;margin:0}}",
+                Content = $"@page{{size:{widthCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px {heightCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px;margin:0}}",
             });
-            var widthInches = widthPoints / 72;
-            var heightInches = heightPoints / 72;
             bytes = await browserPage.PdfAsync(new PagePdfOptions
             {
-                Width = $"{widthInches.ToString("0.########", CultureInfo.InvariantCulture)}in",
-                Height = $"{heightInches.ToString("0.########", CultureInfo.InvariantCulture)}in",
+                Width = $"{widthCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
+                Height = $"{heightCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
                 PreferCSSPageSize = true,
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
