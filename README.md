@@ -4,7 +4,7 @@ Docresa is planned as a web app for creating reusable, single-page documents and
 
 ## Project status
 
-Phase 1 milestone 1A is active under the user's authorization to continue through milestones 1A–1H. A01–A04 and A06–A11 are verified. A05 and A12 are blocked pending real PostgreSQL migration/heartbeat evidence because the managed Docker daemon cannot unpack PostgreSQL 17. See [docs/PROGRESS.md](docs/PROGRESS.md), the [1A milestone record](docs/tracking/milestones/1A.md), and [session S0008](docs/tracking/sessions/S0008.md) for current checks and limits.
+Phase 1 milestone 1A is active under the user's authorization to continue through milestones 1A–1H. A01–A04 and A06–A10 are verified. A11 needs a successful remote manual workflow run; its first run exposed a setup-order issue that is fixed locally. A05 and A12 are blocked pending real PostgreSQL migration/heartbeat evidence because the managed Docker daemon cannot unpack PostgreSQL 17. See [docs/PROGRESS.md](docs/PROGRESS.md), the [1A milestone record](docs/tracking/milestones/1A.md), and [session S0009](docs/tracking/sessions/S0009.md) for current checks and limits.
 
 The implementation work includes the Next.js web scaffold, .NET API and Worker, PostgreSQL/Identity migration code, private file storage, document schema adapters, generated OpenAPI/client types, and unit/integration test scaffolds. The complete product workflows and rendering remain unfinished.
 
