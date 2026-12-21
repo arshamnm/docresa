@@ -85,6 +85,11 @@ jobs:
           pnpm --filter @docresa/renderer run build
           dotnet build backend/tests/Docresa.RenderingTests/Docresa.RenderingTests.csproj --configuration Release
           pwsh backend/tests/Docresa.RenderingTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+          sandbox=$(find "$HOME/.cache/ms-playwright" -type f \( -name chrome_sandbox -o -name chrome-sandbox \) -print -quit)
+          if [ -z "$sandbox" ]; then echo "Playwright Chromium sandbox helper was not found"; find "$HOME/.cache/ms-playwright" -type f -maxdepth 5 | head -100; exit 1; fi
+          sudo chown root:root "$sandbox"
+          sudo chmod 4755 "$sandbox"
+          test -u "$sandbox"
       - name: Assert manual-only trigger
         run: pnpm workflow:check
       - name: Run local verification suite

@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is now authorized and active; B01 is in progress, beginning with exact document fonts, licenses, glyph/weight coverage and reference layouts. No rendering or benchmark pass is claimed yet.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is authorized and active. B01 and B02 are verified: exact licensed fonts and coverage checks are in place, and a live browser review passed for the shared SVG renderer. B03 remains in progress; hosted capture reached Chromium but failed because the runner lacked a usable sandbox helper. The workflow now configures Playwright's downloaded helper with root ownership and setuid so the next run can exercise PDF/PNG/JPEG capture without disabling Chromium sandboxing.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03. Hosted run S0012-C14 confirms the renderer is now built before services start; API liveness passes, but readiness fails before capture. The workflow is being updated to print service logs on readiness/proxy failure. Resolve that cause and rerun to exercise actual PDF/PNG/JPEG output. Local browser capture is explicitly skipped because Playwright Chromium is unavailable to the shell. Chromium's shell sandbox startup failed in this managed environment (S0012-C06) and remains an item for B04.
+Continue authorized milestone 1B with B03. Hosted run S0012-C16 passed liveness, readiness, database integration and browser/PDF tool installation, then failed when Chromium reported `No usable sandbox!`. The workflow now configures the downloaded sandbox helper. Rerun the manual workflow and verify actual PDF/PNG/JPEG output; B03 remains in progress until that passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
 
 ## Phase 1 final acceptance
 
