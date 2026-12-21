@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. B04's deny-by-default network route, external canary denial, readiness checks, path traversal rejection, byte cap and bounded file write passed in S0012-C32. A deterministic short-timeout probe has since been added; run hosted verification once more. The managed shell has no `dotnet`. B05–B08 remain after B04.
+Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. B04's deny-by-default network route, external canary denial, readiness checks, path traversal rejection, byte cap and bounded file write passed in S0012-C32. Run S0012-C34 showed the 100 ms timeout probe fires but expected the wrong exception type; it now catches `System.TimeoutException`. Rerun hosted verification before moving to B05. The managed shell has no `dotnet`.
 
 ## Phase 1 final acceptance
 

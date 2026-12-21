@@ -284,7 +284,7 @@ public sealed class WorkerRenderCapture
             await page.Locator("#never-rendered").WaitForAsync(new LocatorWaitForOptions { Timeout = 100 });
             return false;
         }
-        catch (PlaywrightException exception) when (exception.Message.Contains("Timeout", StringComparison.OrdinalIgnoreCase))
+        catch (TimeoutException)
         {
             return true;
         }
