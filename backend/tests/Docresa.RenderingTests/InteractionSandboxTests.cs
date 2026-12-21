@@ -46,7 +46,7 @@ public sealed class InteractionSandboxTests
         var seal = page.Locator("#interaction-item-sandbox-seal");
         await seal.ClickAsync();
         await title.ClickAsync(new LocatorClickOptions { Modifiers = new[] { KeyboardModifier.Shift } });
-        Assert.Equal(2, await page.Locator(".interaction-item[data-selected='true']").CountAsync());
+        Assert.Equal(2, await page.Locator(".sandbox-stage > .interaction-item[data-selected='true']").CountAsync());
         await page.GetByTestId("group-elements").ClickAsync();
         var groups = page.Locator(".sandbox-stage > .interaction-item[data-element-id^='sandbox-group-']");
         Assert.Equal(1, await groups.CountAsync());
@@ -60,7 +60,7 @@ public sealed class InteractionSandboxTests
         await page.Keyboard.DownAsync("Shift");
         await page.Mouse.ClickAsync(cardBox.X + 10, cardBox.Y + 10);
         await page.Keyboard.UpAsync("Shift");
-        Assert.Equal(2, await page.Locator(".interaction-item[data-selected='true']").CountAsync());
+        Assert.Equal(2, await page.Locator(".sandbox-stage > .interaction-item[data-selected='true']").CountAsync());
         await page.GetByTestId("group-elements").ClickAsync();
         Assert.Equal(2, await page.Locator(".interaction-item[data-element-id^='sandbox-group-']").CountAsync());
 
