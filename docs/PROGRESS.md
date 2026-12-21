@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A04 and A06–A10 are verified; A11 needs a successful remote workflow run. A05 and A12 are blocked because the managed Docker daemon cannot unpack PostgreSQL 17. The backend solution, schema adapters, shared fixture corpus, filesystem unit checks, API contract, generated client workflow, local API proxy, manual-only trigger assertion and combined local verification pass. The first GitHub Actions attempt exposed a pnpm setup-order bug, which is fixed in the unpushed worktree. Empty-database migration, WorkerHeartbeat, PostgreSQL-backed integration, and successful remote workflow dispatch remain unverified. The 1A gate cannot pass until these checks are resolved.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A04 and A06–A11 are verified. A05 and A12 are blocked because the managed Docker daemon cannot unpack PostgreSQL 17. The backend solution, schema adapters, shared fixture corpus, filesystem unit checks, API contract, generated client workflow, local API proxy, manual-only trigger assertion, combined local verification and remote manual workflow pass. Empty-database migration, WorkerHeartbeat and PostgreSQL-backed integration remain unverified. The 1A gate cannot pass until these database checks are resolved.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1A from A11 and its blocked A05/A12 checks in [S0009](tracking/sessions/S0009.md). Push and manually dispatch the corrected workflow; retry the explicit migration, real WorkerHeartbeat and ordered clean-start sequence when a supported PostgreSQL 17 runtime has writable storage. Do not advance past 1A before its gate passes. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for appearance-dependent work after the 1A predecessor gate.
+Continue authorized milestone 1A from its blocked A05/A12 checks in [S0009](tracking/sessions/S0009.md). Retry the explicit migration, real WorkerHeartbeat and ordered clean-start sequence when a supported PostgreSQL 17 runtime has writable storage. Do not advance past 1A before its gate passes. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for appearance-dependent work after the 1A predecessor gate.
 
 ## Phase 1 final acceptance
 
