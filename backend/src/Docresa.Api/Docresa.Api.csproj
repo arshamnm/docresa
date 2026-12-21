@@ -4,7 +4,11 @@
     <RootNamespace>Docresa.Api</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />
     <ProjectReference Include="../Docresa.Infrastructure/Docresa.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../../config/docresa.example.json" Link="config/docresa.example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

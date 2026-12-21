@@ -7,13 +7,13 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A03 are verified and A04 configuration/capabilities is in progress. The backend solution builds, the web skeleton builds/lints/typechecks, the workspace lock is exact, and JsonSchema.Net is built from pinned MIT source. Product behavior, migrations, renderer feasibility, and application workflows remain unimplemented.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A04 are verified and A05 persistence/heartbeat is in progress. The backend solution and A04 tests pass, the web skeleton builds/lints/typechecks, the workspace lock is exact, and JsonSchema.Net is built from pinned MIT source. Migrations, renderer feasibility, and product workflows remain unimplemented.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
 ## Start and resume
 
-Read the [tracking workflow](tracking/README.md). Milestone 1A was authorized in [S0006](tracking/sessions/S0006.md). For a future fresh start, use [INITIATE.md](prompts/INITIATE.md); during an already authorized milestone, use [CONTINUE.md](prompts/CONTINUE.md). Gate acceptance and successor authorization use the explicit template in [ACCEPT_AND_ADVANCE.md](prompts/ACCEPT_AND_ADVANCE.md).
+Read the [tracking workflow](tracking/README.md). The standing user authorization through 1A–1H is recorded in [S0007](tracking/sessions/S0007.md#authorization). For a future fresh start, use [INITIATE.md](prompts/INITIATE.md); during an already authorized milestone, use [CONTINUE.md](prompts/CONTINUE.md). Gate acceptance and successor authorization use the explicit template in [ACCEPT_AND_ADVANCE.md](prompts/ACCEPT_AND_ADVANCE.md).
 
 ## Milestone records
 
@@ -32,15 +32,15 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 - Session evidence: [S0001 — Tracking setup](tracking/sessions/S0001.md).
 - Tracker validation: checker syntax, 12 self-tests and repository consistency check passed; these establish no application task completion.
-- Open defects/blockers: [issue register](tracking/ISSUES.md); none recorded at initialization.
+- Open defects/blockers: [issue register](tracking/ISSUES.md); ISS-0001 is resolved.
 - Rendering, import fidelity, performance and deployment evidence are still unmeasured, as specified by the plan.
 - Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). The [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) are the implementation references.
 - The gallery uses the corrected Persian name and the supplied mark's theme-matched [SVG trace](ui_design/logo.svg).
-- At 1A initiation, no package install, application build, migration, application test or remote CI run had happened. Current application checks remain unrun until the corresponding 1A implementation exists.
+- At 1A initiation, no package install, application build, migration, application test or remote CI run had happened. Subsequent S0007 evidence records the checks actually run; migration and remote CI remain unverified.
 
 ## Exact next action
 
-Continue authorized milestone 1A from A04 in [S0007](tracking/sessions/S0007.md): implement validated file configuration, capabilities, and real configuration tests. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for frontend work.
+Continue authorized milestone 1A from A05 in [S0007](tracking/sessions/S0007.md): implement persistence, explicit migration, and a real worker heartbeat. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for frontend work.
 
 ## Phase 1 final acceptance
 

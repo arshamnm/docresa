@@ -42,7 +42,11 @@ Version resolution date: 2026-12-21. Use the exact versions below; do not instal
 
 Install the pinned Node.js and .NET SDK versions, Docker Engine with Compose v2, and Git. Activate Node 24.24.0 with the version manager used on the host. Run `corepack enable` only if the installed Node distribution supplies Corepack; otherwise install pnpm 10.34.10 using the official pnpm installation instructions. Then use `pnpm install --frozen-lockfile` from the repository root. Backend commands use the pinned SDK selected by `global.json`; PostgreSQL runs from the repository Compose file once A09 is implemented.
 
-Frontend tool and dependency versions are exact in the workspace manifests and `pnpm-lock.yaml`. The initial workspace dependency graph has been audited with pnpm: no known vulnerabilities were reported. Re-run `pnpm audit` whenever the lock changes, including at the final gate. This does not audit NuGet packages.
+The checked-in non-secret defaults are `config/docresa.example.json`. `config/docresa.development.example.json` is the optional local-origin overlay (`http://localhost:3000`); use it via `DOCRESA_ENV_CONFIG_FILE` during development. Optional private non-secret overrides are identified by `DOCRESA_CONFIG_FILE`. Secret paths are identified only by `DOCRESA_SECRETS_FILE`; database, storage, Identity key-ring, and SMTP sections are rejected from the non-secret files. Config file contents are strict JSON with unknown keys rejected. Configuration values are not taken from environment variables. Filesystem, database, and key-ring values are required in Production. SMTP is required there when confirmation or recovery is enabled. The local profile disables recovery and requires no fake email adapter.
+
+`GET /api/v1/capabilities` is no-store and exposes only the config version, account flags, user-input limits, and capability arrays. Formats, import types, presets, and fonts are returned as empty arrays until actual render/import support and licensed font metadata exist. This prevents the starter UI from claiming features that have not passed their owning implementation gates.
+
+Frontend tool and dependency versions are exact in the workspace manifests and `pnpm-lock.yaml`. The workspace dependency graph has been audited with pnpm: no known vulnerabilities were reported. Re-run `pnpm audit` whenever the lock changes, including at the final gate. This does not audit NuGet packages.
 
 The backend baseline graph was restored in a temporary net10.0 project using the exact versions below and the JsonSchema.Net source project reference. `dotnet list package --vulnerable --include-transitive --framework net10.0 --no-restore` reported no vulnerable packages. Re-run this against the actual backend solution after A03 and for final acceptance.
 
@@ -56,3 +60,14 @@ NuGet `JsonSchema.Net` 9.7.3 includes `OSMFEULA.txt`, which describes a maintena
 - NuGet package versions are centrally pinned in `backend/Directory.Packages.props`; the JsonSchema.Net source submodule is pinned by its gitlink commit.
 - Prefer the licenses identified by the implementation specification. Review transitive notices and package advisories from the actual generated lockfiles rather than inferring them from direct dependencies.
 - Do not commit credentials, private deployment configuration, or generated recipient data.
+
+### PostgreSQL foundation and worker heartbeat
+
+The API and Worker load `Database.ConnectionString` from `DOCRESA_SECRETS_FILE`. The Worker requires a database connection and writes one upserted `WorkerHeartbeat` row per process; no service applies migrations on startup. Apply migrations explicitly with the pinned EF tool:
+
+```sh
+dotnet tool restore
+dotnet ef database update --project backend/src/Docresa.Infrastructure --startup-project backend/src/Docresa.Api --configuration Release
+```
+
+For isolated PostgreSQL 17 integration checks, set `DOCRESA_TEST_CONNECTION_STRING` to a dedicated test database and run `dotnet test backend/tests/Docresa.IntegrationTests --configuration Release`. The heartbeat test creates and drops a unique schema in that database, applies the real migration there, starts the real hosted heartbeat service, and checks the stored row. Without that variable the database test is skipped; this is not evidence of migration or heartbeat success. Do not point the integration test at a database containing user data.
