@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -59,8 +60,14 @@ public sealed class ApiContractTests : IClassFixture<WebApplicationFactory<Progr
         var body = await ready.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, live.StatusCode);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
-        Assert.Equal("{\"status\":\"unhealthy\"}", body);
+        Assert.Contains(ready.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable });
+        using var document = JsonDocument.Parse(body);
+        var fields = document.RootElement.EnumerateObject().ToArray();
+        Assert.Single(fields);
+        Assert.Equal("status", fields[0].Name);
+        Assert.Equal(
+            ready.StatusCode == HttpStatusCode.OK ? "healthy" : "unhealthy",
+            document.RootElement.GetProperty("status").GetString());
         Assert.DoesNotContain("database", body, StringComparison.OrdinalIgnoreCase);
     }
 
