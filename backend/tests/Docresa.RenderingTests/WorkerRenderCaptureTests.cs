@@ -180,6 +180,81 @@ public sealed class WorkerRenderCaptureTests
         Assert.True(result.Bytes.AsSpan().SequenceEqual(reference), "Worker JPEG differs from the pinned browser reference using the configured background.");
     }
 
+    [RendererBrowserFact]
+    public async Task RendersRtlLtrAutoParagraphsAndResolvedMixedScriptVariables()
+    {
+        const string recipientId = "20000000-0000-4000-a000-000000000001";
+        const string identifierId = "20000000-0000-4000-a000-000000000002";
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 500, "height": 260, "unit": "px", "background": { "kind": "color", "color": "#ffffff" } },
+          "elements": [
+            { "kind": "text", "id": "20000000-0000-4000-a000-000000000011", "name": "RTL paragraph", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 62, "transform": [1,0,0,1,10,10], "segments": [{ "kind": "literal", "text": "گواهی فارسی DOC-2026-001 · چند خط متن" }], "fontId": "vazirmatn", "fontSize": 18, "fontWeight": 400, "color": "#173c43", "alignment": "end", "direction": "rtl", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" },
+            { "kind": "text", "id": "20000000-0000-4000-a000-000000000012", "name": "LTR paragraph", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 62, "transform": [1,0,0,1,10,82], "segments": [{ "kind": "literal", "text": "DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001" }], "fontId": "noto-sans", "fontSize": 16, "fontWeight": 700, "color": "#173c43", "alignment": "center", "direction": "ltr", "lineHeight": 1.2, "wrap": "word", "overflow": "clip" },
+            { "kind": "text", "id": "20000000-0000-4000-a000-000000000013", "name": "Auto variable paragraph", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 92, "transform": [1,0,0,1,10,154], "segments": [{ "kind": "literal", "text": "{literal} / " }, { "kind": "variable", "variableId": "20000000-0000-4000-a000-000000000001" }, { "kind": "literal", "text": " / " }, { "kind": "variable", "variableId": "20000000-0000-4000-a000-000000000002" }], "fontId": "vazirmatn", "fontSize": 18, "fontWeight": 700, "color": "#173c43", "alignment": "center", "direction": "auto", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" }
+          ],
+          "variables": [
+            { "id": "20000000-0000-4000-a000-000000000001", "key": "recipient", "label": "Recipient", "required": false, "defaultValue": "مریم" },
+            { "id": "20000000-0000-4000-a000-000000000002", "key": "identifier", "label": "Identifier", "required": false, "defaultValue": "DOC-001" }
+          ],
+          "guides": []
+        }
+        """);
+        var capture = new WorkerRenderCapture();
+        var values = new Dictionary<string, string> { [recipientId] = "سارا Smith", [identifierId] = "ID-2026-07" };
+        var request = new RenderCaptureRequest(design.RootElement, values, new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Pdf, 96);
+        var result = await capture.CaptureAsync(request);
+        var text = await ExtractPdfTextAsync(result.Bytes);
+
+        Assert.Equal(1, result.PdfPageCount);
+        Assert.Contains("DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001", text, StringComparison.Ordinal);
+        Assert.Contains("{literal}", text, StringComparison.Ordinal);
+        Assert.Contains("Smith", text, StringComparison.Ordinal);
+        Assert.Contains("ID-2026-07", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("مریم", text, StringComparison.Ordinal);
+    }
+
+    [RendererBrowserFact]
+    public async Task RendersOwnedAssetsInsideNestedGroupsWithRotatedSelectableText()
+    {
+        const string pngId = "30000000-0000-4000-a000-000000000001";
+        const string svgId = "30000000-0000-4000-a000-000000000002";
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 192, "height": 128, "unit": "px", "background": { "kind": "transparent" } },
+          "elements": [
+            { "kind": "group", "id": "30000000-0000-4000-a000-000000000011", "name": "Outer", "visible": true, "locked": false, "opacity": 1, "width": 150, "height": 100, "transform": [1,0,0,1,12,10], "children": [
+              { "kind": "image", "id": "30000000-0000-4000-a000-000000000012", "name": "Embedded PNG", "visible": true, "locked": false, "opacity": 1, "width": 28, "height": 28, "transform": [0,1,-1,0,42,22], "assetId": "30000000-0000-4000-a000-000000000001", "fit": "stretch" },
+              { "kind": "group", "id": "30000000-0000-4000-a000-000000000013", "name": "Nested SVG and text", "visible": true, "locked": false, "opacity": 0.8, "width": 112, "height": 62, "transform": [1,0,0,1,26,34], "children": [
+                { "kind": "svg", "id": "30000000-0000-4000-a000-000000000014", "name": "Owned SVG", "visible": true, "locked": false, "opacity": 1, "width": 30, "height": 30, "transform": [1,0,0,1,0,0], "assetId": "30000000-0000-4000-a000-000000000002", "fit": "contain" },
+                { "kind": "text", "id": "30000000-0000-4000-a000-000000000015", "name": "Rotated text", "visible": true, "locked": false, "opacity": 1, "width": 82, "height": 28, "transform": [0.866,0.5,-0.5,0.866,28,10], "segments": [{ "kind": "literal", "text": "ROTATED-ID-007" }], "fontId": "noto-sans", "fontSize": 15, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" }
+              ] }
+            ] }
+          ],
+          "variables": [], "guides": []
+        }
+        """);
+        var svg = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><path d=\"M1 1h14v14H1z\" fill=\"#17656d\"/><circle cx=\"8\" cy=\"8\" r=\"3\" fill=\"#fff\"/></svg>");
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jH6sAAAAASUVORK5CYII=");
+        var assets = new Dictionary<string, OwnedRenderAsset>
+        {
+            [pngId] = new("image/png", png),
+            [svgId] = new("image/svg+xml", svg),
+        };
+        var capture = new WorkerRenderCapture();
+        var common = new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(), assets, RenderOutputFormat.Png, 96);
+        var raster = await capture.CaptureAsync(common);
+        var pdf = await capture.CaptureAsync(common with { Format = RenderOutputFormat.Pdf });
+        var extractedText = await ExtractPdfTextAsync(pdf.Bytes);
+
+        Assert.Equal((192, 128), (raster.PixelWidth, raster.PixelHeight));
+        Assert.Equal(0, raster.BlockedRequestCount);
+        Assert.Equal(1, pdf.PdfPageCount);
+        Assert.Contains("ROTATED-ID-007", extractedText, StringComparison.Ordinal);
+    }
+
     private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
         bool jpeg = false, string jpegBackground = "#ffffff", int clipX = 0, int clipY = 0, int? clipWidth = null, int? clipHeight = null)
     {
