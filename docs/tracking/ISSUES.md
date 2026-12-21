@@ -16,15 +16,15 @@
 ## ISS-0002 — PostgreSQL 17 cannot unpack in managed Docker daemon
 
 - State: open
-- Severity: high
-- Blocks gate: yes
-- Milestone/task: 1A/A05, A12
+- Severity: medium
+- Blocks gate: no
+- Milestone/task: 1A/A09 local Compose development
 - First observed: [S0007-C13](sessions/S0007.md#s0007-c13)
 - Symptom and reproduction: Starting `postgres:17.5-alpine` via the managed Docker 29.9.2 daemon fails while unpacking `/usr/lib/llvm19` with `no space left on device`; retry after removing disposable workspace build output fails the same way.
-- Expected behavior: Start an isolated PostgreSQL 17 instance to apply the initial migration to an empty database and verify a real WorkerHeartbeat write.
-- Impact: A05 and the end-to-end A12 clean-start check cannot yet be verified; no database-backed success is claimed.
-- Next action: Obtain enough writable Docker daemon storage or another supported local PostgreSQL 17 runtime, then rerun the documented migration and heartbeat integration check.
-- Resolution: none.
+- Expected behavior: Local `pnpm infra:up` starts PostgreSQL 17 bound to loopback; developers can run the explicit migration and service stack locally.
+- Impact: This managed workspace cannot run the local Compose database because Docker image unpack ran out of storage. A05 and A12 are independently verified against an isolated hosted PostgreSQL 17.12 service in [S0010-C08](sessions/S0010.md#s0010-c08); the local-development limitation does not block the 1A gate.
+- Next action: Use a Docker daemon with writable image storage when testing the local Compose commands in this workspace.
+- Resolution: The clean-checkout migration, live service, readiness, and WorkerHeartbeat sequence passed on the hosted PostgreSQL 17.12 service in [S0010-C08](sessions/S0010.md#s0010-c08); managed local Compose remains unavailable.
 
 Append issues using this format and the next unused ID. Link the issue from its milestone/session; preserve resolved history.
 
