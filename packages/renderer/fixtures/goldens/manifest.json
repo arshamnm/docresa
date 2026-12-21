@@ -1,0 +1,23 @@
+{
+  "fixture": "bidi-mixed-line",
+  "source": "Pinned Chromium rendering the shared schema-v1 renderer bundle in a separate reference context",
+  "width": 320,
+  "height": 160,
+  "textCrop": {
+    "x": 40,
+    "y": 40,
+    "width": 240,
+    "height": 80
+  },
+  "maximumPixelsOverChannelDelta16": 0.005,
+  "files": [
+    {
+      "path": "bidi-mixed-line.full.png",
+      "sha256": "fdda8901f0ea7665c10a9dc77e0c4c6bd8c931b10f1bda6d4bdd8c8c8110567c"
+    },
+    {
+      "path": "bidi-mixed-line.text.png",
+      "sha256": "c4440b5af7b0297ab3cf79836ab5069ec74e654c088148468c2c9fe11786ec48"
+    }
+  ]
+}
