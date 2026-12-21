@@ -12,7 +12,7 @@ jobs:
     env:
       DOCRESA_TEST_CONNECTION_STRING: "Host=127.0.0.1;Port=5432;Database=docresa;Username=docresa;Password=docresa-ci-only"
       DOCRESA_EF_CONNECTION_STRING: "Host=127.0.0.1;Port=5432;Database=docresa;Username=docresa;Password=docresa-ci-only"
-      DOCRESA_SECRETS_FILE: ${{ runner.temp }}/docresa-ci-secrets.json
+      DOCRESA_SECRETS_FILE: ${{ github.workspace }}/config/secrets.ci.json
     services:
       postgres:
         image: postgres:17.12-alpine
