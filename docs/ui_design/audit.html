@@ -1,0 +1,21 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Layout audit</title></head>
+<body><iframe id="board" src="index.html" width="1280" height="800"></iframe><pre id="result">WAIT</pre>
+<script>
+document.getElementById('board').onload = function () {
+  const w=this.contentWindow, d=w.document, errors=[];
+  if(d.querySelectorAll('.frame').length!==9) errors.push('Expected nine frames');
+  if(d.documentElement.scrollWidth>w.innerWidth) errors.push('Horizontal page overflow');
+  d.querySelectorAll('.shell, .content, .editor, .panel, .stage, .row, .top, .side').forEach(el=>{
+    if(el.scrollWidth>el.clientWidth+2) errors.push(el.className+' horizontal overflow');
+  });
+  d.querySelectorAll('.icon').forEach(el=>{
+    const r=el.getBoundingClientRect();
+    if(r.width>30 || r.height>30) errors.push('Oversized icon');
+  });
+  d.querySelectorAll('.art').forEach(el=>{
+    if(el.getBoundingClientRect().width<100) errors.push('Collapsed artwork');
+  });
+  document.getElementById('result').textContent=errors.length?'FAIL '+errors.join('; '):'LAYOUT_PASS';
+};
+</script></body></html>

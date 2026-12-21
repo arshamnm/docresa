@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Selected gallery checks</title></head>
+<body><iframe id="gallery" src="selected.html" width="1440" height="900"></iframe><pre id="result">WAIT</pre>
+<script>
+document.getElementById('gallery').onload=function(){
+  const w=this.contentWindow,d=w.document,errors=[];
+  try{
+    const view=d.getElementById('view'),state=d.getElementById('variant');
+    if(view.options.length!==15)errors.push('Expected 15 views');
+    for(const opt of view.options){
+      w.location.hash=opt.value;
+      view.value=opt.value;view.dispatchEvent(new w.Event('change'));
+      if(d.getElementById('sample').dataset.view!==opt.value)errors.push(opt.value+' did not render');
+      for(const variant of [...state.options]){
+        state.value=variant.value;state.dispatchEvent(new w.Event('change'));
+        if(!d.getElementById('sample').textContent.trim())errors.push(opt.value+' empty');
+        if(d.documentElement.scrollWidth>w.innerWidth+2)errors.push(opt.value+' overflow');
+      }
+    }
+  }catch(e){errors.push(e.message);}
+  document.getElementById('result').textContent=errors.length?'FAIL '+errors.join('; '):'GALLERY_PASS';
+};
+</script></body></html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Editor checks</title></head>
+<body><iframe id="editor" src="editor.html" width="1440" height="900"></iframe><pre id="result">WAIT</pre>
+<script>
+document.getElementById('editor').onload=function(){
+  const w=this.contentWindow,d=w.document,errors=[];
+  const q=s=>d.querySelector(s), count=s=>d.querySelectorAll(s).length;
+  try {
+    if(count('.element')!==6||count('[data-tool]')!==6||count('[data-field]')<12)errors.push('Missing editor controls');
+    if(d.documentElement.scrollWidth>w.innerWidth)errors.push('Horizontal overflow');
+    q('[data-tool="rect"]').click();
+    if(count('.element')!==7)errors.push('Add rectangle');
+    q('[data-action="undo"]').click();
+    if(count('.element')!==6)errors.push('Undo');
+    q('[data-action="redo"]').click();
+    if(count('.element')!==7)errors.push('Redo');
+    q('[data-action="undo"]').click();
+    const state=d.getElementById('state');
+    const set=s=>{state.value=s;state.dispatchEvent(new w.Event('change'));};
+    set('page');if(!q('[data-field="page-w"]'))errors.push('Page properties');
+    set('multi');if(!q('[data-action="group"]'))errors.push('Multi selection');
+    set('variables');if(d.getElementById('variables-view').hidden)errors.push('Variables');
+    set('conflict');if(!d.getElementById('dialog').open)errors.push('Conflict dialog');
+  } catch(e){errors.push(e.message);}
+  document.getElementById('result').textContent=errors.length?'FAIL '+errors.join('; '):'EDITOR_PASS';
+};
+</script></body></html>

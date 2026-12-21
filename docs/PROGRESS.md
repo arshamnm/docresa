@@ -3,7 +3,7 @@
 - Workflow state: awaiting_authorization
 - Active milestone: none
 - Next milestone: 1A
-- Last session: [S0001](tracking/sessions/S0001.md)
+- Last session: [S0003](tracking/sessions/S0003.md)
 
 ## Current reality
 
@@ -34,12 +34,12 @@ Task and gate statuses are authoritative in those records. This file is the curr
 - Tracker validation: checker syntax, 12 self-tests and repository consistency check passed; these establish no application task completion.
 - Open defects/blockers: [issue register](tracking/ISSUES.md); none recorded at initialization.
 - Rendering, import fidelity, performance and deployment evidence are still unmeasured, as specified by the plan.
-- Approved HTML has not been supplied. This affects appearance-dependent frontend work, not all backend/foundation work.
+- Direction A was selected for refinement. The [selected gallery](ui_design/selected.html) and [editor prototype](ui_design/editor.html) are available for review. Final design approval remains pending.
 - No package install, application build, migration, application test or remote CI run has happened in this tracking setup.
 
 ## Exact next action
 
-User sends the initiation prompt to authorize 1A. Luna then reconciles repository state, creates S0002 from the session template, records that actual authorization, updates 1A to `in_progress`, and starts A01 using the files already present. Do not scaffold the application merely because this next action is written here.
+Review the [editor prototype](ui_design/editor.html) and [selected gallery](ui_design/selected.html). Refine any remaining design gaps before approving HTML. Application milestone 1A still requires explicit initiation authorization.
 
 ## Phase 1 final acceptance
 

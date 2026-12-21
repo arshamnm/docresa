@@ -1,0 +1,5 @@
+.v-b {
+  --bg:#f0eee8; --surface:#fffefa; --paper:#f7f3e9; --ink:#342d24; --muted:#655b4e;
+  --line:#ddd4c2; --accent:#87521e; --on-accent:#fff; --soft:#f2e4ce; --strong:#683b12;
+  --radius:18px; --small:9px; --shadow:0 8px 24px #4c382018;
+}

@@ -1,0 +1,5 @@
+.v-c {
+  --bg:#eceff1; --surface:#ffffff; --paper:#f2f3f5; --ink:#222938; --muted:#505a6a;
+  --line:#cfd4dc; --accent:#465691; --on-accent:#fff; --soft:#e4e8f7; --strong:#303e73;
+  --radius:6px; --small:4px; --shadow:0 8px 24px #242e4814;
+}
