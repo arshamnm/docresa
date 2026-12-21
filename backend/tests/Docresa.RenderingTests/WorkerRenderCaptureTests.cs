@@ -93,6 +93,90 @@ public sealed class WorkerRenderCaptureTests
         Assert.InRange(image.Pixels[squareAlpha], (byte)127, (byte)128);
     }
 
+    [RendererBrowserFact]
+    public async Task MatchesPinnedBrowserReferenceForFullPageAndTextRegion()
+    {
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 320, "height": 160, "unit": "px", "background": { "kind": "color", "color": "#ffffff" } },
+          "elements": [
+            { "kind": "rectangle", "id": "10000000-0000-4000-a000-000000000004", "name": "Accent", "visible": true, "locked": false, "opacity": 1, "width": 280, "height": 104, "transform": [1,0,0,1,20,28], "fill": "#f2f7f6", "stroke": "#0e5962", "strokeWidth": 1, "cornerRadius": 6 },
+            { "kind": "text", "id": "10000000-0000-4000-a000-000000000005", "name": "Mixed bidi reference", "visible": true, "locked": false, "opacity": 1, "width": 240, "height": 64, "transform": [1,0,0,1,40,48], "segments": [{ "kind": "literal", "text": "گواهی · DOC-2026-001 · سلام فارسی" }], "fontId": "vazirmatn", "fontSize": 22, "fontWeight": 700, "color": "#163f46", "alignment": "center", "direction": "auto", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" }
+          ], "variables": [], "guides": []
+        }
+        """);
+        var request = new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(),
+            new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96);
+        var actual = await new WorkerRenderCapture().CaptureAsync(request);
+        var referenceBytes = await CaptureBrowserReferencePngAsync(design.RootElement, 320, 160);
+        var actualImage = DecodeRgbaPng(actual.Bytes);
+        var referenceImage = DecodeRgbaPng(referenceBytes);
+
+        Assert.Equal((referenceImage.Width, referenceImage.Height), (actualImage.Width, actualImage.Height));
+        Assert.True(ChangedPixelRatio(actualImage.Pixels, referenceImage.Pixels, 320, 160, 0, 0, 320, 160) <= 0.005,
+            "Full-page raster differs from pinned Chromium reference beyond 0.5% pixels with channel delta above 16/255.");
+        Assert.True(ChangedPixelRatio(actualImage.Pixels, referenceImage.Pixels, 320, 160, 40, 40, 240, 80) <= 0.005,
+            "Text-region raster differs from pinned Chromium reference beyond 0.5% pixels with channel delta above 16/255.");
+    }
+
+    private static async Task<byte[]> CaptureBrowserReferencePngAsync(JsonElement design, int width, int height)
+    {
+        var renderingRoot = Path.Combine(AppContext.BaseDirectory, "rendering");
+        var manifestPath = Path.Combine(renderingRoot, "fonts", "manifest.json");
+        using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
+        var fonts = manifest.RootElement.GetProperty("fonts").EnumerateArray()
+            .Select(font => (Id: font.GetProperty("id").GetString()!, File: font.GetProperty("file").GetString()!)).ToArray();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true, ChromiumSandbox = true });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = width, Height = height },
+            DeviceScaleFactor = 1,
+            ServiceWorkers = ServiceWorkerPolicy.Block,
+        });
+        var page = await context.NewPageAsync();
+        await page.SetContentAsync("<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main id=\"render-root\"></main></body></html>");
+        await page.AddStyleTagAsync(new PageAddStyleTagOptions
+        {
+            Content = "html,body,#render-root{box-sizing:border-box;margin:0;padding:0;width:100%;height:100%;overflow:hidden}svg{display:block;width:100%;height:100%}",
+        });
+        foreach (var font in fonts)
+        {
+            var bytes = await File.ReadAllBytesAsync(Path.Combine(renderingRoot, "fonts", font.File));
+            var data = Convert.ToBase64String(bytes);
+            await page.AddStyleTagAsync(new PageAddStyleTagOptions
+            {
+                Content = $"@font-face{{font-family:\"{font.Id}\";src:url(data:font/ttf;base64,{data}) format('truetype');font-weight:100 900;font-style:normal}}",
+            });
+        }
+        await page.AddScriptTagAsync(new PageAddScriptTagOptions { Path = Path.Combine(renderingRoot, "renderer.iife.js") });
+        var ids = fonts.Select(font => font.Id).ToArray();
+        await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,{}, {supportedFontIds:new Set(payload.fontIds),assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, fontIds = ids });
+        return await page.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Type = ScreenshotType.Png,
+            OmitBackground = false,
+            Scale = ScreenshotScale.Device,
+            Clip = new Clip { X = 0, Y = 0, Width = width, Height = height },
+            Animations = ScreenshotAnimations.Disabled,
+        });
+    }
+
+    private static double ChangedPixelRatio(byte[] left, byte[] right, int imageWidth, int imageHeight,
+        int cropX, int cropY, int cropWidth, int cropHeight, int channelDelta = 16)
+    {
+        if (left.Length != right.Length || left.Length != imageWidth * imageHeight * 4) throw new InvalidDataException("reference_png_pixel_length_mismatch");
+        var changed = 0;
+        for (var y = cropY; y < cropY + cropHeight; y++)
+        for (var x = cropX; x < cropX + cropWidth; x++)
+        {
+            var start = (y * imageWidth + x) * 4;
+            if (Enumerable.Range(0, 4).Any(channel => Math.Abs(left[start + channel] - right[start + channel]) > channelDelta)) changed++;
+        }
+        return changed / (double)(cropWidth * cropHeight);
+    }
+
     private static (int Width, int Height, byte[] Pixels) DecodeRgbaPng(byte[] png)
     {
         if (png.Length < 33 || !png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
