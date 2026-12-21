@@ -3,7 +3,10 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "fonts:check": "node ../../scripts/check-renderer-fonts.mjs"
+    "fonts:check": "node ../../scripts/check-renderer-fonts.mjs",
+    "build": "node ../../scripts/build-renderer.mjs",
+    "harness": "node ../../scripts/renderer-harness.mjs",
+    "typecheck": "node ../../scripts/typecheck-renderer.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

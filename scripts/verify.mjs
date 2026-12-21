@@ -25,13 +25,16 @@ const tasks = {
   typecheck() {
     pnpmRun("--filter", "@docresa/document-schema", "run", "typecheck");
     pnpmRun("--filter", "@docresa/web", "run", "typecheck");
+    pnpmRun("--filter", "@docresa/renderer", "run", "typecheck");
   },
   build() {
     dotnetRun("build", "backend/Docresa.sln", "--configuration", "Release");
+    pnpmRun("--filter", "@docresa/renderer", "run", "build");
     pnpmRun("--filter", "@docresa/web", "run", "build");
   },
   test() {
     pnpmRun("--filter", "@docresa/document-schema", "run", "test");
+    pnpmRun("--filter", "@docresa/renderer", "run", "fonts:check");
     dotnetRun("test", "backend/tests/Docresa.UnitTests/Docresa.UnitTests.csproj", "--configuration", "Release");
   },
   integration() {

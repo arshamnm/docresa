@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docresa renderer spike</title>
+  <style>
+    @font-face { font-family: vazirmatn; src: url('/fonts/vazirmatn/Vazirmatn-VF.ttf') format('truetype'); font-weight: 100 900; }
+    @font-face { font-family: noto-sans; src: url('/fonts/noto-sans/NotoSans-VF.ttf') format('truetype'); font-weight: 100 900; }
+    body { margin: 0; padding: 1rem; background: #edf2f2; color: #173c43; font: 16px vazirmatn, sans-serif; }
+    #preview { margin: 1rem auto; width: min(90vw, 700px); background: white; box-shadow: 0 5px 20px #173c4320; }
+    #preview svg { display: block; width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <h1>نمونهٔ رندر مشترک</h1>
+  <p id="status" role="status">در حال ساخت پیش‌نمایش…</p>
+  <main id="preview" aria-label="پیش‌نمایش سند"></main>
+  <script src="/renderer.iife.js"></script>
+  <script src="/harness.iife.js"></script>
+</body>
+</html>

@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B02, implementing the shared SVG/foreignObject renderer and trusted local harness. B01 has exact font binaries/licenses, checksums, manifest and reference layout definitions; shaping/output behavior remains unverified until B05. The 1A gate is accepted and its report is in [gates/1A.md](tracking/gates/1A.md). Use the locked [design handoff](ui_design/README.md) for appearance and section 6 of the implementation specification for rendering contracts. Continue through 1B until its measured gate is complete, then report the gate before 1C.
+Continue authorized milestone 1B with B03, implementing worker-side PDF/PNG/JPEG capture and dimension inspection. B01 has exact font files/licenses, checksums, manifest and reference layout definitions; B02's inline SVG/foreignObject renderer and trusted allowlisted local harness passed live browser review. Rendering fixture coverage and benchmarks remain for B05–B07. Chromium's shell sandbox startup failed in the managed environment (S0012-C06) and must be resolved or reported at B04. The 1A gate is accepted and its report is in [gates/1A.md](tracking/gates/1A.md). Use the locked [design handoff](ui_design/README.md) and section 6 of the implementation specification. Continue through 1B until its measured gate is complete, then report the gate before 1C.
 
 ## Phase 1 final acceptance
 
