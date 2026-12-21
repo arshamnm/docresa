@@ -170,7 +170,7 @@ public sealed class WorkerRenderCapture
             {
                 Width = $"{widthCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
                 Height = $"{heightCssPx.ToString("0.########", CultureInfo.InvariantCulture)}px",
-                PreferCSSPageSize = true,
+                PreferCSSPageSize = false,
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
             });
