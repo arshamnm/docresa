@@ -22,7 +22,9 @@ public sealed record RenderCaptureRequest(
     RenderOutputFormat Format,
     int Dpi,
     string JpegBackground = "#ffffff",
-    int MaxOutputMegapixels = 25);
+    int MaxOutputMegapixels = 25,
+    long MaxOutputBytes = 64 * 1024 * 1024,
+    int TimeoutMilliseconds = 30_000);
 
 public sealed record RenderCaptureResult(
     byte[] Bytes,
@@ -32,11 +34,17 @@ public sealed record RenderCaptureResult(
     double? PhysicalWidthMm,
     double? PhysicalHeightMm,
     int? PdfPageCount,
-    string MediaType);
+    string MediaType,
+    int BlockedRequestCount = 0);
+
+public sealed record RenderCaptureFileResult(string Path, RenderOutputFormat Format, int? PixelWidth, int? PixelHeight,
+    double? PhysicalWidthMm, double? PhysicalHeightMm, int? PdfPageCount, string MediaType);
 
 /// <summary>One-item browser capture spike. It accepts schema-validated data and owner-resolved assets.</summary>
 public sealed class WorkerRenderCapture
 {
+    private const string RendererOrigin = "https://renderer.invalid/";
+    private const int CaptureTimeoutMilliseconds = 30_000;
     private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex PdfSizePattern = new("^Page size:\\s+([0-9.]+) x ([0-9.]+) pts", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private readonly string _rendererBundlePath;
@@ -72,6 +80,7 @@ public sealed class WorkerRenderCapture
         {
             Headless = true,
             ChromiumSandbox = true,
+            Timeout = request.TimeoutMilliseconds,
         });
         var deviceScaleFactor = request.Format is RenderOutputFormat.Pdf ? 1f : request.Dpi / 96f;
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -81,8 +90,30 @@ public sealed class WorkerRenderCapture
             AcceptDownloads = false,
             ServiceWorkers = ServiceWorkerPolicy.Block,
         });
+        var blockedRequests = 0;
+        await context.RouteAsync("**/*", async route =>
+        {
+            if (string.Equals(route.Request.Url, RendererOrigin, StringComparison.Ordinal))
+            {
+                await route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 200,
+                    ContentType = "text/html; charset=utf-8",
+                    Body = "<!doctype html><html><head><meta charset=\"utf-8\"></head><body><main id=\"render-root\"></main></body></html>",
+                });
+                return;
+            }
+            Interlocked.Increment(ref blockedRequests);
+            await route.AbortAsync("blockedbyclient");
+        });
         var browserPage = await context.NewPageAsync();
-        await browserPage.SetContentAsync("<!doctype html><html><head><meta charset=\"utf-8\"><style>html,body,#render-root{box-sizing:border-box;margin:0;padding:0;width:100%;height:100%;overflow:hidden}svg{display:block;width:100%;height:100%}</style></head><body><main id=\"render-root\"></main></body></html>");
+        browserPage.SetDefaultTimeout(request.TimeoutMilliseconds);
+        browserPage.SetDefaultNavigationTimeout(request.TimeoutMilliseconds);
+        await browserPage.GotoAsync(RendererOrigin, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
+        {
+            Content = "html,body,#render-root{box-sizing:border-box;margin:0;padding:0;width:100%;height:100%;overflow:hidden}svg{display:block;width:100%;height:100%}",
+        });
         foreach (var font in fontFiles)
         {
             var fontBytes = await File.ReadAllBytesAsync(Path.Combine(_fontRoot, font.File), cancellationToken);
@@ -112,7 +143,7 @@ public sealed class WorkerRenderCapture
             jpegBackground = request.JpegBackground,
             format = request.Format.ToString().ToLowerInvariant(),
         };
-        await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),assets:resolver}); const host=document.getElementById('render-root'); host.replaceChildren(result.svg); host.style.width=`${payload.pageWidthPx}px`; host.style.height=`${payload.pageHeightPx}px`; document.body.style.width=`${payload.pageWidthPx}px`; document.body.style.height=`${payload.pageHeightPx}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const image of host.querySelectorAll('image')) { if (image.decode) await image.decode(); } return true; }", payload);
+        await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),assets:resolver}); const host=document.getElementById('render-root'); host.replaceChildren(result.svg); host.style.width=`${payload.pageWidthPx}px`; host.style.height=`${payload.pageHeightPx}px`; document.body.style.width=`${payload.pageWidthPx}px`; document.body.style.height=`${payload.pageHeightPx}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const fontId of payload.fontIds) await document.fonts.load(`16px \"${fontId}\"`); for (const image of host.querySelectorAll('image')) if (image.decode) await image.decode(); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); if (document.fonts.status !== 'loaded' || [...host.querySelectorAll('image')].some(image => !image.complete || image.naturalWidth === 0)) throw new Error('renderer_not_ready'); return true; }", payload);
 
         byte[] bytes;
         if (request.Format == RenderOutputFormat.Pdf)
@@ -132,8 +163,9 @@ public sealed class WorkerRenderCapture
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
             });
+            EnsureOutputBound(bytes, request.MaxOutputBytes);
             var inspection = await InspectPdfAsync(bytes, cancellationToken);
-            return new RenderCaptureResult(bytes, request.Format, null, null, inspection.WidthMm, inspection.HeightMm, inspection.PageCount, "application/pdf");
+            return new RenderCaptureResult(bytes, request.Format, null, null, inspection.WidthMm, inspection.HeightMm, inspection.PageCount, "application/pdf", blockedRequests);
         }
 
         bytes = await browserPage.ScreenshotAsync(new PageScreenshotOptions
@@ -145,17 +177,59 @@ public sealed class WorkerRenderCapture
             Clip = new Clip { X = 0, Y = 0, Width = (float)widthCssPx, Height = (float)heightCssPx },
             Animations = ScreenshotAnimations.Disabled,
         });
+        EnsureOutputBound(bytes, request.MaxOutputBytes);
         var actualSize = request.Format == RenderOutputFormat.Png ? InspectPng(bytes) : InspectJpeg(bytes);
         if (actualSize.Width != widthPx || actualSize.Height != heightPx)
             throw new InvalidDataException($"raster_dimension_mismatch:{actualSize.Width}x{actualSize.Height}:{widthPx}x{heightPx}");
         return new RenderCaptureResult(bytes, request.Format, actualSize.Width, actualSize.Height, null, null, null,
-            request.Format == RenderOutputFormat.Png ? "image/png" : "image/jpeg");
+            request.Format == RenderOutputFormat.Png ? "image/png" : "image/jpeg", blockedRequests);
+    }
+
+    public async Task<RenderCaptureFileResult> CaptureToFileAsync(
+        RenderCaptureRequest request,
+        string outputDirectory,
+        string fileName,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(outputDirectory) || string.IsNullOrWhiteSpace(fileName) || fileName is "." or ".." ||
+            fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || fileName.Contains('/') || fileName.Contains('\\'))
+            throw new ArgumentException("invalid_output_path");
+        var root = Path.GetFullPath(outputDirectory);
+        var destination = Path.GetFullPath(Path.Combine(root, fileName));
+        if (!destination.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new ArgumentException("output_path_outside_root");
+
+        var capture = await CaptureAsync(request, cancellationToken);
+        EnsureOutputBound(capture.Bytes, request.MaxOutputBytes);
+        Directory.CreateDirectory(root);
+        var temporary = Path.Combine(root, $".docresa-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024,
+                             FileOptions.Asynchronous | FileOptions.WriteThrough))
+                await stream.WriteAsync(capture.Bytes, cancellationToken);
+            File.Move(temporary, destination, overwrite: false);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
+
+        return new RenderCaptureFileResult(destination, capture.Format, capture.PixelWidth, capture.PixelHeight,
+            capture.PhysicalWidthMm, capture.PhysicalHeightMm, capture.PdfPageCount, capture.MediaType);
+    }
+
+    private static void EnsureOutputBound(byte[] bytes, long maxBytes)
+    {
+        if (bytes.LongLength > maxBytes) throw new InvalidDataException("render_output_byte_limit_exceeded");
     }
 
     private static void ValidateRequest(RenderCaptureRequest request)
     {
         if (request.Dpi is not (72 or 96 or 150 or 300)) throw new ArgumentOutOfRangeException(nameof(request.Dpi));
         if (request.MaxOutputMegapixels < 1) throw new ArgumentOutOfRangeException(nameof(request.MaxOutputMegapixels));
+        if (request.MaxOutputBytes < 1) throw new ArgumentOutOfRangeException(nameof(request.MaxOutputBytes));
+        if (request.TimeoutMilliseconds is < 100 or > CaptureTimeoutMilliseconds) throw new ArgumentOutOfRangeException(nameof(request.TimeoutMilliseconds));
         if (!Regex.IsMatch(request.JpegBackground, "^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant)) throw new ArgumentException("invalid_jpeg_background");
         foreach (var (assetId, asset) in request.OwnedAssets)
         {
