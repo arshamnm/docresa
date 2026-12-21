@@ -46,7 +46,7 @@ public sealed class WorkerRenderCapture
     private const string RendererOrigin = "https://renderer.invalid/";
     private const int CaptureTimeoutMilliseconds = 30_000;
     private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
-    private static readonly Regex PdfSizePattern = new("^Page size:\\s+([0-9.]+) x ([0-9.]+) pts", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private static readonly Regex PdfMediaBoxPattern = new("^MediaBox:\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private readonly string _rendererBundlePath;
     private readonly string _fontRoot;
     private readonly string _pdfInfoExecutable;
@@ -353,6 +353,7 @@ public sealed class WorkerRenderCapture
                     UseShellExecute = false,
                 },
             };
+            process.StartInfo.ArgumentList.Add("-box");
             process.StartInfo.ArgumentList.Add(temporaryPath);
             if (!process.Start()) throw new InvalidOperationException("pdfinfo_start_failed");
             var stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -360,11 +361,15 @@ public sealed class WorkerRenderCapture
             await process.WaitForExitAsync(cancellationToken);
             if (process.ExitCode != 0) throw new InvalidDataException($"pdfinfo_failed:{stderr.Trim()}");
             var pages = PdfPagesPattern.Match(stdout);
-            var size = PdfSizePattern.Match(stdout);
-            if (!pages.Success || !size.Success) throw new InvalidDataException("pdfinfo_dimensions_missing");
+            var mediaBox = PdfMediaBoxPattern.Match(stdout);
+            if (!pages.Success || !mediaBox.Success) throw new InvalidDataException("pdfinfo_dimensions_missing");
             var count = int.Parse(pages.Groups[1].Value, CultureInfo.InvariantCulture);
-            var widthPoints = double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
-            var heightPoints = double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture);
+            var leftPoints = double.Parse(mediaBox.Groups[1].Value, CultureInfo.InvariantCulture);
+            var bottomPoints = double.Parse(mediaBox.Groups[2].Value, CultureInfo.InvariantCulture);
+            var rightPoints = double.Parse(mediaBox.Groups[3].Value, CultureInfo.InvariantCulture);
+            var topPoints = double.Parse(mediaBox.Groups[4].Value, CultureInfo.InvariantCulture);
+            var widthPoints = rightPoints - leftPoints;
+            var heightPoints = topPoints - bottomPoints;
             return new PdfInspection(widthPoints * 25.4 / 72, heightPoints * 25.4 / 72, count);
         }
         finally
