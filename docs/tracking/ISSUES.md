@@ -26,6 +26,19 @@
 - Next action: Use a Docker daemon with writable image storage when testing the local Compose commands in this workspace.
 - Resolution: The clean-checkout migration, live service, readiness, and WorkerHeartbeat sequence passed on the hosted PostgreSQL 17.12 service in [S0010-C08](sessions/S0010.md#s0010-c08); managed local Compose remains unavailable.
 
+## ISS-0003 — Current local browser review is unavailable
+
+- State: open
+- Severity: medium
+- Blocks gate: yes
+- Milestone/task: 1B/B05, B06
+- First observed: [S0012-C71](sessions/S0012.md#s0012-c71), [S0012-C75](sessions/S0012.md#s0012-c75)
+- Symptom and reproduction: Local Chromium headless capture in the managed container timed out after profile and TLS errors and produced no PNG. The shared Cloud Browser initially loaded the local renderer and sandbox routes, then rejected the refreshed `http://127.0.0.1:3000/interaction-sandbox` URL under its URL policy and prohibited alternate browser surfaces.
+- Expected behavior: B05 needs immutable human-reviewed raster references and B06 needs final browser verification of select/group/ungroup/drag/zoom behavior.
+- Impact: Current hosted B05 assertions compare runtime captures without frozen approved artifacts; final B06 pointer behavior after the last fixes and zoom interaction have not been reviewed. B05 and B06 remain in progress.
+- Next action: Generate candidate reference artifacts through the pinned hosted Chromium job and retain them for human inspection; complete B06 interaction review in a browser context allowed to access the local preview.
+- Resolution: none.
+
 Append issues using this format and the next unused ID. Link the issue from its milestone/session; preserve resolved history.
 
 ```text

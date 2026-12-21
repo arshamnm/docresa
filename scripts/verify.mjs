@@ -34,6 +34,7 @@ const tasks = {
   },
   test() {
     pnpmRun("--filter", "@docresa/document-schema", "run", "test");
+    pnpmRun("--filter", "@docresa/web", "run", "test:interaction");
     pnpmRun("--filter", "@docresa/renderer", "run", "fonts:check");
     dotnetRun("test", "backend/tests/Docresa.UnitTests/Docresa.UnitTests.csproj", "--configuration", "Release");
     dotnetRun("test", "backend/tests/Docresa.RenderingTests/Docresa.RenderingTests.csproj", "--configuration", "Release");

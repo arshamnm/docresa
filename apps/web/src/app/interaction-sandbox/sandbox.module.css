@@ -1,0 +1,112 @@
+.page {
+  min-height: 100vh;
+  padding: 24px;
+  background: #edf2f2;
+  color: #173c43;
+  font-family: Arial, sans-serif;
+}
+
+.page :global(.sandbox-shell) {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.page :global(.sandbox-toolbar) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.page h1,
+.page h2,
+.page p {
+  margin-top: 0;
+}
+
+.page h1 {
+  margin-bottom: 8px;
+  font-size: 24px;
+}
+
+.page :global(.sandbox-toolbar p),
+.page :global(.sandbox-notes p) {
+  color: #526b70;
+  line-height: 1.7;
+}
+
+.page :global(.sandbox-actions) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.page button {
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid #afc0c2;
+  border-radius: 8px;
+  background: #fff;
+  color: #173c43;
+  cursor: pointer;
+}
+
+.page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.page :global(.sandbox-workspace) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 20px;
+  align-items: start;
+}
+
+.page :global(.sandbox-stage-window) {
+  position: relative;
+  min-height: 520px;
+  overflow: auto;
+  border: 1px solid #c7d4d5;
+  border-radius: 12px;
+  background-color: #dfe8e8;
+  background-image: linear-gradient(45deg, #d6e0e0 25%, transparent 25%), linear-gradient(-45deg, #d6e0e0 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d6e0e0 75%), linear-gradient(-45deg, transparent 75%, #d6e0e0 75%);
+  background-size: 24px 24px;
+  background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+}
+
+.page :global(.sandbox-stage) {
+  position: relative;
+  width: 620px;
+  height: 440px;
+  margin: 34px;
+  transform-origin: top left;
+  background: #fff;
+  box-shadow: 0 8px 30px #173c4320;
+}
+
+.page :global(.sandbox-notes) {
+  padding: 18px;
+  border: 1px solid #c7d4d5;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.page :global(.sandbox-notes h2) {
+  font-size: 18px;
+}
+
+.page :global(.sandbox-notes code) {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #0e5962;
+}
+
+@media (max-width: 760px) {
+  .page :global(.sandbox-workspace) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
