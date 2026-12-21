@@ -2,6 +2,9 @@
   "name": "@docresa/renderer",
   "private": true,
   "version": "0.1.0",
+  "scripts": {
+    "fonts:check": "node ../../scripts/check-renderer-fonts.mjs"
+  },
   "devDependencies": {
     "esbuild": "0.28.2"
   }

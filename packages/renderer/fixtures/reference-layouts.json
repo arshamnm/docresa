@@ -1,0 +1,43 @@
+{
+  "fixtureVersion": 1,
+  "pageConvention": "Document origin is top-left; positive X goes right independent of RTL application chrome. Geometry is CSS px at 96 px/in.",
+  "fonts": ["vazirmatn", "noto-sans"],
+  "layouts": [
+    {
+      "id": "fa-mixed-line",
+      "page": { "width": 794, "height": 1123, "unit": "px", "background": "#ffffff" },
+      "fontId": "vazirmatn",
+      "weight": 400,
+      "direction": "rtl",
+      "text": "گواهی حضور · Docresa 2026 · سلام فارسی پچژگکی ۰۱۲۳٤٥٦٧٨٩،؛؟",
+      "purpose": "Persian joining, Latin IDs, punctuation, Persian and Arabic-Indic digits"
+    },
+    {
+      "id": "fa-diacritics-bold",
+      "page": { "width": 794, "height": 1123, "unit": "px", "background": "#ffffff" },
+      "fontId": "vazirmatn",
+      "weight": 700,
+      "direction": "rtl",
+      "text": "عَرَبِيّ · پَژ · ء آ ؤ",
+      "purpose": "Bold weight, combining marks and Arabic/Persian forms"
+    },
+    {
+      "id": "latin-document",
+      "page": { "width": 210, "height": 297, "unit": "mm", "background": "transparent" },
+      "fontId": "noto-sans",
+      "weight": 400,
+      "direction": "ltr",
+      "text": "Certificate ID: DOC-2026-001 / Ada Lovelace",
+      "purpose": "Latin text in a physical A4 layout; PDF output uses physical dimensions, not DPI"
+    },
+    {
+      "id": "mixed-bidi-paragraph",
+      "page": { "width": 794, "height": 1123, "unit": "px", "background": "#ffffff" },
+      "fontId": "vazirmatn",
+      "weight": 700,
+      "direction": "auto",
+      "text": "گواهی DOC-2026-001 برای Ada Lovelace — سلام!",
+      "purpose": "Mixed-script auto direction, Latin identifier punctuation and Arabic shaping"
+    }
+  ]
+}

@@ -1,13 +1,13 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1A
+- Active milestone: 1B
 - Next milestone: none
-- Last session: [S0011](tracking/sessions/S0011.md)
+- Last session: [S0012](tracking/sessions/S0012.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is active: A01–A05, A06–A10 and A12 are verified. A11 is in progress because the implementation plan requires workflow actions pinned to reviewed commit SHAs; the full manual PostgreSQL-backed workflow passed before this final pin. The hosted PostgreSQL 17.12 run applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. The remaining 1A gate work is the SHA-pinned remote rerun and final report.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is now authorized and active; B01 is in progress, beginning with exact document fonts, licenses, glyph/weight coverage and reference layouts. No rendering or benchmark pass is claimed yet.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -30,7 +30,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Evidence, blockers and limitations
 
-- Session evidence: [S0011 — Pin manual workflow actions and finalize 1A](tracking/sessions/S0011.md), with prior checks in [S0010](tracking/sessions/S0010.md), [S0009](tracking/sessions/S0009.md), [S0008](tracking/sessions/S0008.md) and [S0007](tracking/sessions/S0007.md).
+- Session evidence: [S0012 — Accept 1A and begin 1B font feasibility](tracking/sessions/S0012.md), with prior checks in [S0010](tracking/sessions/S0010.md), [S0009](tracking/sessions/S0009.md), [S0008](tracking/sessions/S0008.md) and [S0007](tracking/sessions/S0007.md).
 - Tracker validation: checker syntax, 12 self-tests and repository consistency check passed; these establish no application task completion.
 - Open defects/blockers: [issue register](tracking/ISSUES.md); ISS-0001 is resolved.
 - Rendering, import fidelity, performance and deployment evidence are still unmeasured, as specified by the plan.
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1A from the SHA-pin refinement in [S0011](tracking/sessions/S0011.md). Rerun the full hosted PostgreSQL workflow with reviewed action commit SHAs, complete the gate report, and advance only after all gate checks pass. The current user instruction authorizes work through 1A–1H and commits/pushes at evidenced states. Use the locked [design handoff](ui_design/README.md) for appearance-dependent work after the 1A predecessor gate.
+Continue authorized milestone 1B with B02, implementing the shared SVG/foreignObject renderer and trusted local harness. B01 has exact font binaries/licenses, checksums, manifest and reference layout definitions; shaping/output behavior remains unverified until B05. The 1A gate is accepted and its report is in [gates/1A.md](tracking/gates/1A.md). Use the locked [design handoff](ui_design/README.md) for appearance and section 6 of the implementation specification for rendering contracts. Continue through 1B until its measured gate is complete, then report the gate before 1C.
 
 ## Phase 1 final acceptance
 

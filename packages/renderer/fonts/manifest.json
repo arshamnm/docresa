@@ -1,0 +1,38 @@
+{
+  "manifestVersion": 1,
+  "releaseId": "docresa-fonts-1",
+  "fonts": [
+    {
+      "id": "vazirmatn",
+      "family": "Vazirmatn",
+      "file": "vazirmatn/Vazirmatn-VF.ttf",
+      "format": "truetype-variable",
+      "sha256": "696249a2c74b39ffdef55de4df2809c5b639d3ff80d618d8160a095d2fd49dca",
+      "source": "https://github.com/rastikerdar/vazirmatn/releases/tag/v33.003",
+      "sourceArchive": "vazirmatn-v33.003.zip",
+      "sourceArchiveSha256": "0a9afd41967e6f57096a56a181a23f81a2b999b62f1f2a4e4b26736580854fdb",
+      "license": "vazirmatn/OFL.txt",
+      "licenseId": "OFL-1.1",
+      "weightAxis": { "minimum": 100, "default": 400, "maximum": 900 },
+      "supportedWeights": [400, 700],
+      "unicodeCoverage": ["Latin", "Latin-1", "Persian", "Arabic", "Arabic Supplement", "Arabic Extended-A"],
+      "coverageNote": "Character-map probe passed the current Persian, Arabic, Latin, punctuation, combining-mark, ASCII-digit and Persian-digit reference strings. Renderer shaping and missing-glyph behavior remain subject to B05."
+    },
+    {
+      "id": "noto-sans",
+      "family": "Noto Sans",
+      "file": "noto-sans/NotoSans-VF.ttf",
+      "format": "truetype-variable",
+      "sha256": "bfb7bb691513f12e734dc346c03a03f784912432d7e3fa8e56efcf906fe86b3d",
+      "source": "https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosans",
+      "sourceRevision": "8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5",
+      "license": "noto-sans/OFL.txt",
+      "licenseId": "OFL-1.1",
+      "weightAxis": { "minimum": 100, "default": 400, "maximum": 900 },
+      "widthAxis": { "minimum": 62.5, "default": 100, "maximum": 100 },
+      "supportedWeights": [400, 700],
+      "unicodeCoverage": ["Latin", "Latin-1", "Latin Extended", "Greek", "Cyrillic", "Vietnamese"],
+      "coverageNote": "Latin reference characters are present. Arabic and Persian are not covered; route those scripts to Vazirmatn and report unsupported remaining code points instead of using an OS fallback."
+    }
+  ]
+}
