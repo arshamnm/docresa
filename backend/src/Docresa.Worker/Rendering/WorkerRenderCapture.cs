@@ -168,10 +168,12 @@ public sealed class WorkerRenderCapture
             {
                 Content = $"@page{{size:{widthPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt {heightPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt;margin:0}}",
             });
+            var widthInches = widthPoints / 72;
+            var heightInches = heightPoints / 72;
             bytes = await browserPage.PdfAsync(new PagePdfOptions
             {
-                Width = $"{widthPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt",
-                Height = $"{heightPoints.ToString("0.########", CultureInfo.InvariantCulture)}pt",
+                Width = $"{widthInches.ToString("0.########", CultureInfo.InvariantCulture)}in",
+                Height = $"{heightInches.ToString("0.########", CultureInfo.InvariantCulture)}in",
                 PreferCSSPageSize = true,
                 PrintBackground = true,
                 Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
