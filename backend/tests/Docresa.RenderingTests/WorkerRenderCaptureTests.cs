@@ -183,7 +183,8 @@ public sealed class WorkerRenderCaptureTests
             throw new InvalidDataException("invalid_png_signature");
         var width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4)));
         var height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20, 4)));
-        if (png[24] != 8 || png[25] != 6) throw new InvalidDataException("png_expected_8bit_rgba");
+        if (png[24] != 8 || png[25] is not (2 or 6)) throw new InvalidDataException("png_expected_8bit_rgb_or_rgba");
+        var channels = png[25] == 6 ? 4 : 3;
         using var compressed = new MemoryStream();
         var offset = 8;
         while (offset + 12 <= png.Length)
@@ -200,7 +201,7 @@ public sealed class WorkerRenderCaptureTests
         using var decoded = new MemoryStream();
         zlib.CopyTo(decoded);
         var raw = decoded.ToArray();
-        var stride = checked(width * 4);
+        var stride = checked(width * channels);
         if (raw.Length != checked(height * (stride + 1))) throw new InvalidDataException("invalid_png_scanline_data");
         var pixels = new byte[checked(width * height * 4)];
         var previous = new byte[stride];
@@ -211,9 +212,9 @@ public sealed class WorkerRenderCaptureTests
             var filter = raw[rawStart];
             for (var i = 0; i < stride; i++)
             {
-                var left = i >= 4 ? row[i - 4] : 0;
+                var left = i >= channels ? row[i - channels] : 0;
                 var above = previous[i];
-                var upperLeft = i >= 4 ? previous[i - 4] : 0;
+                var upperLeft = i >= channels ? previous[i - channels] : 0;
                 var predictor = filter switch
                 {
                     0 => 0,
@@ -225,7 +226,15 @@ public sealed class WorkerRenderCaptureTests
                 };
                 row[i] = unchecked((byte)(raw[rawStart + 1 + i] + predictor));
             }
-            Buffer.BlockCopy(row, 0, pixels, y * stride, stride);
+            for (var x = 0; x < width; x++)
+            {
+                var source = x * channels;
+                var target = (y * width + x) * 4;
+                pixels[target] = row[source];
+                pixels[target + 1] = row[source + 1];
+                pixels[target + 2] = row[source + 2];
+                pixels[target + 3] = channels == 4 ? row[source + 3] : byte.MaxValue;
+            }
             (previous, row) = (row, previous);
         }
         return (width, height, pixels);
