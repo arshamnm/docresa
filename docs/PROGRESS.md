@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is authorized and active. B01–B03 are verified: exact licensed fonts and coverage checks, live browser renderer review, and hosted sandboxed PDF/PNG/JPEG capture with inspected dimensions. B04 is in progress for readiness, timeout, network isolation and bounded file output.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The SHA-pinned manual PostgreSQL 17.12 workflow applied the migration, started API/Worker/web, passed health/proxy checks, passed all 6 integration tests including WorkerHeartbeat, and completed local verification. The managed local Docker storage limitation is recorded in ISS-0002 and does not block the gate. Milestone 1B is authorized and active. B01–B04 are verified: licensed font coverage, live shared-renderer review, sandboxed three-format capture and dimension inspection, deny-by-default network routing, readiness, timeout enforcement, and bounded output files.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. B04's deny-by-default network route, external canary denial, readiness checks, path traversal rejection, byte cap and bounded file write passed in S0012-C32. Run S0012-C34 showed the 100 ms timeout probe fires but expected the wrong exception type; it now catches `System.TimeoutException`. Rerun hosted verification before moving to B05. The managed shell has no `dotnet`.
+Continue authorized milestone 1B with B05. Hosted run S0012-C36 passed all B04 checks, including three-format output dimensions, PDF page count/physical size, a direct external fetch denial, 100 ms browser timeout, traversal/size rejection and bounded file output. Inventory existing references, implement every section 6.3 fixture and comparison, inspect PDF text extraction, and record manual shaping results before B06.
 
 ## Phase 1 final acceptance
 

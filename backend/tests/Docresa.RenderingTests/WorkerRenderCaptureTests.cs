@@ -1,11 +1,36 @@
 using System.Text.Json;
 using Docresa.Worker.Rendering;
+using Microsoft.Playwright;
 using Xunit;
 
 namespace Docresa.RenderingTests;
 
 public sealed class WorkerRenderCaptureTests
 {
+    [RendererBrowserFact]
+    public async Task EnforcesTextOverflowPolicyAndRejectsUnsupportedFonts()
+    {
+        const string documentJson = """
+        {
+          "schemaVersion": 1,
+          "page": { "width": 160, "height": 100, "unit": "px", "background": { "kind": "transparent" } },
+          "elements": [
+            { "kind": "text", "id": "10000000-0000-4000-a000-000000000002", "name": "Overflow", "visible": true, "locked": false, "opacity": 1, "width": 80, "height": 24, "transform": [1,0,0,1,0,0], "segments": [{ "kind": "literal", "text": "UNBROKEN-IDENTIFIER-THAT-OVERFLOWS" }], "fontId": "noto-sans", "fontSize": 16, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "error" }
+          ],
+          "variables": [], "guides": []
+        }
+        """;
+        using var design = JsonDocument.Parse(documentJson);
+        var capture = new WorkerRenderCapture();
+        var request = new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(),
+            new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96);
+
+        await Assert.ThrowsAsync<PlaywrightException>(() => capture.CaptureAsync(request));
+
+        using var unsupported = JsonDocument.Parse(documentJson.Replace("noto-sans", "unbundled-font", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<PlaywrightException>(() => capture.CaptureAsync(request with { Document = unsupported.RootElement }));
+    }
+
     [RendererBrowserFact]
     public async Task CapturesPngJpegAndSinglePagePdfWithInspectedDimensions()
     {

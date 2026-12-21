@@ -1,0 +1,77 @@
+{
+  "fixtureVersion": 1,
+  "origin": "Synthetic inputs authored for Docresa; no imported customer documents.",
+  "comparison": {
+    "authoritativeBrowser": "Pinned Chromium used by the hosted verify workflow",
+    "maximumPixelsOverChannelDelta16": 0.005,
+    "textRegionCropsRequired": true,
+    "rasterDimensions": "Exact expected width and height",
+    "pdfPhysicalSizeToleranceMm": 0.1,
+    "goldensMayBeUpdatedAutomatically": false
+  },
+  "fixtures": [
+    {
+      "id": "bidi-mixed-line",
+      "coverage": ["Farsi joining", "ZWNJ", "diacritics", "Persian digits", "Arabic-Indic digits", "English IDs", "punctuation"],
+      "page": { "width": 794, "height": 1123, "unit": "px" },
+      "fontId": "vazirmatn", "weight": 400, "direction": "rtl",
+      "text": "می‌روم · عَرَبِيّ · گواهی DOC-2026-001 · ۰۱۲۳ ١٢٣٤ ،؛؟!",
+      "textRegion": { "x": 64, "y": 80, "width": 666, "height": 180 }
+    },
+    {
+      "id": "paragraph-directions-overflow",
+      "coverage": ["RTL", "LTR", "auto", "multiple lines", "center/end alignment", "unbroken identifier", "clip overflow"],
+      "page": { "width": 794, "height": 1123, "unit": "px" },
+      "paragraphs": [
+        { "direction": "rtl", "alignment": "end", "text": "متن فارسی در چند خط برای بررسی شکست سطر و تراز انتهایی" },
+        { "direction": "ltr", "alignment": "center", "text": "DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001" },
+        { "direction": "auto", "alignment": "center", "text": "گواهی برای Ada Lovelace · DOC-2026-001" }
+      ],
+      "overflow": "clip"
+    },
+    {
+      "id": "variables-braces-empty",
+      "coverage": ["multiple variables", "literal braces", "defaults", "empty values", "mixed script substitution"],
+      "page": { "width": 794, "height": 1123, "unit": "px" },
+      "fontId": "vazirmatn", "weight": 700, "direction": "auto",
+      "segments": ["{literal}", " / ", { "variable": "recipient", "default": "مریم" }, " / ", { "variable": "identifier", "default": "DOC-001" }, " / ", { "variable": "empty", "default": "" }],
+      "values": { "recipient": "سارا Smith", "identifier": "ID-2026-07", "empty": "" }
+    },
+    {
+      "id": "font-weights-missing-glyph",
+      "coverage": ["Vazirmatn 400/700", "Noto Sans 400/700", "missing glyph handling", "missing font rejection"],
+      "page": { "width": 794, "height": 1123, "unit": "px" },
+      "text": "Regular 400 · Bold 700 · Farsi فارسی · snowman ☃",
+      "expectedFontError": "unsupported_font",
+      "expectedGlyphPolicy": "Report unsupported Unicode code points from the pinned font coverage check; do not rely on host fallback."
+    },
+    {
+      "id": "assets-transforms-opacity",
+      "coverage": ["transparent PNG", "JPEG background", "embedded PNG", "owned SVG", "rotated text", "nested groups", "overlaps", "opacity"],
+      "page": { "width": 794, "height": 1123, "unit": "px", "background": "transparent" },
+      "assets": ["synthetic-transparent-2x2.png", "synthetic-checkmark.svg"],
+      "elements": ["nested-group", "overlapping-rectangles", "opacity-0.5", "rotated-text"],
+      "jpegBackground": "#f3f1ed"
+    },
+    {
+      "id": "page-sizes-dpi",
+      "coverage": ["A4", "custom mm", "custom px", "96 DPI", "150 DPI", "300 DPI"],
+      "pages": [
+        { "width": 210, "height": 297, "unit": "mm", "expectedPixels": { "96": [794, 1123], "150": [1240, 1754], "300": [2480, 3508] } },
+        { "width": 203.2, "height": 152.4, "unit": "mm", "expectedPixels": { "96": [768, 576], "150": [1200, 900], "300": [2400, 1800] } },
+        { "width": 640, "height": 480, "unit": "px", "expectedPixels": { "96": [640, 480], "150": [1000, 750], "300": [2000, 1500] } }
+      ]
+    },
+    {
+      "id": "editable-import-boundary",
+      "coverage": ["PSD/ORA composite reference boundary"],
+      "status": "Reference-only; no imported PSD/ORA fixture is currently supplied.",
+      "policy": "Do not claim universal fidelity. Add only licensed, controlled synthetic source files with provenance and redistribution terms."
+    },
+    {
+      "id": "editor-interaction-boundary",
+      "coverage": ["Moveable/Selecto zoom", "multi-selection", "transformed groups", "RTL shell with unmirrored document"],
+      "status": "Reserved for B06 interaction experiment."
+    }
+  ]
+}

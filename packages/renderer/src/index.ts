@@ -141,6 +141,7 @@ async function elementNode(
       const block = xhtmlElement("div");
       block.setAttribute("xmlns", XHTML_NS);
       block.setAttribute("dir", element.direction);
+      block.setAttribute("data-overflow-policy", element.overflow);
       block.setAttribute("lang", "fa");
       block.style.boxSizing = "border-box";
       block.style.width = "100%"; block.style.height = "100%";
