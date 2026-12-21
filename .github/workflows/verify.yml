@@ -105,7 +105,12 @@ jobs:
       - name: Run local verification suite
         env:
           DOCRESA_RUN_RENDER_TESTS: "1"
-        run: pnpm verify
+          DOCRESA_RUN_RENDER_BENCHMARKS: "1"
+          DOCRESA_BENCH_API: http://127.0.0.1:5080
+          DOCRESA_BENCH_TMPDIR: ${{ runner.temp }}/docresa-render-benchmark
+        run: |
+          mkdir -p "$DOCRESA_BENCH_TMPDIR"
+          TMPDIR="$DOCRESA_BENCH_TMPDIR" pnpm verify
       - name: Stop API, Worker and web services
         if: always()
         shell: bash
