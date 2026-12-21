@@ -61,7 +61,7 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
                         itemsPerSecond = Math.Round(count / batchClock.Elapsed.TotalSeconds, 3),
                         p50ItemMs = Math.Round(Percentile(durations, 0.50), 2),
                         p95ItemMs = Math.Round(Percentile(durations, 0.95), 2),
-                        warmItemsPerSecond = count > 1 ? Math.Round((count - 1) / (durations.Skip(1).Sum() / 1000), 3) : null,
+                        warmItemsPerSecond = count > 1 ? (double?)Math.Round((count - 1) / (durations.Skip(1).Sum() / 1000), 3) : null,
                         fixtureBytes = serializedFixtureBytes,
                         cumulativeArtifactBytes = artifactBytes,
                     };
