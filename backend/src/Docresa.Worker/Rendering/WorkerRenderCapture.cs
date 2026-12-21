@@ -264,6 +264,32 @@ public sealed class WorkerRenderCapture
         return !reachedExternalNetwork && blockedRequests == 1;
     }
 
+    public async Task<bool> VerifyBrowserTimeoutAsync()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            ChromiumSandbox = true,
+            Timeout = CaptureTimeoutMilliseconds,
+        });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ServiceWorkers = ServiceWorkerPolicy.Block,
+        });
+        var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(100);
+        try
+        {
+            await page.Locator("#never-rendered").WaitForAsync(new LocatorWaitForOptions { Timeout = 100 });
+            return false;
+        }
+        catch (PlaywrightException exception) when (exception.Message.Contains("Timeout", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+    }
+
     private static void EnsureOutputBound(byte[] bytes, long maxBytes)
     {
         if (bytes.LongLength > maxBytes) throw new InvalidDataException("render_output_byte_limit_exceeded");

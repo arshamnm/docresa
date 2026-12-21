@@ -50,6 +50,7 @@ public sealed class WorkerRenderCaptureTests
             Assert.Equal((150, 150), (file.PixelWidth, file.PixelHeight));
             Assert.True(new FileInfo(file.Path).Length <= common.MaxOutputBytes);
             Assert.True(await capture.VerifyNetworkIsolationAsync(), "An external canary request must be aborted.");
+            Assert.True(await capture.VerifyBrowserTimeoutAsync(), "A missing render target must time out within the configured deadline.");
         }
         finally
         {
