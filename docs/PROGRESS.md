@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03. Hosted run S0012-C18 passed liveness, readiness, database integration and browser/PDF preparation, then failed when Chromium reported `No usable sandbox!`. The workflow now exports the root-owned/setuid helper path through `CHROME_DEVEL_SANDBOX`; rerun and verify actual PDF/PNG/JPEG output. B03 remains in progress until capture passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
+Continue authorized milestone 1B with B03. Hosted run S0012-C19 started Chromium sandboxed and passed PNG/JPEG dimension checks. PDF inspection measured 25.0613 mm for the nominal 25.4 mm page. The worker now lets the explicit PDF width and height control page size; rerun the three-format capture and verify all dimensions. B03 remains in progress until capture passes. B04 must still establish network denial, readiness/timeouts and bounded file output.
 
 ## Phase 1 final acceptance
 
