@@ -1,9 +1,11 @@
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Persistence;
 using Docresa.Infrastructure.Storage;
+using Docresa.Worker.Rendering;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDocresaConfiguration();
+builder.Services.AddSingleton<WorkerRenderCapture>();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
 builder.Services.AddDocresaPersistence(configuration.Database.ConnectionString);
 if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)

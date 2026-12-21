@@ -1,0 +1,261 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Playwright;
+
+namespace Docresa.Worker.Rendering;
+
+public enum RenderOutputFormat
+{
+    Pdf,
+    Png,
+    Jpeg
+}
+
+public sealed record OwnedRenderAsset(string MediaType, byte[] Bytes);
+
+public sealed record RenderCaptureRequest(
+    JsonElement Document,
+    IReadOnlyDictionary<string, string> ResolvedValues,
+    IReadOnlyDictionary<string, OwnedRenderAsset> OwnedAssets,
+    RenderOutputFormat Format,
+    int Dpi,
+    string JpegBackground = "#ffffff",
+    int MaxOutputMegapixels = 25);
+
+public sealed record RenderCaptureResult(
+    byte[] Bytes,
+    RenderOutputFormat Format,
+    int? PixelWidth,
+    int? PixelHeight,
+    double? PhysicalWidthMm,
+    double? PhysicalHeightMm,
+    int? PdfPageCount,
+    string MediaType);
+
+/// <summary>One-item browser capture spike. It accepts schema-validated data and owner-resolved assets.</summary>
+public sealed class WorkerRenderCapture
+{
+    private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private static readonly Regex PdfSizePattern = new("^Page size:\\s+([0-9.]+) x ([0-9.]+) pts", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private readonly string _rendererBundlePath;
+    private readonly string _fontRoot;
+    private readonly string _pdfInfoExecutable;
+
+    public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo")
+    {
+        var root = assetRoot ?? Path.Combine(AppContext.BaseDirectory, "rendering");
+        _rendererBundlePath = Path.Combine(root, "renderer.iife.js");
+        _fontRoot = Path.Combine(root, "fonts");
+        _pdfInfoExecutable = pdfInfoExecutable;
+    }
+
+    public async Task<RenderCaptureResult> CaptureAsync(RenderCaptureRequest request, CancellationToken cancellationToken = default)
+    {
+        ValidateRequest(request);
+        if (!File.Exists(_rendererBundlePath)) throw new FileNotFoundException("Renderer bundle is missing. Build packages/renderer first.", _rendererBundlePath);
+        var manifestPath = Path.Combine(_fontRoot, "manifest.json");
+        using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
+        var fontFiles = ReadFonts(manifest.RootElement);
+        var document = request.Document;
+        var page = document.GetProperty("page");
+        var widthCssPx = PagePixels(page.GetProperty("width").GetDouble(), page.GetProperty("unit").GetString()!);
+        var heightCssPx = PagePixels(page.GetProperty("height").GetDouble(), page.GetProperty("unit").GetString()!);
+        var (widthPx, heightPx) = RasterDimensions(widthCssPx, heightCssPx, request.Dpi);
+        var outputMegapixels = (long)widthPx * heightPx / 1_000_000d;
+        if (request.Format is not RenderOutputFormat.Pdf && outputMegapixels > request.MaxOutputMegapixels)
+            throw new InvalidOperationException("output_pixel_limit_exceeded");
+
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            ChromiumSandbox = true,
+        });
+        var deviceScaleFactor = request.Format is RenderOutputFormat.Pdf ? 1f : request.Dpi / 96f;
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = (int)Math.Ceiling(widthCssPx), Height = (int)Math.Ceiling(heightCssPx) },
+            DeviceScaleFactor = deviceScaleFactor,
+            AcceptDownloads = false,
+            ServiceWorkers = ServiceWorkerPolicy.Block,
+        });
+        var browserPage = await context.NewPageAsync();
+        await browserPage.SetContentAsync("<!doctype html><html><head><meta charset=\"utf-8\"><style>html,body,#render-root{box-sizing:border-box;margin:0;padding:0;width:100%;height:100%;overflow:hidden}svg{display:block;width:100%;height:100%}</style></head><body><main id=\"render-root\"></main></body></html>");
+        foreach (var font in fontFiles)
+        {
+            var fontBytes = await File.ReadAllBytesAsync(Path.Combine(_fontRoot, font.File), cancellationToken);
+            var data = Convert.ToBase64String(fontBytes);
+            await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
+            {
+                Content = $"@font-face{{font-family:\"{font.Id}\";src:url(data:font/ttf;base64,{data}) format('truetype');font-weight:100 900;font-style:normal}}",
+            });
+        }
+        await browserPage.AddScriptTagAsync(new PageAddScriptTagOptions { Content = await File.ReadAllTextAsync(_rendererBundlePath, cancellationToken) });
+        var supportedFontIds = fontFiles.Select(font => font.Id).ToArray();
+        var assetPayload = request.OwnedAssets.ToDictionary(
+            pair => pair.Key,
+            pair => new
+            {
+                mediaType = pair.Value.MediaType,
+                dataUrl = $"data:{pair.Value.MediaType};base64,{Convert.ToBase64String(pair.Value.Bytes)}",
+            });
+        var payload = new
+        {
+            document,
+            values = request.ResolvedValues,
+            fontIds = supportedFontIds,
+            assets = assetPayload,
+            pageWidthPx = widthCssPx,
+            pageHeightPx = heightCssPx,
+            jpegBackground = request.JpegBackground,
+            format = request.Format.ToString().ToLowerInvariant(),
+        };
+        await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),assets:resolver}); const host=document.getElementById('render-root'); host.replaceChildren(result.svg); host.style.width=`${payload.pageWidthPx}px`; host.style.height=`${payload.pageHeightPx}px`; document.body.style.width=`${payload.pageWidthPx}px`; document.body.style.height=`${payload.pageHeightPx}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const image of host.querySelectorAll('image')) { if (image.decode) await image.decode(); } return true; }", payload);
+
+        byte[] bytes;
+        if (request.Format == RenderOutputFormat.Pdf)
+        {
+            await browserPage.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
+            var widthMm = widthCssPx * 25.4 / 96;
+            var heightMm = heightCssPx * 25.4 / 96;
+            bytes = await browserPage.PdfAsync(new PagePdfOptions
+            {
+                Width = $"{widthMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                Height = $"{heightMm.ToString("0.########", CultureInfo.InvariantCulture)}mm",
+                PreferCSSPageSize = true,
+                PrintBackground = true,
+                Margin = new Margin { Top = "0mm", Right = "0mm", Bottom = "0mm", Left = "0mm" },
+            });
+            var inspection = await InspectPdfAsync(bytes, cancellationToken);
+            return new RenderCaptureResult(bytes, request.Format, null, null, inspection.WidthMm, inspection.HeightMm, inspection.PageCount, "application/pdf");
+        }
+
+        bytes = await browserPage.ScreenshotAsync(new PageScreenshotOptions
+        {
+            Type = request.Format == RenderOutputFormat.Png ? ScreenshotType.Png : ScreenshotType.Jpeg,
+            Quality = request.Format == RenderOutputFormat.Jpeg ? 90 : null,
+            OmitBackground = request.Format == RenderOutputFormat.Png,
+            Scale = ScreenshotScale.Device,
+            Clip = new Clip { X = 0, Y = 0, Width = (float)widthCssPx, Height = (float)heightCssPx },
+            Animations = ScreenshotAnimations.Disabled,
+        });
+        var actualSize = request.Format == RenderOutputFormat.Png ? InspectPng(bytes) : InspectJpeg(bytes);
+        if (actualSize.Width != widthPx || actualSize.Height != heightPx)
+            throw new InvalidDataException($"raster_dimension_mismatch:{actualSize.Width}x{actualSize.Height}:{widthPx}x{heightPx}");
+        return new RenderCaptureResult(bytes, request.Format, actualSize.Width, actualSize.Height, null, null, null,
+            request.Format == RenderOutputFormat.Png ? "image/png" : "image/jpeg");
+    }
+
+    private static void ValidateRequest(RenderCaptureRequest request)
+    {
+        if (request.Dpi is not (72 or 96 or 150 or 300)) throw new ArgumentOutOfRangeException(nameof(request.Dpi));
+        if (request.MaxOutputMegapixels < 1) throw new ArgumentOutOfRangeException(nameof(request.MaxOutputMegapixels));
+        if (!Regex.IsMatch(request.JpegBackground, "^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant)) throw new ArgumentException("invalid_jpeg_background");
+        foreach (var (assetId, asset) in request.OwnedAssets)
+        {
+            if (string.IsNullOrWhiteSpace(assetId) || asset.Bytes.Length == 0) throw new ArgumentException("invalid_owned_asset");
+            if (asset.MediaType is not ("image/png" or "image/jpeg" or "image/webp" or "image/svg+xml")) throw new ArgumentException("unsupported_asset_type");
+        }
+    }
+
+    private static double PagePixels(double value, string unit) => unit switch
+    {
+        "px" => value,
+        "mm" => value * 96 / 25.4,
+        _ => throw new InvalidDataException("unsupported_page_unit"),
+    };
+
+    private static (int Width, int Height) RasterDimensions(double widthCssPx, double heightCssPx, int dpi)
+    {
+        if (!double.IsFinite(widthCssPx) || !double.IsFinite(heightCssPx) || widthCssPx <= 0 || heightCssPx <= 0)
+            throw new InvalidDataException("invalid_page_size");
+        return (Math.Max(1, checked((int)Math.Round(widthCssPx * dpi / 96, MidpointRounding.AwayFromZero))),
+            Math.Max(1, checked((int)Math.Round(heightCssPx * dpi / 96, MidpointRounding.AwayFromZero))));
+    }
+
+    private static List<FontFile> ReadFonts(JsonElement manifest)
+    {
+        return manifest.GetProperty("fonts").EnumerateArray().Select(font => new FontFile(
+            font.GetProperty("id").GetString()!,
+            font.GetProperty("file").GetString()!)).ToList();
+    }
+
+    private async Task<PdfInspection> InspectPdfAsync(byte[] bytes, CancellationToken cancellationToken)
+    {
+        var temporaryPath = Path.Combine(Path.GetTempPath(), $"docresa-render-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            await File.WriteAllBytesAsync(temporaryPath, bytes, cancellationToken);
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = _pdfInfoExecutable,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                },
+            };
+            process.StartInfo.ArgumentList.Add(temporaryPath);
+            if (!process.Start()) throw new InvalidOperationException("pdfinfo_start_failed");
+            var stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderr = await process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            if (process.ExitCode != 0) throw new InvalidDataException($"pdfinfo_failed:{stderr.Trim()}");
+            var pages = PdfPagesPattern.Match(stdout);
+            var size = PdfSizePattern.Match(stdout);
+            if (!pages.Success || !size.Success) throw new InvalidDataException("pdfinfo_dimensions_missing");
+            var count = int.Parse(pages.Groups[1].Value, CultureInfo.InvariantCulture);
+            var widthPoints = double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
+            var heightPoints = double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture);
+            return new PdfInspection(widthPoints * 25.4 / 72, heightPoints * 25.4 / 72, count);
+        }
+        finally
+        {
+            File.Delete(temporaryPath);
+        }
+    }
+
+    private static RasterSize InspectPng(byte[] bytes)
+    {
+        ReadOnlySpan<byte> signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        if (bytes.Length < 24 || !bytes.AsSpan(0, 8).SequenceEqual(signature) || !bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8))
+            throw new InvalidDataException("invalid_png_output");
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(16, 4));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(bytes.AsSpan(20, 4));
+        return new RasterSize(checked((int)width), checked((int)height));
+    }
+
+    private static RasterSize InspectJpeg(byte[] bytes)
+    {
+        if (bytes.Length < 4 || bytes[0] != 0xff || bytes[1] != 0xd8) throw new InvalidDataException("invalid_jpeg_output");
+        var index = 2;
+        while (index + 3 < bytes.Length)
+        {
+            while (index < bytes.Length && bytes[index] != 0xff) index++;
+            while (index < bytes.Length && bytes[index] == 0xff) index++;
+            if (index >= bytes.Length) break;
+            var marker = bytes[index++];
+            if (marker is 0xd9 or 0xda) break;
+            if (marker is 0x01 or >= 0xd0 and <= 0xd7) continue;
+            if (index + 1 >= bytes.Length) break;
+            var segmentLength = (bytes[index] << 8) | bytes[index + 1];
+            if (segmentLength < 2 || index + segmentLength > bytes.Length) throw new InvalidDataException("malformed_jpeg_segment");
+            if (marker is 0xc0 or 0xc1 or 0xc2 or 0xc3 or 0xc5 or 0xc6 or 0xc7 or 0xc9 or 0xca or 0xcb or 0xcd or 0xce or 0xcf)
+            {
+                if (segmentLength < 7) throw new InvalidDataException("malformed_jpeg_frame");
+                var height = (bytes[index + 3] << 8) | bytes[index + 4];
+                var width = (bytes[index + 5] << 8) | bytes[index + 6];
+                return new RasterSize(width, height);
+            }
+            index += segmentLength;
+        }
+        throw new InvalidDataException("jpeg_frame_dimensions_missing");
+    }
+
+    private sealed record FontFile(string Id, string File);
+    private sealed record RasterSize(int Width, int Height);
+    private sealed record PdfInspection(double WidthMm, double HeightMm, int PageCount);
+}

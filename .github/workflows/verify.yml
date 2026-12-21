@@ -66,9 +66,18 @@ jobs:
           curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities
       - name: Check PostgreSQL migration and WorkerHeartbeat integration
         run: pnpm test:integration
+      - name: Prepare renderer browser and PDF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pnpm --filter @docresa/renderer run build
+          dotnet build backend/tests/Docresa.RenderingTests/Docresa.RenderingTests.csproj --configuration Release
+          pwsh backend/tests/Docresa.RenderingTests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
       - name: Assert manual-only trigger
         run: pnpm workflow:check
       - name: Run local verification suite
+        env:
+          DOCRESA_RUN_RENDER_TESTS: "1"
         run: pnpm verify
       - name: Stop API, Worker and web services
         if: always()

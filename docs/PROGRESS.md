@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03, implementing worker-side PDF/PNG/JPEG capture and dimension inspection. B01 has exact font files/licenses, checksums, manifest and reference layout definitions; B02's inline SVG/foreignObject renderer and trusted allowlisted local harness passed live browser review. Rendering fixture coverage and benchmarks remain for B05–B07. Chromium's shell sandbox startup failed in the managed environment (S0012-C06) and must be resolved or reported at B04. The 1A gate is accepted and its report is in [gates/1A.md](tracking/gates/1A.md). Use the locked [design handoff](ui_design/README.md) and section 6 of the implementation specification. Continue through 1B until its measured gate is complete, then report the gate before 1C.
+Continue authorized milestone 1B with the B03 hosted browser run. B01 has exact font files/licenses, checksums, manifest and reference layout definitions; B02's inline SVG/foreignObject renderer and owned-asset harness passed live browser review. B03 implements worker-side PDF/PNG/JPEG capture and byte/page dimension inspection; local compilation passed, but the local suite explicitly skipped capture because Playwright Chromium is unavailable to the shell. The manual workflow now installs Playwright Chromium and `pdfinfo` and will run the actual capture test. Browser fixture coverage and benchmarks remain for B05–B07. Chromium's shell sandbox startup failed in the managed environment (S0012-C06) and must be resolved or reported at B04. Continue through 1B until its measured gate is complete, then report the gate before 1C.
 
 ## Phase 1 final acceptance
 
