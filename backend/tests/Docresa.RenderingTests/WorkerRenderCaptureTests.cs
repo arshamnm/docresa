@@ -45,12 +45,12 @@ public sealed class WorkerRenderCaptureTests
         var dpis = new[] { 96, 150, 300 };
         foreach (var page in pages)
         {
-            using var design = JsonDocument.Parse($"""
-            {{
+            using var design = JsonDocument.Parse($$"""
+            {
               "schemaVersion": 1,
-              "page": {{ "width": {page.Width}, "height": {page.Height}, "unit": "{page.Unit}", "background": {{ "kind": "transparent" }} }},
+              "page": { "width": {{page.Width}}, "height": {{page.Height}}, "unit": "{{page.Unit}}", "background": { "kind": "transparent" } },
               "elements": [], "variables": [], "guides": []
-            }}
+            }
             """);
             foreach (var (dpi, index) in dpis.Select((value, index) => (value, index)))
             {
