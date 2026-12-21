@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>Docresa.Api</AssemblyName>
+    <RootNamespace>Docresa.Api</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />
+    <ProjectReference Include="../Docresa.Infrastructure/Docresa.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

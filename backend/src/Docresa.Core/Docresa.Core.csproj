@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Docresa.Core</AssemblyName>
+    <RootNamespace>Docresa.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

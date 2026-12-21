@@ -1,0 +1,24 @@
+# .NET build output
+**/bin/
+**/obj/
+**/TestResults/
+
+# Node/Next build output
+**/node_modules/
+**/.next/
+**/dist/
+**/coverage/
+*.tsbuildinfo
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+config/docresa.local.json
+config/secrets*.json
+
+# IDE and local tooling output
+.vs/
+.idea/
+*.user
+*.suo

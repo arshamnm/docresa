@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <AssemblyName>Docresa.Worker</AssemblyName>
+    <RootNamespace>Docresa.Worker</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />
+    <ProjectReference Include="../Docresa.Infrastructure/Docresa.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

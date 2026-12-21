@@ -1,0 +1,7 @@
+<Project>
+  <!-- The pinned .NET 10 SDK cannot target the upstream net11 TFMs. Keep the pinned
+       JsonSchema.Net source and its two project dependencies on our net10 baseline. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'JsonSchema' Or '$(MSBuildProjectName)' == 'JsonPointer' Or '$(MSBuildProjectName)' == 'Json.More'">
+    <TargetFrameworks>net10.0</TargetFrameworks>
+  </PropertyGroup>
+</Project>

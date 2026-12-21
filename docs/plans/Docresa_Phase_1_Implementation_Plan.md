@@ -6,9 +6,9 @@
 **Scope:** Phase 1 of [Docresa_Development_Plan.md](Docresa_Development_Plan.md), revision 2.0.  
 **Frontend handoff:** [Docresa_Phase_1_Frontend_Brief.md](Docresa_Phase_1_Frontend_Brief.md).
 
-**Approved visual design:** The user locked direction A (مسیر الف) in [S0005](../tracking/sessions/S0005.md). Use the [selected gallery](../ui_design/selected.html), [editor](../ui_design/editor.html) and [design handoff](../ui_design/README.md) for frontend appearance. The brief and this specification continue to define required behavior and scope. Design approval does not authorize milestone 1A or any application work.
+**Approved visual design:** The user locked direction A (مسیر الف) in [S0005](../tracking/sessions/S0005.md). Use the [selected gallery](../ui_design/selected.html), [editor](../ui_design/editor.html) and [design handoff](../ui_design/README.md) for frontend appearance. The brief and this specification continue to define required behavior and scope. Design approval alone does not authorize a milestone; current authorization is recorded in [S0006](../tracking/sessions/S0006.md).
 
-**Development tracking:** [Current progress](../PROGRESS.md), [tracking workflow](../tracking/README.md), and [initiation/continuation prompts](../prompts/INITIATE.md). Tracking preparation is present; application milestones remain unstarted until explicitly authorized.
+**Development tracking:** [Current progress](../PROGRESS.md), [tracking workflow](../tracking/README.md), and [initiation/continuation prompts](../prompts/INITIATE.md). Application work is limited to the currently authorized milestone recorded by the tracker; milestone 1A is active under [S0006](../tracking/sessions/S0006.md).
 
 ## 0. How to use this document
 

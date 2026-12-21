@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Docresa.Infrastructure</AssemblyName>
+    <RootNamespace>Docresa.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />
+    <ProjectReference Include="../../../external/json-everything/src/JsonSchema/JsonSchema.csproj" />
+  </ItemGroup>
+</Project>

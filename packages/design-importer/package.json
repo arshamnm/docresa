@@ -1,0 +1,9 @@
+{
+  "name": "@docresa/design-importer",
+  "private": true,
+  "version": "0.1.0",
+  "dependencies": {
+    "ag-psd": "34.2.8",
+    "canvas": "3.2.5"
+  }
+}

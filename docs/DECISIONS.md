@@ -38,7 +38,19 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Reason: Preserve the selected minimal teal design and the editor structure refined during the design sessions.
 - Consequences: Use the approved appearance when frontend work is authorized. Required behavior and scope remain governed by the Phase 1 brief and implementation specification. The historical B/C comparisons are excluded. Milestone 1A remains unauthorized and pending.
 
+  Status note: this describes the authorization state when S0005 was recorded. The user's instruction to read and act on [INITIATE.md](prompts/INITIATE.md) subsequently authorized milestone 1A only; see [S0006](tracking/sessions/S0006.md). This does not alter the visual design decision or authorize a later milestone.
+
 ## New decision format
+
+## DEC-0005 — Build JsonSchema.Net from MIT source
+
+- Date: 2026-12-21
+- Status: active
+- Source: A02 license review in [S0006](tracking/sessions/S0006.md) and the user's standing Phase 1 authorization in [S0007](tracking/sessions/S0007.md).
+- Decision: Build JsonSchema.Net 9.7.3 from the upstream source commit `80d9275053255c705878c3a31468433ee3dd9a43`, with its same-repository JsonPointer dependency, instead of consuming the prebuilt NuGet binary.
+- Reason: The source repository is MIT-licensed. The prebuilt NuGet binary contains `OSMFEULA.txt` with a maintenance fee threshold for revenue-generating users, while the agreement says source-built binaries are excluded.
+- Consequences: Pin the upstream source commit, document submodule initialization, build via project reference, and preserve upstream license notices. Do not add a prebuilt `JsonSchema.Net` NuGet reference.
+- Evidence: [S0007-C09](tracking/sessions/S0007.md#s0007-c09), solution build and source ProjectReference verification.
 
 Append `## DEC-0002 — Title` using the next unused ID. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
