@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Text.Json;
+using System.Text;
 using Docresa.Worker.Rendering;
 using Microsoft.Playwright;
 using Xunit;
@@ -67,6 +70,91 @@ public sealed class WorkerRenderCaptureTests
             Assert.True(Math.Abs(pdf.PhysicalHeightMm!.Value - heightMm) <= 0.1,
                 $"pdf_height_mm:{page.Unit}:{page.Width}x{page.Height}:actual={pdf.PhysicalHeightMm.Value}:expected={heightMm}");
         }
+    }
+
+    [RendererBrowserFact]
+    public async Task PreservesTransparentPixelsAndElementOpacityInPng()
+    {
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 64, "height": 64, "unit": "px", "background": { "kind": "transparent" } },
+          "elements": [
+            { "kind": "rectangle", "id": "10000000-0000-4000-a000-000000000003", "name": "Half-opacity red square", "visible": true, "locked": false, "opacity": 0.5, "width": 20, "height": 20, "transform": [1,0,0,1,20,20], "fill": "#ff0000", "stroke": null, "strokeWidth": 0, "cornerRadius": 0 }
+          ], "variables": [], "guides": []
+        }
+        """);
+        var result = await new WorkerRenderCapture().CaptureAsync(new RenderCaptureRequest(design.RootElement,
+            new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96));
+        var image = DecodeRgbaPng(result.Bytes);
+        var transparentAlpha = (0 * image.Width + 0) * 4 + 3;
+        var squareAlpha = (25 * image.Width + 25) * 4 + 3;
+        Assert.Equal((byte)0, image.Pixels[transparentAlpha]);
+        Assert.InRange(image.Pixels[squareAlpha], (byte)127, (byte)128);
+    }
+
+    private static (int Width, int Height, byte[] Pixels) DecodeRgbaPng(byte[] png)
+    {
+        if (png.Length < 33 || !png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            throw new InvalidDataException("invalid_png_signature");
+        var width = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4)));
+        var height = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20, 4)));
+        if (png[24] != 8 || png[25] != 6) throw new InvalidDataException("png_expected_8bit_rgba");
+        using var compressed = new MemoryStream();
+        var offset = 8;
+        while (offset + 12 <= png.Length)
+        {
+            var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset, 4)));
+            var kind = Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (offset + 12L + length > png.Length) throw new InvalidDataException("invalid_png_chunk_length");
+            if (kind == "IDAT") compressed.Write(png, offset + 8, length);
+            offset += length + 12;
+            if (kind == "IEND") break;
+        }
+        compressed.Position = 0;
+        using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
+        using var decoded = new MemoryStream();
+        zlib.CopyTo(decoded);
+        var raw = decoded.ToArray();
+        var stride = checked(width * 4);
+        if (raw.Length != checked(height * (stride + 1))) throw new InvalidDataException("invalid_png_scanline_data");
+        var pixels = new byte[checked(width * height * 4)];
+        var previous = new byte[stride];
+        var row = new byte[stride];
+        for (var y = 0; y < height; y++)
+        {
+            var rawStart = y * (stride + 1);
+            var filter = raw[rawStart];
+            for (var i = 0; i < stride; i++)
+            {
+                var left = i >= 4 ? row[i - 4] : 0;
+                var above = previous[i];
+                var upperLeft = i >= 4 ? previous[i - 4] : 0;
+                var predictor = filter switch
+                {
+                    0 => 0,
+                    1 => left,
+                    2 => above,
+                    3 => (left + above) / 2,
+                    4 => Paeth(left, above, upperLeft),
+                    _ => throw new InvalidDataException("unsupported_png_filter"),
+                };
+                row[i] = unchecked((byte)(raw[rawStart + 1 + i] + predictor));
+            }
+            Buffer.BlockCopy(row, 0, pixels, y * stride, stride);
+            (previous, row) = (row, previous);
+        }
+        return (width, height, pixels);
+    }
+
+    private static int Paeth(int left, int above, int upperLeft)
+    {
+        var estimate = left + above - upperLeft;
+        var leftDistance = Math.Abs(estimate - left);
+        var aboveDistance = Math.Abs(estimate - above);
+        var upperLeftDistance = Math.Abs(estimate - upperLeft);
+        return leftDistance <= aboveDistance && leftDistance <= upperLeftDistance ? left
+            : aboveDistance <= upperLeftDistance ? above : upperLeft;
     }
 
     [RendererBrowserFact]
