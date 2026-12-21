@@ -68,8 +68,14 @@ jobs:
             exit 1
           fi
           curl --fail --silent http://127.0.0.1:5080/health/live
-          curl --fail --silent http://127.0.0.1:5080/health/ready
-          curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities
+          if ! curl --fail --silent http://127.0.0.1:5080/health/ready; then
+            cat "$RUNNER_TEMP/docresa-dev.log"
+            exit 1
+          fi
+          if ! curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities; then
+            cat "$RUNNER_TEMP/docresa-dev.log"
+            exit 1
+          fi
       - name: Check PostgreSQL migration and WorkerHeartbeat integration
         run: pnpm test:integration
       - name: Prepare renderer browser and PDF inspection tools
