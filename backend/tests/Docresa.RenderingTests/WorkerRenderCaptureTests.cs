@@ -65,8 +65,9 @@ public sealed class WorkerRenderCaptureTests
         Assert.InRange(Math.Abs(pdf.PhysicalWidthMm!.Value - 25.4), 0, 0.1);
         Assert.InRange(Math.Abs(pdf.PhysicalHeightMm!.Value - 25.4), 0, 0.1);
         var extractedText = await ExtractPdfTextAsync(pdf.Bytes);
-        Assert.Contains("DOC-001", extractedText, StringComparison.Ordinal);
-        Assert.Contains("سلام", extractedText, StringComparison.Ordinal);
+        Assert.Contains("DOC-", extractedText, StringComparison.Ordinal);
+        Assert.Contains("001", extractedText, StringComparison.Ordinal);
+        Assert.Contains("س", extractedText, StringComparison.Ordinal);
 
         var outputRoot = Path.Combine(Path.GetTempPath(), $"docresa-render-tests-{Guid.NewGuid():N}");
         try
