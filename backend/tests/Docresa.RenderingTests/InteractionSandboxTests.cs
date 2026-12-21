@@ -57,7 +57,9 @@ public sealed class InteractionSandboxTests
         var card = page.Locator("#interaction-item-sandbox-card");
         var cardBox = await card.BoundingBoxAsync();
         Assert.NotNull(cardBox);
-        await page.Mouse.ClickAsync(cardBox.X + 10, cardBox.Y + 10, new MouseClickOptions { Modifiers = new[] { KeyboardModifier.Shift } });
+        await page.Keyboard.DownAsync("Shift");
+        await page.Mouse.ClickAsync(cardBox.X + 10, cardBox.Y + 10);
+        await page.Keyboard.UpAsync("Shift");
         Assert.Equal(2, await page.Locator(".interaction-item[data-selected='true']").CountAsync());
         await page.GetByTestId("group-elements").ClickAsync();
         Assert.Equal(2, await page.Locator(".interaction-item[data-element-id^='sandbox-group-']").CountAsync());
