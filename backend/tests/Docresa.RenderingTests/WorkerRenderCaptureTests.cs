@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Docresa.Worker.Rendering;
 using Microsoft.Playwright;
@@ -63,6 +64,9 @@ public sealed class WorkerRenderCaptureTests
         Assert.Equal("application/pdf", pdf.MediaType);
         Assert.InRange(Math.Abs(pdf.PhysicalWidthMm!.Value - 25.4), 0, 0.1);
         Assert.InRange(Math.Abs(pdf.PhysicalHeightMm!.Value - 25.4), 0, 0.1);
+        var extractedText = await ExtractPdfTextAsync(pdf.Bytes);
+        Assert.Contains("DOC-001", extractedText, StringComparison.Ordinal);
+        Assert.Contains("سلام", extractedText, StringComparison.Ordinal);
 
         var outputRoot = Path.Combine(Path.GetTempPath(), $"docresa-render-tests-{Guid.NewGuid():N}");
         try
@@ -80,6 +84,34 @@ public sealed class WorkerRenderCaptureTests
         finally
         {
             if (Directory.Exists(outputRoot)) Directory.Delete(outputRoot, recursive: true);
+        }
+    }
+
+    private static async Task<string> ExtractPdfTextAsync(byte[] bytes)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"docresa-selectable-{Guid.NewGuid():N}.pdf");
+        try
+        {
+            await File.WriteAllBytesAsync(path, bytes);
+            var start = new ProcessStartInfo("pdftotext")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add("-layout");
+            start.ArgumentList.Add(path);
+            start.ArgumentList.Add("-");
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("pdftotext_start_failed");
+            var output = await process.StandardOutput.ReadToEndAsync();
+            var error = await process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0) throw new InvalidOperationException($"pdftotext_failed:{error}");
+            return output;
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
         }
     }
 }
