@@ -62,8 +62,10 @@ public sealed class WorkerRenderCaptureTests
                 new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Pdf, 96));
             var widthMm = page.Unit == "mm" ? page.Width : page.Width * 25.4 / 96;
             var heightMm = page.Unit == "mm" ? page.Height : page.Height * 25.4 / 96;
-            Assert.InRange(Math.Abs(pdf.PhysicalWidthMm!.Value - widthMm), 0, 0.1);
-            Assert.InRange(Math.Abs(pdf.PhysicalHeightMm!.Value - heightMm), 0, 0.1);
+            Assert.True(Math.Abs(pdf.PhysicalWidthMm!.Value - widthMm) <= 0.1,
+                $"pdf_width_mm:{page.Unit}:{page.Width}x{page.Height}:actual={pdf.PhysicalWidthMm.Value}:expected={widthMm}");
+            Assert.True(Math.Abs(pdf.PhysicalHeightMm!.Value - heightMm) <= 0.1,
+                $"pdf_height_mm:{page.Unit}:{page.Width}x{page.Height}:actual={pdf.PhysicalHeightMm.Value}:expected={heightMm}");
         }
     }
 
