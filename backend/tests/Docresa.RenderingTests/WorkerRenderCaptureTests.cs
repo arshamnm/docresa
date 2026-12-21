@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Docresa.Worker.Rendering;
 using Xunit;
@@ -50,25 +49,7 @@ public sealed class WorkerRenderCaptureTests
             Assert.Equal("image/png", file.MediaType);
             Assert.Equal((150, 150), (file.PixelWidth, file.PixelHeight));
             Assert.True(new FileInfo(file.Path).Length <= common.MaxOutputBytes);
-
-            using var networkDocument = JsonDocument.Parse("""
-            { "schemaVersion":1,"page":{"width":96,"height":96,"unit":"px","background":{"kind":"transparent"}},"elements":[{"kind":"image","id":"10000000-0000-4000-a000-000000000003","name":"External reference probe","visible":true,"locked":false,"opacity":1,"width":1,"height":1,"transform":[1,0,0,1,0,0],"assetId":"external-svg","fit":"stretch"}],"variables":[],"guides":[] }
-            """);
-            var externalSvg = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"><image href=\"https://network-canary.invalid/pixel.png\" width=\"1\" height=\"1\"/></svg>");
-            var networkRequest = common with
-            {
-                Document = networkDocument.RootElement,
-                OwnedAssets = new Dictionary<string, OwnedRenderAsset> { ["external-svg"] = new("image/svg+xml", externalSvg) },
-            };
-            try
-            {
-                var probe = await capture.CaptureAsync(networkRequest);
-                Assert.True(probe.BlockedRequestCount > 0, "The external SVG reference must be intercepted and denied.");
-            }
-            catch (InvalidDataException exception) when (exception.Message == "renderer_external_request_blocked")
-            {
-                // A denied nested SVG request can make Chromium report the owned image as not ready.
-            }
+            Assert.True(await capture.VerifyNetworkIsolationAsync(), "An external canary request must be aborted.");
         }
         finally
         {

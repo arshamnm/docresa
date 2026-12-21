@@ -226,6 +226,44 @@ public sealed class WorkerRenderCapture
             capture.PhysicalWidthMm, capture.PhysicalHeightMm, capture.PdfPageCount, capture.MediaType);
     }
 
+    public async Task<bool> VerifyNetworkIsolationAsync()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            ChromiumSandbox = true,
+            Timeout = CaptureTimeoutMilliseconds,
+        });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            AcceptDownloads = false,
+            ServiceWorkers = ServiceWorkerPolicy.Block,
+        });
+        var blockedRequests = 0;
+        await context.RouteAsync("**/*", async route =>
+        {
+            if (string.Equals(route.Request.Url, RendererOrigin, StringComparison.Ordinal))
+            {
+                await route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 200,
+                    ContentType = "text/html; charset=utf-8",
+                    Body = "<!doctype html><html><body></body></html>",
+                });
+                return;
+            }
+            Interlocked.Increment(ref blockedRequests);
+            await route.AbortAsync("blockedbyclient");
+        });
+        var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(CaptureTimeoutMilliseconds);
+        page.SetDefaultNavigationTimeout(CaptureTimeoutMilliseconds);
+        await page.GotoAsync(RendererOrigin, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        var reachedExternalNetwork = await page.EvaluateAsync<bool>("async () => { try { await fetch('https://network-canary.invalid/pixel.png'); return true; } catch { return false; } }");
+        return !reachedExternalNetwork && blockedRequests == 1;
+    }
+
     private static void EnsureOutputBound(byte[] bytes, long maxBytes)
     {
         if (bytes.LongLength > maxBytes) throw new InvalidDataException("render_output_byte_limit_exceeded");
