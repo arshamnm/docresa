@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B03. The worker capture service compiles, but the first hosted run failed before reaching capture because API liveness never came up; this is recorded in S0012-C10. The workflow now prints service logs on that failure, then must be rerun and the startup error resolved. Local browser capture is explicitly skipped because Playwright Chromium is unavailable to the shell. Browser fixture coverage and benchmarks remain for B05–B07. Chromium's shell sandbox startup failed in the managed environment (S0012-C06) and must be resolved or reported at B04. Continue through 1B until its measured gate is complete, then report the gate before 1C.
+Continue authorized milestone 1B with B03. The worker capture service compiles, but hosted run S0012-C12 found that API/Worker startup ran before the generated renderer bundle existed. The workflow now builds the renderer before service startup; rerun it to exercise actual output capture. Local browser capture is explicitly skipped because Playwright Chromium is unavailable to the shell. Browser fixture coverage and benchmarks remain for B05–B07. Chromium's shell sandbox startup failed in the managed environment (S0012-C06) and must be resolved or reported at B04. Continue through 1B until its measured gate is complete, then report the gate before 1C.
 
 ## Phase 1 final acceptance
 

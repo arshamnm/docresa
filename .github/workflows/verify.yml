@@ -45,6 +45,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Restore .NET tools and packages
         run: dotnet tool restore && dotnet restore backend/Docresa.sln
+      - name: Build shared renderer bundle
+        run: pnpm --filter @docresa/renderer run build
       - name: Create ephemeral service secrets
         run: node scripts/create-ci-secrets.mjs
       - name: Apply explicit EF migration
