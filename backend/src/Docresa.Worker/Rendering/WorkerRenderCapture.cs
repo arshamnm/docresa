@@ -181,7 +181,7 @@ public sealed class WorkerRenderCapture
             Quality = request.Format == RenderOutputFormat.Jpeg ? 90 : null,
             OmitBackground = request.Format == RenderOutputFormat.Png,
             Scale = ScreenshotScale.Device,
-            Clip = new Clip { X = 0, Y = 0, Width = (float)widthCssPx, Height = (float)heightCssPx },
+            Clip = new Clip { X = 0, Y = 0, Width = widthPx / deviceScaleFactor, Height = heightPx / deviceScaleFactor },
             Animations = ScreenshotAnimations.Disabled,
         });
         EnsureOutputBound(bytes, request.MaxOutputBytes);
