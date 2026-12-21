@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. B04 now has explicit font/image/layout readiness, Playwright operation timeouts capped at 30 seconds, deny-by-default browser request handling, and a root-confined byte-capped output path, with external-SVG/path/size probes. The managed shell has no `dotnet`; run the hosted workflow to compile and exercise these checks. B05–B08 remain after B04.
+Continue authorized milestone 1B with B04. Hosted run S0012-C21 passed actual Chromium capture in all three formats. PNG/JPEG measured 150×150 px for a 96×96 CSS-pixel page at 150 DPI; `pdfinfo` confirmed a single-page PDF within 0.1 mm of 25.4×25.4 mm. B04 now has explicit font/image/layout readiness, Playwright operation timeouts capped at 30 seconds, deny-by-default browser request handling, and a root-confined byte-capped output path, with external-SVG/path/size probes. The managed shell has no `dotnet`; hosted run S0012-C26 ended at a stale-heartbeat readiness 503 before reaching compilation. Retry the manual workflow, then fix any B04 compile/runtime failures. B05–B08 remain after B04.
 
 ## Phase 1 final acceptance
 
