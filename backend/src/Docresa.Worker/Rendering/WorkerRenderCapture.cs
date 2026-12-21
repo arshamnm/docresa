@@ -164,7 +164,7 @@ public sealed class WorkerRenderCapture
             await browserPage.EmulateMediaAsync(new PageEmulateMediaOptions { Media = Media.Print });
             var widthMm = widthCssPx * 25.4 / 96;
             var heightMm = heightCssPx * 25.4 / 96;
-            const double chromiumPdfMmCompensation = 0.04;
+            const double chromiumPdfMmCompensation = 0.08;
             var pdfWidthMm = widthMm + chromiumPdfMmCompensation;
             var pdfHeightMm = heightMm + chromiumPdfMmCompensation;
             await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
