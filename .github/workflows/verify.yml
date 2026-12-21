@@ -61,6 +61,10 @@ jobs:
             if curl --fail --silent http://127.0.0.1:5080/health/live >/dev/null; then break; fi
             sleep 1
           done
+          if ! curl --fail --silent http://127.0.0.1:5080/health/live >/dev/null; then
+            cat "$RUNNER_TEMP/docresa-dev.log"
+            exit 1
+          fi
           curl --fail --silent http://127.0.0.1:5080/health/live
           curl --fail --silent http://127.0.0.1:5080/health/ready
           curl --fail --silent http://127.0.0.1:3000/api/v1/capabilities
