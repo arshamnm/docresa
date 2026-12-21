@@ -11,8 +11,11 @@ const icons = {
   layers:'<path d="m3 8 9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5"/>',
   text:'<path d="M4 5h16M12 5v15M8 20h8"/>'
 };
-function icon(name) { return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>'; }
-function brand() { return '<div class="brand"><span class="mark">'+icon('mark')+'</span>داکرسـا</div>'; }
+function icon(name) {
+  if(name==='mark')return '<img class="app-logo" src="logo.svg" alt="">';
+  return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[name]+'</svg>';
+}
+function brand() { return '<div class="brand"><img class="app-logo" src="logo.svg" alt="">داک‎‌رسا</div>'; }
 function renderTop() { return '<div class="top">'+brand()+'<div class="account"><span>حساب کاربری</span><span class="avatar">م</span><span>مریم نیک‌روش</span></div></div>'; }
 function side() {
   return '<div class="side">'+[['docs','سندها'],['data','مجموعه‌داده‌ها'],['history','تاریخچه تولید'],['user','حساب کاربری']].map(([i,t],n)=>'<button class="'+(n===0?'active':'')+'">'+icon(i)+t+'</button>').join('')+'</div>';

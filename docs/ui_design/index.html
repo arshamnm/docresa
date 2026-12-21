@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>دفتر طراحی دک‌رسـا</title>
+  <title>دفتر طراحی داک‎‌رسا</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="stylesheet" href="tokens-a.css">
   <link rel="stylesheet" href="tokens-b.css">
   <link rel="stylesheet" href="tokens-c.css">
@@ -12,14 +13,19 @@
 </head>
 <body>
   <header class="intro">
-    <div class="eyebrow">DOCRESA · DESIGN STUDY</div>
-    <h1>سه مسیر برای طراحی داکرسا</h1>
-    <p>مقایسه فضای کار، ویرایشگر و وضعیت خالی با داده‌های یکسان</p>
-    <p><a href="selected.html">مشاهده مسیر انتخاب‌شده و همه نماها</a> <a href="editor.html">ورود به ویرایشگر کامل</a></p>
-    <nav aria-label="مسیرهای طراحی"><a href="#a">الف · بایگانی روشن</a><a href="#b">ب · میز طراحی</a><a href="#c">ج · دفتر دقیق</a></nav>
+    <div class="brand"><img class="app-logo" src="logo.svg" alt="">داک‎‌رسا</div>
+    <h1>نمای طراحی داک‎‌رسا</h1>
+    <p>مسیر انتخاب‌شده · فضای کار، ویرایشگر و نماهای فاز اول</p>
+    <nav aria-label="نماهای طراحی"><a class="selected-link" href="selected.html">مشاهده گالری</a><a href="editor.html">باز کردن ویرایشگر</a></nav>
   </header>
-  <main id="mount"></main>
+  <details class="archive" id="archive">
+    <summary>مقایسه مسیرهای پیشین</summary>
+    <nav aria-label="مسیرهای پیشین"><a href="#a">الف · بایگانی روشن</a><a href="#b">ب · میز طراحی</a><a href="#c">ج · دفتر دقیق</a></nav>
+    <main id="mount"></main>
+  </details>
+  <script>if(['#a','#b','#c'].includes(location.hash))document.getElementById('archive').open=true;</script>
   <footer>نمونه‌های ایستا برای انتخاب ظاهر · هیچ داده‌ای ذخیره یا ارسال نمی‌شود.</footer>
   <script src="screens.js"></script>
 </body>
 </html>
+

@@ -15,7 +15,7 @@ Use the [initiation](../prompts/INITIATE.md), [continuation](../prompts/CONTINUE
 
 - [Development plan](../plans/Docresa_Development_Plan.md): scope, roadmap and original milestone approval rules.
 - [Implementation specification](../plans/Docresa_Phase_1_Implementation_Plan.md): exact Phase 1 requirements, stable 70 task IDs and milestone gates.
-- [Frontend brief](../plans/Docresa_Phase_1_Frontend_Brief.md) + user-approved HTML: UI contents/relations and appearance respectively.
+- [Frontend brief](../plans/Docresa_Phase_1_Frontend_Brief.md) + [approved direction A HTML](../ui_design/README.md): UI contents/relations and appearance respectively. The design lock is recorded in [S0005](sessions/S0005.md) and grants no milestone authorization.
 - `milestones/1A.md` through `1H.md`: canonical task status and gate-check status. Requirements copied from plan tasks must stay aligned; never regenerate over existing progress.
 - `sessions/S0001.md`, `S0002.md`, ...: actual work, authorization quotations, commands/manual checks, results, artifacts and handoff.
 - `gates/1A.md`, ...: completed milestone gate report created from the template when ready. A report is a proposal until the user accepts it.

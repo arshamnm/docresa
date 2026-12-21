@@ -3,15 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>داکرسـا · ویرایشگر</title>
+  <title>داک‎‌رسا · ویرایشگر</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="stylesheet" href="tokens-a.css">
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="editor.css">
 </head>
 <body class="v-a editor-demo">
-  <div class="review-bar"><a href="index.html#a">بازگشت به مسیر الف</a><span>نمونه تعاملی ویرایشگر · V08</span><label>نمایش وضعیت <select id="state"><option value="text">متن انتخاب‌شده</option><option value="multi">چند انتخاب</option><option value="group">گروه</option><option value="page">ویژگی‌های صفحه</option><option value="variables">متغیرها</option><option value="saving">در حال ذخیره</option><option value="failure">خطای ذخیره</option><option value="conflict">تعارض نسخه</option><option value="expired">پایان نشست</option><option value="overflow">سرریز متن</option></select></label></div>
+  <div class="review-bar"><a href="selected.html#V05">بازگشت به گالری</a><span>نمونه تعاملی ویرایشگر · V08</span><label>نمایش وضعیت <select id="state"><option value="text">متن انتخاب‌شده</option><option value="multi">چند انتخاب</option><option value="group">گروه</option><option value="page">ویژگی‌های صفحه</option><option value="variables">متغیرها</option><option value="saving">در حال ذخیره</option><option value="failure">خطای ذخیره</option><option value="conflict">تعارض نسخه</option><option value="expired">پایان نشست</option><option value="overflow">سرریز متن</option></select></label></div>
   <div class="studio">
     <header class="studio-header">
+      <img class="app-logo" src="logo.svg" alt="داک‎‌رسا">
       <button data-action="back" title="بازگشت به فضای کار" aria-label="بازگشت به فضای کار" class="square" id="back"></button>
       <div class="identity"><input id="title" aria-label="عنوان سند" value="گواهی حضور در کارگاه"><span id="save-status" role="status">● ذخیره شده</span></div>
       <div class="header-actions"><button data-action="undo" title="واگرد" id="undo"></button><button data-action="redo" title="از نو" id="redo"></button><button data-action="help" title="میانبرها" id="help"></button><button data-action="save">ذخیره</button><button data-action="generate" class="primary">تولید</button></div>

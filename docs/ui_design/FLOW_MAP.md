@@ -1,5 +1,7 @@
 # Phase 1 flow map
 
+The user locked direction A for frontend implementation reference in [S0005](../tracking/sessions/S0005.md). Apply its visual system to these flows within the existing Phase 1 contracts.
+
 1. V01 start → session check → V05 or V02. Signup V03 and recovery V04 return to a validated destination.
 2. V05 new → V06 → V08. Import → V07 upload → inspect → acknowledge warnings → create new document → V08. Cancel leaves existing documents untouched.
 3. V08 edit → save → workspace, or save successfully → V11. Unsaved exit prompts. Conflict offers reload with confirmation, save as new, or remain. Expired session requests reauthentication with local work retained.

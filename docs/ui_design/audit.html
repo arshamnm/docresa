@@ -4,6 +4,7 @@
 <script>
 document.getElementById('board').onload = function () {
   const w=this.contentWindow, d=w.document, errors=[];
+  d.getElementById('archive').open=true;
   if(d.querySelectorAll('.frame').length!==9) errors.push('Expected nine frames');
   if(d.documentElement.scrollWidth>w.innerWidth) errors.push('Horizontal page overflow');
   d.querySelectorAll('.shell, .content, .editor, .panel, .stage, .row, .top, .side').forEach(el=>{

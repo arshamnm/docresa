@@ -4,6 +4,8 @@
 **Use:** Give this file to the agent producing HTML mockups. Give the same file, approved HTML, and [implementation specification](Docresa_Phase_1_Implementation_Plan.md) to Luna.  
 **Scope:** Functional information architecture, view contents, relationships, interactions and states. This brief intentionally leaves appearance to the mockup agent.
 
+**Approved visual reference:** Direction A (مسیر الف) is locked by the user in [S0005](../tracking/sessions/S0005.md). Use the [selected gallery](../ui_design/selected.html), [editor](../ui_design/editor.html) and [SVG logo](../ui_design/logo.svg) for appearance. The [design handoff](../ui_design/README.md) identifies shared styles and historical comparisons. This brief continues to govern required behavior and states. The design lock grants no authorization to start application work.
+
 ## 1. Product and design-agent instructions
 
 Docresa is a Farsi web application for designing reusable single-page documents, defining text variables, supplying reusable tabular data, and generating a private ZIP containing one personalized PDF/PNG/JPEG per selected data row. Certificates, tickets and invitations are examples of documents, not different product modules.

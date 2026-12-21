@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 437 443" role="img" aria-labelledby="title">
+  <title id="title">داک‎‌رسا</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#b58a55"/>
+      <stop offset=".52" stop-color="#87521e"/>
+      <stop offset="1" stop-color="#c58c43"/>
+    </linearGradient>
+    <linearGradient id="under" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#e9d5b6"/>
+      <stop offset="1" stop-color="#ae7a38"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#dfc9a5"/>
+      <stop offset=".64" stop-color="#faf3e7"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+  </defs>
+  <path d="M42 4h182c115 0 208 95 208 214S336 439 215 439H42Q5 439 5 402V42Q5 4 42 4Z" fill="url(#body)"/>
+  <path d="M5 254 185 439H42Q5 439 5 402Z" fill="url(#under)"/>
+  <path d="M5 254c0 24 18 42 43 42h69c25 0 42 17 42 42v59c0 22 14 38 35 42h-10L15 281Q5 270 5 254Z" fill="url(#fold)"/>
+  <g fill="#fff">
+    <rect x="127" y="120" width="205" height="28" rx="14"/>
+    <rect x="127" y="182" width="199" height="27" rx="13.5"/>
+    <rect x="127" y="243" width="147" height="27" rx="13.5"/>
+  </g>
+</svg>
+

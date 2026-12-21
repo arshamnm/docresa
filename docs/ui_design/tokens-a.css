@@ -1,5 +1,5 @@
 .v-a {
-  --bg:#edf2f4; --surface:#ffffff; --paper:#f5f8f9; --ink:#182e39; --muted:#4c626d;
-  --line:#d0dce0; --accent:#17657a; --on-accent:#fff; --soft:#deedf1; --strong:#104c60;
-  --radius:12px; --small:7px; --shadow:0 8px 24px #183b4910;
+  --bg:#f1f5f6; --surface:#ffffff; --paper:#f8fafb; --ink:#182b35; --muted:#526671;
+  --line:#dbe4e8; --accent:#17657a; --on-accent:#fff; --soft:#e5f1f4; --strong:#104c60;
+  --radius:9px; --small:6px; --shadow:0 2px 8px #183b490a;
 }

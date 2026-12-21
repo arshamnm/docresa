@@ -1,6 +1,21 @@
 # Docresa design session
 
-Direction A was selected for refinement. Open the [selected gallery](selected.html) or the [detailed editor](editor.html). The [original comparison](index.html) remains available. Final design approval is pending.
+## Approved frontend design
+
+**Status: locked by the user on 2026-12-21** in [S0005](../tracking/sessions/S0005.md). Direction A (مسیر الف) is the approved Phase 1 visual reference.
+
+- [Selected gallery](selected.html) is the primary reference for workspace and other views.
+- [Detailed editor](editor.html) is the V08 reference for editor structure, controls and contextual panels.
+- [SVG logo](logo.svg) and the selected teal tokens in [tokens-a.css](tokens-a.css) define the brand mark and palette. [app.css](app.css), [selected.css](selected.css) and [editor.css](editor.css) support the approved appearance.
+- [Original comparison](index.html#a) is historical. Directions B and C and their logo variants are outside the selected design.
+
+The gallery is a visual prototype with representative states. Implement all required behavior and states from the [frontend brief](../plans/Docresa_Phase_1_Frontend_Brief.md) and [implementation specification](../plans/Docresa_Phase_1_Implementation_Plan.md). Connect real APIs when implementation is authorized. Preserve the approved visual direction while resolving any missing required states within Phase 1 scope. Design approval does not authorize starting milestone 1A.
+
+## Brand
+
+The Persian product name is **داک‎‌رسا**. The [SVG logo](logo.svg) is a vector trace of the supplied folded-document mark, recolored to the selected teal theme. It is used in the gallery, editor, workspace and browser icon. The transparent vector scales without changing its proportions. Keep the original geometry and white document lines. Use the supplied teal version on light surfaces.
+
+The historical comparison uses [warm](logo-b.svg) and [indigo](logo-c.svg) variants to demonstrate theme matching. The selected product direction uses `logo.svg`.
 
 The editor prototype supports local sample edits, selection, layers, properties, variables and review-state demonstrations. It has no persistence or backend connection. Other gallery controls navigate or explain their intended behavior.
 

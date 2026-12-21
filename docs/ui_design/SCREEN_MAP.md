@@ -1,5 +1,7 @@
 # Phase 1 screen map
 
+Direction A is the approved visual reference under [S0005](../tracking/sessions/S0005.md). The screen inventory below remains the required behavior checklist. Representative prototype states do not remove requirements from the frontend brief.
+
 The [selected gallery](selected.html) provides representative visual states. [Editor](editor.html) is the detailed V08 prototype. State selectors are review controls outside the product UI. The [frontend brief](../plans/Docresa_Phase_1_Frontend_Brief.md) remains the complete behavioral contract.
 
 | View | Route | Required content and state coverage |

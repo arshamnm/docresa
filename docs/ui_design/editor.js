@@ -212,7 +212,7 @@ function action(a){
   else if(a==='back'||a==='generate'){
     modal(a==='back'?'بازگشت به فضای کار':'آماده‌سازی تولید',a==='back'&&dirty?'<p>تغییرات ذخیره نشده‌اند. برای خروج ابتدا ذخیره کنید یا تغییرات را کنار بگذارید.</p>':a==='back'?'<p>بازگشت به فضای کار.</p>':'<p>پیش از ورود به تنظیم تولید، سند باید با موفقیت ذخیره شود.</p>',
       a==='back'?[['go','بازگشت']]:[['save','ذخیره و ادامه']],choice=>{
-        if(a==='back')location.href='index.html#a';else {dirty=false;status('ذخیره شده در نمونه');message('در برنامه واقعی، پس از ذخیره موفق تنظیم تولید باز می‌شود.');}
+        if(a==='back')location.href='selected.html#V05';else {dirty=false;status('ذخیره شده در نمونه');message('در برنامه واقعی، پس از ذخیره موفق تنظیم تولید باز می‌شود.');}
       });
   }
   else if(a==='background'||a==='replace'){$('asset').dataset.mode=a;$('asset').click();}

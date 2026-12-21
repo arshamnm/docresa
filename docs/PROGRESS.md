@@ -3,7 +3,7 @@
 - Workflow state: awaiting_authorization
 - Active milestone: none
 - Next milestone: 1A
-- Last session: [S0003](tracking/sessions/S0003.md)
+- Last session: [S0005](tracking/sessions/S0005.md)
 
 ## Current reality
 
@@ -34,12 +34,13 @@ Task and gate statuses are authoritative in those records. This file is the curr
 - Tracker validation: checker syntax, 12 self-tests and repository consistency check passed; these establish no application task completion.
 - Open defects/blockers: [issue register](tracking/ISSUES.md); none recorded at initialization.
 - Rendering, import fidelity, performance and deployment evidence are still unmeasured, as specified by the plan.
-- Direction A was selected for refinement. The [selected gallery](ui_design/selected.html) and [editor prototype](ui_design/editor.html) are available for review. Final design approval remains pending.
+- Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). The [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) are the implementation references.
+- The gallery uses the corrected Persian name and the supplied mark's theme-matched [SVG trace](ui_design/logo.svg).
 - No package install, application build, migration, application test or remote CI run has happened in this tracking setup.
 
 ## Exact next action
 
-Review the [editor prototype](ui_design/editor.html) and [selected gallery](ui_design/selected.html). Refine any remaining design gaps before approving HTML. Application milestone 1A still requires explicit initiation authorization.
+Wait for explicit authorization to start milestone 1A using [INITIATE](prompts/INITIATE.md). When frontend implementation is authorized, use the locked [design handoff](ui_design/README.md) and the Phase 1 behavior contracts. No application work was authorized by the design lock.
 
 ## Phase 1 final acceptance
 

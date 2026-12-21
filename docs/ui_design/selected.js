@@ -25,7 +25,7 @@ const icons={
  mark:'<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6"/>'
 };
 const icon=k=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+icons[k]+'</svg>';
-const brand='<div class="brand"><span class="mark">'+icon('mark')+'</span>داکرسـا</div>';
+const brand='<div class="brand"><img class="app-logo" src="logo.svg" alt="">داک‎‌رسا</div>';
 const go=(id,t,primary=false)=>'<button data-go="'+id+'" class="'+(primary?'primary':'')+'">'+t+'</button>';
 const act=(t,desc,primary=false)=>'<button class="'+(primary?'primary':'')+'" data-note="'+esc(desc||t)+'">'+t+'</button>';
 const field=(t,v='',type='text')=>'<label>'+t+'<input type="'+type+'" value="'+esc(v)+'"></label>';
@@ -50,10 +50,11 @@ function render(id,state){
   }
   if(id==='V04')return publicPage(title('بازیابی گذرواژه')+(state==='درخواست'?form(field('ایمیل','','email'),act('ارسال پیوند','درخواست بازیابی با پاسخ عمومی انجام می‌شود.',true)):state==='بازنشانی'?form(field('گذرواژه جدید','','password')+field('تکرار گذرواژه','','password'),act('بازنشانی','نشست‌های قبلی پس از بازنشانی باطل می‌شوند.',true)):note(state,state==='پیوند منقضی'))+go('V02','بازگشت به ورود'));
   if(id==='V05'){
-    let body=title('سندهای من','طراحی‌های ذخیره‌شده در فضای شخصی')+'<div class="actions">'+go('V06','سند جدید',true)+go('V07','درون‌ریزی')+'</div>';
+    let body='<div class="workspace-heading"><div><h2>سندهای من</h2><p class="muted">طراحی‌های ذخیره‌شده در فضای شخصی</p></div><div class="actions">'+go('V07','درون‌ریزی')+go('V06','+ سند جدید',true)+'</div></div>';
     if(state==='خالی')body+=empty('هنوز سندی ندارید',go('V06','ساخت سند',true));
     else if(['خطا','بارگیری','بدون نتیجه','محدودیت'].includes(state))body+=note(state,state==='خطا');
-    else body+='<div class="toolbar"><input placeholder="جست‌وجوی عنوان" aria-label="جست‌وجوی عنوان"></div>'+table(['عنوان','آخرین تغییر','عملیات'],[['گواهی حضور در کارگاه','۲۱ آذر ۱۴۰۵',go('V08','باز کردن')+act('عملیات','تغییر نام، تکثیر یا حذف با تأیید')],['دعوت‌نامه نشست پژوهشی','۱۹ آذر ۱۴۰۵',go('V08','باز کردن')]]);
+    else body+='<div class="search-field"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="doc-search" placeholder="جست‌وجوی عنوان سند" aria-label="جست‌وجوی عنوان سند"></div><div class="document-list"><div class="document-row list-head"><span>عنوان سند</span><span>آخرین تغییر</span><span></span></div>'+
+      [['گواهی حضور در کارگاه','۲۱ آذر ۱۴۰۵'],['دعوت‌نامه نشست پژوهشی','۱۹ آذر ۱۴۰۵'],['بلیط رویداد زمستانی','۱۵ آذر ۱۴۰۵']].map(([name,date])=>'<div class="document-row" data-document><button class="document-open" data-go="V08"><span class="document-icon">'+icon('docs')+'</span>'+name+'</button><span class="document-date">'+date+'</span><button class="more-button" data-menu="'+esc(name)+'" aria-label="عملیات '+esc(name)+'">⋯</button></div>').join('')+'<p id="search-empty" class="search-empty" hidden>سندی با این عنوان پیدا نشد.</p></div>';
     if(state==='حذف')body+=note('حذف سند از فضای کار. تاریخچه تولید ممکن است نسخه ذخیره‌شده را نگه دارد.',true)+act('تأیید حذف');
     return workspace(id,body);
   }
@@ -109,18 +110,25 @@ function render(id,state){
 }
 let active='V05';
 $('view').innerHTML=views.map(([id,t])=>'<option value="'+id+'">'+id+' · '+t+'</option>').join('');
-function open(id){
+function showView(id){
   active=views.some(v=>v[0]===id)?id:'V05';$('view').value=active;
   const v=views.find(x=>x[0]===active);
   $('variant').innerHTML=v[3].map(s=>'<option>'+s+'</option>').join('');paint();
 }
 function paint(){const v=views.find(x=>x[0]===active);$('sample').dataset.view=active;$('sample').innerHTML='<p class="muted" dir="ltr">'+v[2]+'</p>'+render(active,$('variant').value);}
-$('view').addEventListener('change',e=>{const id=e.target.value;open(id);location.hash=id;});
+$('view').addEventListener('change',e=>{const id=e.target.value;showView(id);location.hash=id;});
 $('variant').addEventListener('change',paint);
-window.addEventListener('hashchange',()=>open(location.hash.slice(1)));
+window.addEventListener('hashchange',()=>showView(location.hash.slice(1)));
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-go],[data-note]');if(!b)return;
-  if(b.dataset.go){e.preventDefault();location.hash=b.dataset.go;if(active===b.dataset.go)open(active);}
+  const b=e.target.closest('[data-go],[data-note],[data-menu]');if(!b)return;
+  if(b.dataset.go){e.preventDefault();location.hash=b.dataset.go;if(active===b.dataset.go)showView(active);}
+  else if(b.dataset.menu){$('sample-title').textContent=b.dataset.menu;$('sample-text').textContent='عملیات سند شامل تغییر نام، تکثیر و حذف با تأیید است.';$('sample-dialog').showModal();}
   else {$('sample-title').textContent='رفتار نمونه';$('sample-text').textContent=b.dataset.note;$('sample-dialog').showModal();}
 });
-open(location.hash.slice(1));
+document.addEventListener('input',e=>{
+  if(e.target.id!=='doc-search')return;
+  const q=e.target.value.trim();let found=0;
+  document.querySelectorAll('[data-document]').forEach(row=>{row.hidden=!row.textContent.includes(q);if(!row.hidden)found++;});
+  $('search-empty').hidden=found>0;
+});
+showView(location.hash.slice(1));

@@ -1,5 +1,9 @@
 # Docresa — selected design direction
 
+## Approval
+
+Direction A (مسیر الف) is locked as the Phase 1 frontend visual design by the user in [S0005](../tracking/sessions/S0005.md). Use the [selected gallery](selected.html), [editor](editor.html), [SVG logo](logo.svg) and [teal tokens](tokens-a.css). The comparison directions remain historical. This approval grants no application milestone authorization.
+
 ## Scope and audience
 
 Docresa lets a designer create a reusable single-page document, define text variables, map an independent dataset and generate a private ZIP. The primary workspace job is finding or creating a design. The editor's primary job is precise placement and editing without losing work.
@@ -7,6 +11,7 @@ Docresa lets a designer create a reusable single-page document, define text vari
 ## Visual direction
 
 - Direction A, selected for further refinement in S0003. Balanced density, no character illustrations.
+- Product name is داک‎‌رسا. The app-wide folded-document mark is the supplied icon traced in `logo.svg` and recolored to the selected teal palette.
 - Farsi RTL application chrome. Isolate identifiers, email and filenames. Document geometry remains LTR and independent of the UI direction.
 - Petrol blue accent, pale blue-gray working surfaces, white panels and dark text. The restrained palette distinguishes controls and canvas while keeping document colors legible.
 - Vazirmatn for interface text, Tahoma fallback. Online font request in app.css requires connectivity. Bundle a licensed font before deployment and verify renderer glyph coverage.

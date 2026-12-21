@@ -11,6 +11,9 @@ button.primary { background:var(--accent); color:var(--on-accent); border-color:
 .shell { background:var(--paper); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow); min-width:0; }
 .top { background:var(--surface); border-bottom:1px solid var(--line); padding:12px 22px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:21px; color:var(--strong); }
+.app-logo { width:34px; height:34px; object-fit:contain; flex:none; }
+.v-b .app-logo { content:url("logo-b.svg"); }
+.v-c .app-logo { content:url("logo-c.svg"); }
 .mark { width:34px; height:34px; display:grid; place-items:center; background:var(--accent); color:var(--on-accent); border-radius:var(--small); }
 .account, .actions, .inline { display:flex; align-items:center; gap:8px; }
 .account { font-size:13px; color:var(--muted); }
