@@ -38,7 +38,7 @@ const tasks = {
     pnpmRun("--filter", "@docresa/renderer", "run", "fonts:check");
     pnpmRun("--filter", "@docresa/design-importer", "run", "test");
     dotnetRun("test", "backend/tests/Docresa.UnitTests/Docresa.UnitTests.csproj", "--configuration", "Release");
-    dotnetRun("test", "backend/tests/Docresa.RenderingTests/Docresa.RenderingTests.csproj", "--configuration", "Release");
+    dotnetRun("test", "backend/tests/Docresa.RenderingTests/Docresa.RenderingTests.csproj", "--configuration", "Release", "--logger", "console;verbosity=detailed", "--blame-hang-timeout", "2m");
   },
   integration() {
     if (!process.env.DOCRESA_TEST_CONNECTION_STRING) {
