@@ -69,7 +69,7 @@ jobs:
         run: node scripts/create-ci-secrets.mjs
       - name: Generate EF migration candidate
         if: inputs.generate_ef_migration
-        run: dotnet ef migrations add Phase1AccountsDocuments --project backend/src/Docresa.Infrastructure/Docresa.Infrastructure.csproj --startup-project backend/src/Docresa.Api/Docresa.Api.csproj --output-dir Persistence/Migrations --no-build
+        run: dotnet ef migrations add Phase1AccountsDocuments --project backend/src/Docresa.Infrastructure/Docresa.Infrastructure.csproj --startup-project backend/src/Docresa.Api/Docresa.Api.csproj --configuration Release --output-dir Persistence/Migrations --no-build
       - name: Apply explicit EF migration
         run: pnpm db:migrate
       - name: Start API, Worker and web services
