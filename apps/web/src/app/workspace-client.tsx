@@ -321,17 +321,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     return () => window.removeEventListener("beforeunload", warnBeforeLeave);
   }, [hasUnsavedChanges]);
 
-  useEffect(() => {
-    const saveShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        void save();
-      }
-    };
-    window.addEventListener("keydown", saveShortcut);
-    return () => window.removeEventListener("keydown", saveShortcut);
-  }, [save]);
-
   function changeBackground(color: string) {
     const current = designRef.current;
     if (!current) return;
