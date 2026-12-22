@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement and host-verify 1C/C08: account/profile/password/deletion API, access disable, deferred purge and stale staging cleanup are coded with integration coverage; local web/tracker checks passed in [S0015-C02](tracking/sessions/S0015.md#s0015-c02). First hosted build `51004955485` found a missing problem-type namespace, fixed in the working tree; commit/push this fix and rerun full Verify, then reconcile generated OpenAPI/TypeScript and any PostgreSQL failures before C08 can be verified.
+Implement and host-verify 1C/C08: account/profile/password/deletion API, access disable, deferred purge and stale staging cleanup are coded with integration coverage; local web/tracker checks passed in [S0015-C02](tracking/sessions/S0015.md#s0015-c02). Hosted run `51005326140` compiled the API but found a response-type namespace error in the integration test, fixed in the working tree; commit/push this and rerun full Verify, then reconcile generated OpenAPI/TypeScript and PostgreSQL results before C08 can be verified.
 
 ## Phase 1 final acceptance
 

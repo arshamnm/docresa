@@ -80,7 +80,7 @@ public sealed class AccountManagementTests
     {
         using var response = await client.GetAsync("/auth/csrf");
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<Docresa.Api.Infrastructure.CsrfBootstrapResponse>())!.RequestToken;
+        return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken;
     }
 
     private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T body, string csrf, HttpMethod? method = null)
