@@ -41,13 +41,13 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = "سند جدید" }).ClickAsync();
 
         const string title = "سند آزمون فضای کار";
-        await page.GetByLabel("عنوان سند").FillAsync(title);
+        await page.Locator("input[name='title']").FillAsync(title);
         await page.GetByLabel("اندازهٔ صفحه").SelectOptionAsync("a5-landscape");
         await page.GetByLabel("عرض").FillAsync("210");
         await page.GetByLabel("ارتفاع").FillAsync("148");
         await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
         var formState = await page.Locator("form").EvaluateAsync<string>("form => JSON.stringify({ valid: form.checkValidity(), fields: [...form.querySelectorAll('input,select')].map(field => ({ name: field.name, type: field.type, value: field.value, valid: field.checkValidity() })) })");
-        Assert.Contains("\"valid\":true", formState);
+        Assert.Contains("\"value\":\"سند آزمون فضای کار\",\"valid\":true", formState);
         var clientErrors = new List<string>();
         page.PageError += (_, message) => clientErrors.Add(message);
         await page.EvaluateAsync("() => { window.__docresaSubmitSeen = false; document.addEventListener('submit', () => { window.__docresaSubmitSeen = true; }, true); }");
