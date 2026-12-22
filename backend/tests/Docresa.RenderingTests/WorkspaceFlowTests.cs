@@ -95,7 +95,7 @@ public sealed class WorkspaceFlowTests
         await page.WaitForTimeoutAsync(1_500);
         Assert.NotEmpty(renameResponses);
         var renameResponse = renameResponses[0];
-        var renameRequestHeaders = renameResponse.Request.Headers;
+        var renameRequestHeaders = await renameResponse.Request.AllHeadersAsync();
         var renameOrigin = renameRequestHeaders.GetValueOrDefault("origin", "<missing>");
         var hasCsrfHeader = renameRequestHeaders.ContainsKey("x-csrf-token");
         Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}; origin={renameOrigin}; CSRF header present={hasCsrfHeader}");
