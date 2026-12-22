@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement and host-verify 1C/C09: enumerate each currently available document, revision and asset path, demonstrate cross-account 404 denial, and cover recovery, logout/restart and document lifecycle with real PostgreSQL. C08 is verified in [S0015-C06](tracking/sessions/S0015.md#s0015-c06).
+Implement and host-verify 1C/C09: the two-account route, logout and restart journey is in `OwnershipIsolationTests.cs`; C08 passed in [S0015-C06](tracking/sessions/S0015.md#s0015-c06). First hosted attempt `51007983009` found a missing test-only DI namespace import, now fixed in the working tree. Commit/push and rerun full Verify, then review ownership/recovery/lifecycle coverage against the 1C gate.
 
 ## Phase 1 final acceptance
 
