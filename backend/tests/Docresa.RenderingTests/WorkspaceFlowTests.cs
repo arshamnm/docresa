@@ -43,7 +43,11 @@ public sealed class WorkspaceFlowTests
         const string title = "سند آزمون فضای کار";
         await page.GetByLabel("عنوان سند").FillAsync(title);
         await page.GetByLabel("اندازهٔ صفحه").SelectOptionAsync("a5-landscape");
+        await page.GetByLabel("عرض").FillAsync("210");
+        await page.GetByLabel("ارتفاع").FillAsync("148");
         await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
+        var formState = await page.Locator("form").EvaluateAsync<string>("form => JSON.stringify({ valid: form.checkValidity(), fields: [...form.querySelectorAll('input,select')].map(field => ({ name: field.name, type: field.type, value: field.value, valid: field.checkValidity() })) })");
+        Assert.Contains("\"valid\":true", formState);
         var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
         await page.WaitForTimeoutAsync(500);
