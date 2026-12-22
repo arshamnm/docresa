@@ -79,8 +79,9 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
         await page.GetByLabel("عرض", new() { Exact = true }).FillAsync("180");
         await page.GetByLabel("عرض", new() { Exact = true }).PressAsync("Tab");
-        await page.Locator("svg [data-element-id]").Nth(1).WaitForAsync();
-        Assert.Equal(2, await page.Locator("svg [data-element-id]").CountAsync());
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ گروه" }).ClickAsync();
+        await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
+        Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
         var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
         var revisionSaveResponse = await revisionSaveTask;
@@ -99,8 +100,8 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] logged back in");
         await page.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
-        await page.Locator("svg [data-element-id]").Nth(1).WaitForAsync();
-        Assert.Equal(2, await page.Locator("svg [data-element-id]").CountAsync());
+        await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
+        Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
         Assert.Contains("سلام World", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();

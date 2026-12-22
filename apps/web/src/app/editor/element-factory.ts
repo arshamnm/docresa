@@ -35,8 +35,14 @@ export function createElement(kind: "text" | "rectangle" | "ellipse" | "line" | 
       return { kind, ...shared(id, "بیضی", 100, 100), fill: "#dcefeb", stroke: "#16877b", strokeWidth: 2 };
     case "line":
       return { kind, ...shared(id, "خط", 120, 0.01), stroke: "#16877b", strokeWidth: 2 };
-    case "group":
-      return { kind, ...shared(id, "گروه", 120, 80), children: [] };
+    case "group": {
+      const child = createElement("rectangle");
+      return {
+        kind,
+        ...shared(id, "گروه", 120, 80),
+        children: [{ ...child, name: "شکل در گروه", width: 80, height: 50, transform: [1, 0, 0, 1, 0, 0] }],
+      };
+    }
   }
 }
 
