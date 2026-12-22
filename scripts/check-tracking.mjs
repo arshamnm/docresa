@@ -70,7 +70,7 @@ export function checkTracking(files) {
     const blocks = sections(text);
     expect(field(meta, 'Milestone') === id, `${id}: incorrect Milestone field`);
     const state = field(meta, 'State');
-    expect(['pending', 'in_progress', 'blocked', 'awaiting_review', 'accepted'].includes(state), `${id}: invalid milestone state`);
+    expect(['pending', 'in_progress', 'blocked', 'review_deferred', 'awaiting_review', 'accepted'].includes(state), `${id}: invalid milestone state`);
     const authorized = field(meta, 'Authorization');
     expect(['granted', 'not_granted'].includes(authorized), `${id}: invalid Authorization`);
     if (state === 'pending') {
@@ -79,7 +79,7 @@ export function checkTracking(files) {
     } else {
       expect(authorized === 'granted', `${id}: started milestone lacks authorization`);
       reference(from, field(meta, 'Authorization evidence'), `${id} authorization`);
-      expect(records.every(r => r.state === 'accepted'), `${id}: predecessor not accepted`);
+      expect(records.every(r => ['accepted', 'review_deferred'].includes(r.state)), `${id}: predecessor not accepted or explicitly review-deferred`);
     }
     const unique = new Set(blocks.map(b => b.id));
     expect(unique.size === blocks.length, `${id}: duplicate task/gate heading`);
@@ -127,6 +127,12 @@ export function checkTracking(files) {
       const report = reference(from, field(meta, 'Gate report'), `${id} gate report`);
       if (report) expect(field(read(report.file), 'Milestone') === id, `${id}: wrong gate report milestone`);
     }
+    if (state === 'review_deferred') {
+      expect(taskBlocks.every(t => field(t.body, 'State') === 'verified'), `${id}: review deferral requires all tasks verified`);
+      reference(from, field(meta, 'Review deferral evidence'), `${id} review deferral`);
+      expect(field(meta, 'Gate report') === 'none', `${id}: defer review before a gate report is ready`);
+      expect(field(meta, 'Gate acceptance evidence') === 'none', `${id}: review-deferred milestone cannot be accepted`);
+    }
     if (state === 'accepted') reference(from, field(meta, 'Gate acceptance evidence'), `${id} acceptance`);
     else expect(field(meta, 'Gate acceptance evidence') === 'none', `${id}: acceptance evidence before acceptance`);
     records.push({ id, state });
@@ -153,14 +159,14 @@ export function checkTracking(files) {
       if (result === 'passed') expect(Boolean(field(check.body, 'Observed result')), `${check.id}: missing observed result`);
     }
   }
-  const active = records.filter(r => !['pending', 'accepted'].includes(r.state));
+  const active = records.filter(r => !['pending', 'accepted', 'review_deferred'].includes(r.state));
   expect(active.length <= 1, 'More than one active milestone');
   const current = active[0];
   const progressPath = 'docs/PROGRESS.md';
   const progress = header(read(progressPath));
   const next = current ? 'none' : records.find(r => r.state === 'pending')?.id ?? 'none';
   const workflow = current ? ({ in_progress: 'in_progress', blocked: 'blocked', awaiting_review: 'awaiting_gate_review' })[current.state]
-    : next === 'none' ? 'phase_complete' : 'awaiting_authorization';
+    : next === 'none' ? (records.some(r => r.state === 'review_deferred') ? 'awaiting_gate_review' : 'phase_complete') : 'awaiting_authorization';
   expect(field(progress, 'Active milestone') === (current?.id ?? 'none'), 'PROGRESS active milestone mismatch');
   expect(field(progress, 'Next milestone') === next, 'PROGRESS next milestone mismatch');
   expect(field(progress, 'Workflow state') === workflow, 'PROGRESS workflow state mismatch');
@@ -221,6 +227,23 @@ function selfTest() {
     return files;
   };
   assert.deepEqual(checkTracking(verifiedFixture()).errors, []);
+  const deferredReviewFixture = () => {
+    const files = verifiedFixture();
+    files.set(milestonePath('1A'), files.get(milestonePath('1A'))
+      .replace('- State: in_progress', '- State: review_deferred')
+      .replace('- Gate checks: not_run', '- Gate checks: failing\n- Review deferral evidence: [S0001](../sessions/S0001.md#authorization)')
+      .replace('- State: not_run\n- Evidence: none\n- Requirement: Check gate.', '- State: blocked\n- Evidence: [S0001-C01](../sessions/S0001.md#s0001-c01)\n- Requirement: Check gate.')
+      .replace('### A01\n\n- State: verified', '### A01\n\n- State: verified'));
+    files.set(milestonePath('1B'), files.get(milestonePath('1B'))
+      .replace('- State: pending', '- State: in_progress')
+      .replace('- Authorization: not_granted', '- Authorization: granted')
+      .replace('- Authorization evidence: none', '- Authorization evidence: [S0001](../sessions/S0001.md#authorization)'));
+    files.set('docs/PROGRESS.md', files.get('docs/PROGRESS.md')
+      .replace('Workflow state: in_progress', 'Workflow state: in_progress')
+      .replace('Active milestone: 1A', 'Active milestone: 1B'));
+    return files;
+  };
+  assert.deepEqual(checkTracking(deferredReviewFixture()).errors, []);
   const cases = [
     ['task inventory', f => f.set(milestonePath('1A'), f.get(milestonePath('1A')).replace('### A01', '### A99'))],
     ['stale requirement', f => f.set(milestonePath('1A'), f.get(milestonePath('1A')).replace('Requirement A01.', 'Stale requirement.'))],
@@ -242,7 +265,7 @@ function selfTest() {
   const missingAnchor = verifiedFixture();
   missingAnchor.set(milestonePath('1A'), missingAnchor.get(milestonePath('1A')).replace('#s0001-c01', '#s0001-c99'));
   assert.ok(checkTracking(missingAnchor).errors.some(e => e.includes('missing anchor')));
-  console.log(`Tracking checker: ${cases.length + 4} self-tests passed.`);
+  console.log(`Tracking checker: ${cases.length + 5} self-tests passed.`);
 }
 
 function collect(directory = 'docs', files = new Map()) {

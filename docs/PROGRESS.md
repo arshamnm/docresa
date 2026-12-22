@@ -1,13 +1,13 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1D
+- Active milestone: 1E
 - Next milestone: none
 - Last session: [S0017](tracking/sessions/S0017.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestones 1A, 1B and 1C are accepted with their task and gate evidence recorded in the milestone files and reports. The managed local Docker storage limitation is recorded in ISS-0002 and did not block 1A; renderer benchmark host/API endpoint limits and disabled optional renderer benchmark/golden checks are recorded with 1B/1C. The 1C account and private-resource limitations are in [its gate report](tracking/gates/1C.md). Milestone 1D is now active under the standing authorization; D01 is the first task.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H, requested checkpoints, and explicitly deferred reviews until after phase implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified; its gate is `review_deferred`, not accepted, and G05 remains blocked for the approved HTML comparison. Milestone 1E is now active under the explicit review-deferral continuation authorization. Known renderer benchmark and local database limitations remain in the earlier gate and issue records.
 
 ## Start and resume
 
@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D10 are verified. D10 passed mixed-language schema-equivalent save/reopen and recorded 100-element pointermove-to-frame p95 at 3.40 ms in [S0017-C34](tracking/sessions/S0017.md#s0017-c34). 1D-G05 is blocked pending rendered visual comparison against the approved editor HTML; see [S0017-C35](tracking/sessions/S0017.md#s0017-c35).
+- 1D D01–D10 are verified. D10 passed mixed-language schema-equivalent save/reopen and recorded 100-element pointermove-to-frame p95 at 3.40 ms in [S0017-C34](tracking/sessions/S0017.md#s0017-c34). 1D is review-deferred, not accepted; G05 remains blocked pending its rendered comparison in [S0017-C35](tracking/sessions/S0017.md#s0017-c35). Continue 1E–1H; finish deferred gate checks and reviews after Phase 1 implementation.
 
 ## Phase 1 final acceptance
 

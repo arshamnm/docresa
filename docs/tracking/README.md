@@ -46,12 +46,13 @@ Before changing code, set the chosen task to `in_progress`; update its notes and
 
 ## Milestone state and authority
 
-Milestone `State` is one of `pending`, `in_progress`, `blocked`, `awaiting_review`, `accepted`. `Authorization` is `not_granted` or `granted`, supported by an actual user message quoted in session evidence.
+Milestone `State` is one of `pending`, `in_progress`, `blocked`, `review_deferred`, `awaiting_review`, `accepted`. `Authorization` is `not_granted` or `granted`, supported by an actual user message quoted in session evidence.
 
 - Initial state: every milestone pending, no application authorization.
-- Start: all predecessors accepted, user explicitly authorizes this milestone, record evidence, then set `in_progress`. Only one milestone is active.
+- Start: all predecessors are accepted, or explicitly `review_deferred` under a user instruction to postpone reviews until Phase 1 completion; user authorization for the current milestone is recorded, then set `in_progress`. Only one implementation milestone is active.
 - Blocked: keep authorization, record an issue and recovery, work on unaffected tasks of the same milestone. Do not skip to a later milestone.
 - Ready: all tasks verified and every required gate check passed, create a gate report, set `awaiting_review`, and request user acceptance. Do not start the next milestone.
+- Review deferred: only on explicit user instruction, after every milestone task is verified. Keep each gate check's real state, including `blocked`/`not_run`; leave the gate report and acceptance evidence `none`. This is not acceptance and does not change gate requirements. A successor can start only when the same user instruction explicitly authorizes it. At the end of Phase 1, finish deferred checks, prepare all required reports, then request gate reviews.
 - Accepted: quote actual user acceptance in a new/current session; add its evidence link and set `accepted`. Acceptance alone does not authorize the successor unless the user also explicitly says so.
 - Next: a separate explicit authorization, or an acceptance message explicitly naming the successor, starts exactly that milestone. The template names both IDs so a bare “continue” cannot be mistaken for advancement.
 
@@ -90,7 +91,7 @@ For 1B include actual output artifacts, shaping review, dimensions, licenses and
 PROGRESS fields have fixed labels understood by the checker:
 
 - `Workflow state`: `awaiting_authorization`, `in_progress`, `blocked`, `awaiting_gate_review`, or `phase_complete`.
-- `Active milestone`: the single in-progress/blocked/awaiting-review milestone or `none`.
+- `Active milestone`: the single in-progress/blocked/awaiting-review implementation milestone or `none`; `review_deferred` milestones are complete for execution and do not occupy the active slot.
 - `Next milestone`: first pending milestone when no milestone is active; otherwise `none`.
 - `Last session`: a link to the actual latest session file.
 
