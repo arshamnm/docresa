@@ -334,7 +334,7 @@ public sealed class WorkspaceFlowTests
             if (response.Request.Method == "PATCH" && response.Url.Contains("/api/v1/documents/", StringComparison.Ordinal))
                 renameResponses.Add(response);
         };
-        await page.GetByRole(AriaRole.Button, new() { Name = "تغییر نام" }).ClickAsync();
+        await page.Locator("article.document-row").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { Name = title, Exact = true }) }).GetByRole(AriaRole.Button, new() { Name = "تغییر نام", Exact = true }).ClickAsync();
         Console.WriteLine("[WorkspaceFlow] rename clicked");
         await page.WaitForTimeoutAsync(1_500);
         Assert.NotEmpty(renameResponses);
