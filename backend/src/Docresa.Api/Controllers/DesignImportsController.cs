@@ -67,6 +67,7 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
     }
 
     [HttpPost("{id:guid}/commit")]
+    [ProducesResponseType<DesignImportCommitResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status410Gone, "application/problem+json")]
     public async Task<ActionResult<DesignImportCommitResponse>> Commit(Guid id, CommitDesignImportRequest request)
     {
