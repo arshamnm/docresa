@@ -49,7 +49,7 @@ public sealed class WorkspaceFlowTests
         var formState = await page.Locator("form").EvaluateAsync<string>("form => JSON.stringify({ valid: form.checkValidity(), fields: [...form.querySelectorAll('input,select')].map(field => ({ name: field.name, type: field.type, value: field.value, valid: field.checkValidity() })) })");
         Assert.Contains("\"valid\":true", formState);
         var clientErrors = new List<string>();
-        page.PageError += (_, exception) => clientErrors.Add(exception.Message);
+        page.PageError += (_, message) => clientErrors.Add(message);
         await page.EvaluateAsync("() => { window.__docresaSubmitSeen = false; document.addEventListener('submit', () => { window.__docresaSubmitSeen = true; }, true); }");
         var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
