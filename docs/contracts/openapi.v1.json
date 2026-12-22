@@ -1544,6 +1544,10 @@
               "string"
             ],
             "format": "double"
+          },
+          "backgroundColor": {
+            "type": "string",
+            "default": "#FFFFFF"
           }
         }
       },

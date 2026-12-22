@@ -1329,6 +1329,8 @@ export interface components {
             widthMm: number | string;
             /** Format: double */
             heightMm: number | string;
+            /** @default #FFFFFF */
+            backgroundColor: string;
         };
         CsrfBootstrapResponse: {
             requestToken: string;
