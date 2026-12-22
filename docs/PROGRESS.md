@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D05 are verified. D06 text/IME/font/variable-token editing is active; local helper, typecheck and lint evidence is recorded in [S0017](tracking/sessions/S0017.md). Hosted browser and persistence verification is next.
+- D01–D06 are verified. D06 passed hosted text composition, curated font/layout controls and editor persistence checks in [S0017-C05](tracking/sessions/S0017.md#s0017-c05). D07 variable CRUD, atomic insertion/deletion, session-only sample preview and Farsi validation messages are implemented; authenticated browser verification is next ([S0017-C06](tracking/sessions/S0017.md#s0017-c06)).
 
 ## Phase 1 final acceptance
 

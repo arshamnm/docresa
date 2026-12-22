@@ -27,8 +27,9 @@ async function resolveOwnedAsset(assetId: string): Promise<{ mediaType: string; 
   return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
 }
 
-export function EditorCanvas({ design, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange }: {
+export function EditorCanvas({ design, values, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange }: {
   design: DocumentDesign;
+  values: Record<string, string>;
   selectedElementIds: string[];
   activeTool: EditorTool;
   viewport: Viewport;
@@ -65,7 +66,7 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
     if (!host) return;
     setError("");
     host.replaceChildren();
-    void renderDocument(design, {}, { ...renderOptions, assets: { resolve: resolveOwnedAsset } })
+    void renderDocument(design, values, { ...renderOptions, assets: { resolve: resolveOwnedAsset } })
       .then(result => {
         if (!current) return;
         result.svg.classList.add(styles.documentSvg);
@@ -172,7 +173,7 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
         if (current) setError(reason instanceof Error ? reason.message : "پیش‌نمایش سند آماده نشد.");
       });
     return () => { current = false; };
-  }, [activeTool, design, onSelect, onSnap, onTranslate, onViewportChange]);
+  }, [activeTool, design, onSelect, onSnap, onTranslate, onViewportChange, values]);
 
   useEffect(() => {
     const host = hostRef.current;

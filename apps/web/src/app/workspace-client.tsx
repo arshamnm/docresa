@@ -9,10 +9,12 @@ import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, 
 import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
 import { TextProperties } from "./editor/text-properties";
+import { VariableEditor } from "./editor/variable-editor";
+import { nextVariableKey, referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
 import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
 import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
-import type { Element } from "../../../../packages/document-schema/src/generated/document-v1";
+import type { Element, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
 import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
 
@@ -174,6 +176,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [assetBusy, setAssetBusy] = useState(false);
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
+  const [samplePreview, setSamplePreview] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
   const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
@@ -338,6 +341,52 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }
 
+  function commitDesign(nextDesign: DocumentDesign) {
+    const validationError = validateEditorDocument(nextDesign);
+    if (validationError) { setError("تغییر متغیر با ساختار سند سازگار نیست؛ مقدار پیشین نگه داشته شد."); return; }
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const next = transactDocument(previous, draft => {
+        draft.variables = nextDesign.variables;
+        draft.elements = nextDesign.elements;
+      });
+      if (next !== previous) designRef.current = next.document;
+      return next;
+    });
+    setSaveState("dirty"); setError("");
+  }
+
+  function addVariable() {
+    if (!design || design.variables.length >= 100) return;
+    const key = nextVariableKey(design.variables);
+    const variable: Variable = { id: crypto.randomUUID(), key, label: `متغیر ${design.variables.length + 1}`, required: false, defaultValue: null };
+    commitDesign({ ...design, variables: [...design.variables, variable] });
+  }
+
+  function updateVariable(id: string, changes: Partial<Variable>) {
+    if (!design) return;
+    const current = design.variables.find(variable => variable.id === id);
+    if (!current) return;
+    const next = { ...current, ...changes };
+    const keyError = validateVariableKey(next.key, design.variables, id);
+    if (keyError) { setError(keyError); return; }
+    if (!next.label.trim() || next.label.length > 120) { setError("برچسب متغیر باید بین ۱ تا ۱۲۰ نویسه باشد."); return; }
+    if ((next.defaultValue?.length ?? 0) > 1000) { setError("مقدار پیش‌فرض نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."); return; }
+    commitDesign({ ...design, variables: design.variables.map(variable => variable.id === id ? next : variable) });
+  }
+
+  function removeVariable(variable: Variable) {
+    if (!design) return;
+    const used = referencedVariableIds(design.elements).has(variable.id);
+    if (used && !window.confirm(`متغیر «${variable.label}» در متن استفاده شده است. همهٔ نشانه‌ها با مقدار پیش‌فرض آن جایگزین شوند؟`)) return;
+    const elements = used ? replaceVariableInElements(design.elements, variable.id, variable.defaultValue ?? "") : design.elements;
+    commitDesign({ ...design, elements, variables: design.variables.filter(item => item.id !== variable.id) });
+  }
+
+  function setSampleValue(id: string, value: string) {
+    setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, sampleValues: { ...session.sampleValues, [id]: value } })) : previous);
+  }
+
   function applyLayerTree(nextElements: Element[], selectedIds?: string[]) {
     setEditorState(previous => {
       if (!previous) return previous;
@@ -448,6 +497,9 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
 
   const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
   const selected = design && selectedId ? findElement(design.elements, selectedId) : null;
+  const sampleValues = editorState?.session.sampleValues ?? {};
+  const variableReferences = useMemo(() => design ? referencedVariableIds(design.elements) : new Set<string>(), [design?.elements]);
+  const previewValues = useMemo(() => design ? resolveVariablePreview(design.variables, sampleValues, samplePreview) : {}, [design?.variables, sampleValues, samplePreview]);
   const rotationDegrees = selected ? Number((Math.atan2(selected.transform[1], selected.transform[0]) * 180 / Math.PI).toFixed(2)) : 0;
   const statusLabel = {
     loading: "در حال بارگیری سند…",
@@ -489,7 +541,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
           <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
         </div>
-        <EditorCanvas design={design} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
+        <EditorCanvas design={design} values={previewValues} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
       </section>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
         <section className={editorStyles.layers} aria-label="تراز و راهنماها">
@@ -536,6 +588,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
             <button className="button" type="button" disabled={!selectedId} aria-label="فرستادن لایه به عقب" onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, -1))}>↓</button>
           </div>
         </section>
+        <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} add={addVariable} update={updateVariable} remove={removeVariable} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
         {!selected && <>
           <p>{design.page.width} × {design.page.height} {design.page.unit}</p>
@@ -553,7 +606,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           </div>
           <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
           <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
-          {selected.kind === "text" && <TextProperties key={selected.id} text={selected} update={next => updateSelectedElement(element => element.kind === "text" ? next : element)} />}
+          {selected.kind === "text" && <TextProperties key={selected.id} text={selected} variables={design.variables} update={next => updateSelectedElement(element => element.kind === "text" ? next : element)} />}
           {(selected.kind === "rectangle" || selected.kind === "ellipse") && <label className={editorStyles.propertyField}>رنگ درون‌مایه<input aria-label="رنگ درون‌مایه" type="text" key={`${selected.id}-fill`} defaultValue={selected.fill || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, fill: value || null } : element); }} /></label>}
           {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <label className={editorStyles.propertyField}>رنگ خط<input aria-label="رنگ خط" type="text" key={`${selected.id}-stroke`} defaultValue={selected.stroke || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "line" ? { ...element, stroke: value } : element); }} /></label>}
           {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}

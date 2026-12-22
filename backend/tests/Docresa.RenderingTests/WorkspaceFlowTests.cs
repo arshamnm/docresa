@@ -89,7 +89,40 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("جهت متن").SelectOptionAsync("rtl");
         await page.GetByLabel("شکستن سطر").SelectOptionAsync("word");
         await page.GetByLabel("سرریز متن").SelectOptionAsync("clip");
-        await textEditor.FillAsync("سلام World");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
+        await page.GetByLabel("کلید متغیر 1").FillAsync("bad-key");
+        await page.GetByLabel("کلید متغیر 1").PressAsync("Tab");
+        await page.GetByText("کلید باید با حرف انگلیسی آغاز شود", new() { Exact = false }).WaitForAsync();
+        await page.GetByLabel("کلید متغیر 1").FillAsync("field_1");
+        await page.GetByLabel("کلید متغیر 1").PressAsync("Tab");
+        await page.GetByLabel("برچسب متغیر 1").FillAsync("نام");
+        await page.GetByLabel("برچسب متغیر 1").PressAsync("Tab");
+        await page.GetByLabel("پیش‌فرض نام").FillAsync("دوست");
+        await page.GetByLabel("پیش‌فرض نام").PressAsync("Tab");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
+        await page.GetByLabel("برچسب متغیر 2").FillAsync("شهر");
+        await page.GetByLabel("برچسب متغیر 2").PressAsync("Tab");
+        await page.GetByLabel("پیش‌فرض شهر").FillAsync("تهران");
+        await page.GetByLabel("پیش‌فرض شهر").PressAsync("Tab");
+        await textEditor.FillAsync("سلام ");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ نام" }).ClickAsync();
+        await textEditor.PressSequentiallyAsync(" و ");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ شهر" }).ClickAsync();
+        await page.GetByLabel("مقدار آزمایشی نام").FillAsync("آزمایشی");
+        await page.GetByLabel("پیش‌نمایش مقدار آزمایشی").CheckAsync();
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی و تهران')");
+        page.Dialog += async (_, dialog) =>
+        {
+            if (dialog.Type == "prompt") await dialog.AcceptAsync("عنوان تازهٔ آزمون");
+            else await dialog.AcceptAsync();
+        };
+        await page.GetByRole(AriaRole.Button, new() { Name = "حذف متغیر" }).Nth(1).ClickAsync();
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی و تهران')");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
+        await page.GetByLabel("کلید متغیر 2").FillAsync("unused");
+        await page.GetByLabel("کلید متغیر 2").PressAsync("Tab");
+        await page.GetByRole(AriaRole.Button, new() { Name = "حذف متغیر" }).Nth(1).ClickAsync();
+        await page.GetByLabel("پیش‌نمایش مقدار آزمایشی").UncheckAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
         await page.GetByLabel("عرض", new() { Exact = true }).FillAsync("180");
         await page.GetByLabel("عرض", new() { Exact = true }).PressAsync("Tab");
@@ -221,16 +254,11 @@ public sealed class WorkspaceFlowTests
         await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 3");
-        Assert.Contains("سلام World", await page.Locator("svg foreignObject div").InnerTextAsync());
+        Assert.Contains("سلام {{field_1}} و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] reopened saved document");
 
-        page.Dialog += async (_, dialog) =>
-        {
-            if (dialog.Type == "prompt") await dialog.AcceptAsync("عنوان تازهٔ آزمون");
-            else await dialog.AcceptAsync();
-        };
         var renameResponses = new List<IResponse>();
         page.Response += (_, response) =>
         {

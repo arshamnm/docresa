@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { Text } from "../../../../../packages/document-schema/src/generated/document-v1";
+import type { Variable } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { expandSelectionOverTokens, parseTextProjection, projectTextSegments } from "./text-editing";
+import { insertVariableAt } from "./variable-editing";
 import styles from "./editor.module.css";
 
 const curatedFonts = fontManifest.fonts.filter(font => font.id === "vazirmatn" || font.id === "noto-sans");
 
-export function TextProperties({ text, update }: { text: Text; update: (next: Text) => void }) {
+export function TextProperties({ text, variables, update }: { text: Text; variables: Variable[]; update: (next: Text) => void }) {
   const projection = useMemo(() => projectTextSegments(text.segments), [text.segments]);
   const [draft, setDraft] = useState(projection.value);
   const composing = useRef(false);
@@ -21,6 +23,16 @@ export function TextProperties({ text, update }: { text: Text; update: (next: Te
   }
   function change(value: string) {
     setDraft(value);
+  }
+  function insertVariable(variableId: string) {
+    const input = textarea.current;
+    if (!input) return;
+    const inserted = insertVariableAt(parseTextProjection(draft, projection.tokens), input.selectionStart, input.selectionEnd, variableId);
+    const nextProjection = projectTextSegments(inserted.segments);
+    setDraft(nextProjection.value);
+    update({ ...text, segments: inserted.segments });
+    input.focus();
+    requestAnimationFrame(() => input.setSelectionRange(Math.min(inserted.caret, nextProjection.value.length), Math.min(inserted.caret, nextProjection.value.length)));
   }
 
   return <>
@@ -50,6 +62,9 @@ export function TextProperties({ text, update }: { text: Text; update: (next: Te
         requestAnimationFrame(() => { input.setSelectionRange(range.start, range.start); });
       }} />
     </label>
+    {variables.length > 0 && <div className={styles.layerActions} aria-label="افزودن متغیر به متن">
+      {variables.map(variable => <button className="button" type="button" key={variable.id} onMouseDown={event => event.preventDefault()} onClick={() => insertVariable(variable.id)}>＋ {variable.label}</button>)}
+    </div>}
     {projection.tokens.length > 0 && <p className="muted">متغیرها به‌شکل نشانهٔ ⟦شناسه⟧ نمایش داده می‌شوند و ویرایش یا حذف آن‌ها یکپارچه است.</p>}
     <div className={styles.propertyGrid}>
       <label className={styles.propertyField}>قلم سند<select aria-label="قلم سند" value={text.fontId} onChange={event => update({ ...text, fontId: event.currentTarget.value })}>
