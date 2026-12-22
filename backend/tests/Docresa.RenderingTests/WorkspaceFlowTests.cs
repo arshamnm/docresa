@@ -345,9 +345,9 @@ public sealed class WorkspaceFlowTests
         Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}; origin={renameOrigin}; CSRF header present={hasCsrfHeader}");
         await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
         Console.WriteLine("[WorkspaceFlow] renamed");
-        await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
+        await page.Locator("article.document-row").Filter(new() { Has = page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون", Exact = true }) }).GetByRole(AriaRole.Button, new() { Name = "حذف", Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
-        await page.GetByText("هنوز سندی ندارید.", new() { Exact = false }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = persistedTitle, Exact = true }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] deleted");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "حساب کاربری" }).First.ClickAsync();
