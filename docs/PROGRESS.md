@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D06 are verified. D06 passed hosted text composition, curated font/layout controls and editor persistence checks in [S0017-C05](tracking/sessions/S0017.md#s0017-c05). D07 variable CRUD, atomic insertion/deletion, session-only sample preview and Farsi validation messages are implemented; authenticated browser verification is next ([S0017-C06](tracking/sessions/S0017.md#s0017-c06)).
+- D01–D07 are verified. D07 passed hosted variable CRUD, Farsi key validation, atomic insertion/deletion, sample preview and editor persistence checks in [S0017-C10](tracking/sessions/S0017.md#s0017-c10). D08 serialized autosave and recovery is active.
 
 ## Phase 1 final acceptance
 
