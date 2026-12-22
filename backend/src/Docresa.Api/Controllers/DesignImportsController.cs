@@ -53,10 +53,11 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         var owner = CurrentOwnerId();
         var maximumBytes = checked((long)options.Limits.DesignUploadMiB * 1024 * 1024);
         if (Request.ContentLength is > 0 && Request.ContentLength > maximumBytes) throw ImportTooLarge();
+        var reservationBytes = Request.ContentLength is > 0 ? Request.ContentLength.Value : maximumBytes;
         var assetId = Guid.NewGuid();
         var importId = Guid.NewGuid();
         var quota = new DocumentQuotaService(database, options);
-        await quota.ReserveAsync(owner, maximumBytes, HttpContext.RequestAborted);
+        await quota.ReserveAsync(owner, reservationBytes, HttpContext.RequestAborted);
         PrivateFileKey? sourceKey = null;
         var reservationCommitted = false;
         try
@@ -102,7 +103,7 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
             await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
             database.Assets.Add(asset);
             database.DesignImports.Add(row);
-            await quota.CommitReservationInTransactionAsync(owner, maximumBytes, size, HttpContext.RequestAborted);
+            await quota.CommitReservationInTransactionAsync(owner, reservationBytes, size, HttpContext.RequestAborted);
             await database.SaveChangesAsync(HttpContext.RequestAborted);
             await transaction.CommitAsync(HttpContext.RequestAborted);
             reservationCommitted = true;
@@ -116,7 +117,7 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
             if (!reservationCommitted)
             {
                 database.ChangeTracker.Clear();
-                await quota.ReleaseReservationAsync(owner, maximumBytes, CancellationToken.None);
+                await quota.ReleaseReservationAsync(owner, reservationBytes, CancellationToken.None);
             }
         }
     }
@@ -212,7 +213,7 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
     }
     private static bool HasImportSignature(string format, byte[] prefix) => format switch
     {
-        "psd" => prefix.Length >= 6 && prefix.AsSpan(0, 4).SequenceEqual("8BPS"u8) && prefix[5] == 1,
+        "psd" => prefix.Length >= 6 && prefix.AsSpan(0, 4).SequenceEqual("8BPS"u8) && prefix[4] == 0 && prefix[5] == 1,
         "ora" => prefix.Length >= 4 && prefix.AsSpan(0, 2).SequenceEqual("PK"u8),
         "png" => prefix.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
         "jpeg" => prefix.Length >= 3 && prefix[0] == 0xff && prefix[1] == 0xd8 && prefix[2] == 0xff,
