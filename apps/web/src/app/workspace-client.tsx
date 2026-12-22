@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csrfFetch } from "../api/csrf";
 import { DocumentApiError, loadDocument, saveDocumentRevision, type DocumentDesign } from "../api/documents";
 import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, updateEditorSession, type EditorState } from "./editor/editor-state";
 import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
+import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
 import { rotateAroundCenter, translateMatrix, zoomAtPoint } from "./editor/geometry";
 import type { Element } from "../../../../packages/document-schema/src/generated/document-v1";
@@ -315,10 +316,9 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     const selectedId = editorState?.session.selectedElementIds.at(-1);
     const current = designRef.current;
     if (!selectedId || !current) return;
-    const selectedIndex = current.elements.findIndex(element => element.id === selectedId);
-    if (selectedIndex < 0) return;
-    const updatedElement = update(current.elements[selectedIndex]!);
-    const candidate = { ...current, elements: current.elements.map((element, index) => index === selectedIndex ? updatedElement : element) };
+    if (!findElement(current.elements, selectedId)) return;
+    const nextElements = updateElementInTree(current.elements, selectedId, update);
+    const candidate = { ...current, elements: nextElements };
     const validationError = validateEditorDocument(candidate);
     if (validationError) {
       setError("این مقدار با ساختار سند سازگار نیست؛ مقدار پیشین نگه داشته شد.");
@@ -327,14 +327,36 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setEditorState(previous => {
       if (!previous) return previous;
       const next = transactDocument(previous, draft => {
-        const index = draft.elements.findIndex(item => item.id === selectedId);
-        if (index < 0) return;
-        draft.elements[index] = updatedElement;
+        draft.elements = nextElements;
       });
       if (next !== previous) designRef.current = next.document;
       return next;
     });
     setSaveState("dirty"); setError("");
+  }
+
+  function applyLayerTree(nextElements: Element[], selectedIds?: string[]) {
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const candidate = { ...previous.document, elements: nextElements };
+      const validationError = validateEditorDocument(candidate);
+      if (validationError) {
+        setError("این عملیات با ساختار سند سازگار نیست؛ سند تغییر نکرد.");
+        return previous;
+      }
+      const next = transactDocument(previous, draft => { draft.elements = nextElements; });
+      designRef.current = next.document;
+      return selectedIds ? updateEditorSession(next, session => ({ ...session, selectedElementIds: selectedIds })) : next;
+    });
+    setSaveState("dirty"); setError("");
+  }
+
+  function runLayerOperation<T>(operation: LayerOperation<T>, onSuccess: (value: T) => void) {
+    if (!operation.ok) {
+      setError(operation.reason === "reset_group_opacity_before_ungroup" ? "برای بازکردن گروه، شفافیت آن را به ۱ برگردانید." : operation.reason === "selection_not_siblings" ? "لایه‌های انتخاب‌شده باید هم‌سطح باشند." : "برای گروه‌بندی دست‌کم دو لایه انتخاب کنید.");
+      return;
+    }
+    onSuccess(operation.value);
   }
 
   const translateSelection = useCallback((ids: string[], dx: number, dy: number) => {
@@ -374,7 +396,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   }
 
   const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
-  const selected = design?.elements.find(element => element.id === selectedId) ?? null;
+  const selected = design && selectedId ? findElement(design.elements, selectedId) : null;
   const selectedTextHasTokens = selected?.kind === "text" && selected.segments.some(segment => segment.kind === "variable");
   const rotationDegrees = selected ? Number((Math.atan2(selected.transform[1], selected.transform[0]) * 180 / Math.PI).toFixed(2)) : 0;
   const statusLabel = {
@@ -386,6 +408,17 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     conflict: "ناسازگاری نسخه",
     reauthentication_required: "ورود دوباره لازم است",
   }[saveState];
+
+  function renderLayerRows(elements: Element[], depth = 0): ReactNode[] {
+    return [...elements].reverse().flatMap(element => [
+      <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}>
+        <button className={editorStyles.layerSelect} type="button" aria-pressed={editorState?.session.selectedElementIds.includes(element.id) ?? false} onClick={event => selectElement(element.id, event.shiftKey || event.ctrlKey || event.metaKey)}>{element.name || element.kind}</button>
+        <button className="button" type="button" aria-label={`${element.visible ? "پنهان‌کردن" : "نمایش"} ${element.name}`} aria-pressed={!element.visible} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, visible: !item.visible })))}>{element.visible ? "◉" : "○"}</button>
+        <button className="button" type="button" aria-label={`${element.locked ? "بازکردن قفل" : "قفل‌کردن"} ${element.name}`} aria-pressed={element.locked} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, locked: !item.locked })))}>{element.locked ? "🔒" : "🔓"}</button>
+      </div>,
+      ...(element.kind === "group" ? renderLayerRows(element.children, depth + 1) : []),
+    ]);
+  }
 
   return <WorkspaceFrame><div className="workspace-heading"><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void save()}>ذخیرهٔ تغییرها</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
@@ -409,6 +442,28 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
         <EditorCanvas design={design} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} onSelect={selectElement} onTranslate={translateSelection} onViewportChange={updateViewport} />
       </section>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
+        <section className={editorStyles.layers} aria-label="لایه‌ها">
+          <h2>لایه‌ها</h2>
+          <div>{renderLayerRows(design.elements)}</div>
+          <div className={editorStyles.layerActions}>
+            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 2} onClick={() => {
+              const result = groupElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []), crypto.randomUUID());
+              runLayerOperation<GroupResult>(result, value => applyLayerTree(value.elements, [value.groupId]));
+            }}>گروه‌بندی</button>
+            <button className="button" type="button" disabled={selected?.kind !== "group"} onClick={() => {
+              if (!selected) return;
+              const result = ungroupElementInTree(design.elements, selected.id);
+              runLayerOperation<Element[]>(result, elements => applyLayerTree(elements, []));
+            }}>بازکردن گروه</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => {
+              const result = duplicateElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []));
+              runLayerOperation<DuplicateResult>(result, value => applyLayerTree(value.elements, value.ids));
+            }}>تکثیر</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => applyLayerTree(deleteElements(design.elements, new Set(editorState?.session.selectedElementIds ?? [])), [])}>حذف</button>
+            <button className="button" type="button" disabled={!selectedId} aria-label="بردن لایه به جلو" onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, 1))}>↑</button>
+            <button className="button" type="button" disabled={!selectedId} aria-label="فرستادن لایه به عقب" onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, -1))}>↓</button>
+          </div>
+        </section>
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
         {!selected && <>
           <p>{design.page.width} × {design.page.height} {design.page.unit}</p>

@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D03 are verified. D04 is active: implement layer ordering/name/visibility/locking, group/ungroup, duplicate and delete with undoable schema-safe operations.
+- D01–D03 are verified. D04 layer operations and local checks pass; hosted browser/API verification is active. See [S0016-C13](tracking/sessions/S0016.md#s0016-c13).
 
 ## Phase 1 final acceptance
 

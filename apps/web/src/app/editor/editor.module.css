@@ -77,6 +77,46 @@
   margin: 0;
 }
 
+.layers {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d7dee5;
+}
+
+.layers h2 { font-size: 1rem; }
+
+.layerRow {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+}
+
+.layerSelect {
+  flex: 1;
+  overflow: hidden;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.layerSelect[aria-pressed="true"] {
+  border-color: #df742d;
+  background: #fff5ec;
+}
+
+.layerRow > button:not(.layerSelect) { min-width: 32px; padding: 4px; }
+
+.layerActions { display: flex; flex-wrap: wrap; gap: 6px; }
+
 .propertyField {
   display: grid;
   gap: 5px;
