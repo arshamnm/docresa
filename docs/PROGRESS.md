@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1B by diagnosing the new direction/variable full-page diff from run `50936196768`. The run exported font-weight images but failed that comparison; preserve and inspect worker/reference pairs without changing the 0.5% tolerance. After passing full/text comparisons, freeze approved images, finish the ADR and gate report, then accept 1B under the existing authorization. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Continue 1B with the C08 harness fix: the independent Chromium reference omitted resolved variables, and export mode lacked an early return before static golden reads. Run the candidate workflow again without changing the 0.5% tolerance. After passing full/text comparisons, freeze approved images, finish the ADR and gate report, then accept 1B under the existing authorization. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 

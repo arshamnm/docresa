@@ -210,7 +210,7 @@ public sealed class WorkerRenderCaptureTests
             new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96));
         await AssertRasterMatchesReference(raster.Bytes,
             design.RootElement, 500, 260, 10, 10, 480, 240,
-            "section-6-3-directions-variables.full.png", "section-6-3-directions-variables.text.png");
+            "section-6-3-directions-variables.full.png", "section-6-3-directions-variables.text.png", values);
 
         Assert.Equal(1, result.PdfPageCount);
         Assert.Contains("DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001", text, StringComparison.Ordinal);
@@ -314,7 +314,8 @@ public sealed class WorkerRenderCaptureTests
     }
 
     private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
-        bool jpeg = false, string jpegBackground = "#ffffff", int clipX = 0, int clipY = 0, int? clipWidth = null, int? clipHeight = null)
+        bool jpeg = false, string jpegBackground = "#ffffff", int clipX = 0, int clipY = 0, int? clipWidth = null, int? clipHeight = null,
+        IReadOnlyDictionary<string, string>? resolvedValues = null)
     {
         var renderingRoot = Path.Combine(AppContext.BaseDirectory, "rendering");
         var manifestPath = Path.Combine(renderingRoot, "fonts", "manifest.json");
@@ -347,7 +348,7 @@ public sealed class WorkerRenderCaptureTests
         }
         await page.AddScriptTagAsync(new PageAddScriptTagOptions { Path = Path.Combine(renderingRoot, "renderer.iife.js") });
         var ids = fonts.Select(font => font.Id).ToArray();
-        await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,{}, {supportedFontIds:new Set(payload.fontIds),fontCodePointRanges:payload.fontCodePointRanges,assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, fontIds = ids, fontCodePointRanges = fonts.ToDictionary(font => font.Id, font => font.CodePointRanges) });
+        await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,payload.values,{supportedFontIds:new Set(payload.fontIds),fontCodePointRanges:payload.fontCodePointRanges,assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, values = resolvedValues ?? new Dictionary<string, string>(), fontIds = ids, fontCodePointRanges = fonts.ToDictionary(font => font.Id, font => font.CodePointRanges) });
         if (jpeg) await page.EvaluateAsync("color => { document.body.style.background = color; }", jpegBackground);
         return await page.ScreenshotAsync(new PageScreenshotOptions
         {
@@ -370,13 +371,13 @@ public sealed class WorkerRenderCaptureTests
 
     private static async Task AssertRasterMatchesReference(byte[] actualBytes, JsonElement design,
         int width, int height, int textX, int textY, int textWidth, int textHeight,
-        string fullFileName, string textFileName)
+        string fullFileName, string textFileName, IReadOnlyDictionary<string, string>? resolvedValues = null)
     {
         var actual = DecodeRgbaPng(actualBytes);
-        var referenceBytes = await CaptureBrowserReferenceAsync(design, width, height);
+        var referenceBytes = await CaptureBrowserReferenceAsync(design, width, height, resolvedValues: resolvedValues);
         var reference = DecodeRgbaPng(referenceBytes);
         var textReferenceBytes = await CaptureBrowserReferenceAsync(design, width, height,
-            clipX: textX, clipY: textY, clipWidth: textWidth, clipHeight: textHeight);
+            clipX: textX, clipY: textY, clipWidth: textWidth, clipHeight: textHeight, resolvedValues: resolvedValues);
         var textReference = DecodeRgbaPng(textReferenceBytes);
         var outputDirectory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
         if (!string.IsNullOrWhiteSpace(outputDirectory))
@@ -395,6 +396,8 @@ public sealed class WorkerRenderCaptureTests
             $"Full-page worker raster differs from the separate pinned Chromium context: {fullDiff:P4} changed pixels; maximum 0.50%.");
         Assert.True(textDiff <= 0.005,
             $"Text-region worker raster differs from the separate pinned Chromium context: {textDiff:P4} changed pixels; maximum 0.50%.");
+
+        if (!string.IsNullOrWhiteSpace(outputDirectory)) return;
 
         var approvedDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../packages/renderer/fixtures/goldens"));
         var approvedFull = DecodeRgbaPng(await File.ReadAllBytesAsync(Path.Combine(approvedDirectory, fullFileName)));
