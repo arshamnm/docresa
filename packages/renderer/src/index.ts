@@ -11,6 +11,7 @@ export interface OwnedAssetResolver {
 
 export interface RenderOptions {
   supportedFontIds: ReadonlySet<string>;
+  fontCodePointRanges: Readonly<Record<string, readonly (readonly [number, number])[]>>;
   assets: OwnedAssetResolver;
 }
 
@@ -21,8 +22,8 @@ export interface RenderedDocument {
 }
 
 export class RenderError extends Error {
-  constructor(readonly code: string) {
-    super(code);
+  constructor(readonly code: string, readonly details: readonly string[] = []) {
+    super(details.length === 0 ? code : `${code}:${details.join(",")}`);
     this.name = "RenderError";
   }
 }
@@ -69,6 +70,22 @@ function textContent(element: Extract<DocElement, { kind: "text" }>, values: Rea
     if (segment.kind === "literal") return segment.text;
     return values[segment.variableId] ?? "";
   }).join("");
+}
+
+function unsupportedCodePoints(text: string, ranges: readonly (readonly [number, number])[] | undefined): string[] {
+  if (!ranges) throw new RenderError("font_coverage_missing");
+  const unsupported = new Set<string>();
+  for (const character of text) {
+    const codePoint = character.codePointAt(0)!;
+    // Formatting controls, line breaks and variation selectors affect shaping/layout
+    // but are not expected to have visible glyphs in a document font.
+    if (/\p{Cf}|\p{Cc}/u.test(character) || (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+        (codePoint >= 0xe0100 && codePoint <= 0xe01ef)) continue;
+    if (!ranges.some(([start, end]) => codePoint >= start && codePoint <= end)) {
+      unsupported.add(`U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}`);
+    }
+  }
+  return [...unsupported].sort();
 }
 
 async function imageNode(
@@ -134,6 +151,9 @@ async function elementNode(
       return group;
     case "text": {
       if (!options.supportedFontIds.has(element.fontId)) throw new RenderError("unsupported_font");
+      const content = textContent(element, values);
+      const missing = unsupportedCodePoints(content, options.fontCodePointRanges[element.fontId]);
+      if (missing.length > 0) throw new RenderError("unsupported_glyph", missing);
       const foreign = svgElement("foreignObject");
       foreign.setAttribute("x", "0"); foreign.setAttribute("y", "0");
       foreign.setAttribute("width", String(element.width)); foreign.setAttribute("height", String(element.height));
@@ -153,7 +173,7 @@ async function elementNode(
       block.style.whiteSpace = element.wrap === "none" ? "pre" : "pre-wrap";
       block.style.overflowWrap = element.wrap === "none" ? "normal" : "anywhere";
       block.style.unicodeBidi = "plaintext";
-      block.textContent = textContent(element, values);
+      block.textContent = content;
       foreign.append(block); group.append(foreign); return group;
     }
   }

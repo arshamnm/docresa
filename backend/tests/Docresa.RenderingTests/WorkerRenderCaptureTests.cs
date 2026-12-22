@@ -255,6 +255,27 @@ public sealed class WorkerRenderCaptureTests
         Assert.Contains("ROTATED-ID-007", string.Concat(extractedText.Where(character => !char.IsWhiteSpace(character))), StringComparison.Ordinal);
     }
 
+    [RendererBrowserFact]
+    public async Task RejectsGlyphMissingFromPinnedFontInsteadOfUsingHostFallback()
+    {
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 64, "height": 64, "unit": "px", "background": { "kind": "color", "color": "#ffffff" } },
+          "elements": [
+            { "kind": "text", "id": "40000000-0000-4000-a000-000000000001", "name": "Missing glyph", "visible": true, "locked": false, "opacity": 1, "width": 60, "height": 32, "transform": [1,0,0,1,2,2], "segments": [{ "kind": "literal", "text": "Snowman ☃" }], "fontId": "noto-sans", "fontSize": 16, "fontWeight": 400, "color": "#000000", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "word", "overflow": "clip" }
+          ],
+          "variables": [], "guides": []
+        }
+        """);
+
+        var exception = await Assert.ThrowsAsync<PlaywrightException>(() => new WorkerRenderCapture().CaptureAsync(
+            new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(),
+                new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96)));
+
+        Assert.Contains("unsupported_glyph:U+2603", exception.Message, StringComparison.Ordinal);
+    }
+
     private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
         bool jpeg = false, string jpegBackground = "#ffffff", int clipX = 0, int clipY = 0, int? clipWidth = null, int? clipHeight = null)
     {
@@ -262,7 +283,8 @@ public sealed class WorkerRenderCaptureTests
         var manifestPath = Path.Combine(renderingRoot, "fonts", "manifest.json");
         using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
         var fonts = manifest.RootElement.GetProperty("fonts").EnumerateArray()
-            .Select(font => (Id: font.GetProperty("id").GetString()!, File: font.GetProperty("file").GetString()!)).ToArray();
+            .Select(font => (Id: font.GetProperty("id").GetString()!, File: font.GetProperty("file").GetString()!,
+                CodePointRanges: font.GetProperty("codePointRanges").EnumerateArray().Select(range => new[] { range[0].GetInt32(), range[1].GetInt32() }).ToArray())).ToArray();
         using var playwright = await Playwright.CreateAsync();
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions { Headless = true, ChromiumSandbox = true });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -288,7 +310,7 @@ public sealed class WorkerRenderCaptureTests
         }
         await page.AddScriptTagAsync(new PageAddScriptTagOptions { Path = Path.Combine(renderingRoot, "renderer.iife.js") });
         var ids = fonts.Select(font => font.Id).ToArray();
-        await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,{}, {supportedFontIds:new Set(payload.fontIds),assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, fontIds = ids });
+        await page.EvaluateAsync("async payload => { const assets={resolve:async id=>{throw new Error('unexpected_asset:'+id)}}; const rendered=await window.DocresaRenderer.renderDocument(payload.design,{}, {supportedFontIds:new Set(payload.fontIds),fontCodePointRanges:payload.fontCodePointRanges,assets}); const host=document.getElementById('render-root'); host.replaceChildren(rendered.svg); await document.fonts.ready; for (const id of payload.fontIds) await document.fonts.load(`16px \"${id}\"`); await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); }", new { design, fontIds = ids, fontCodePointRanges = fonts.ToDictionary(font => font.Id, font => font.CodePointRanges) });
         if (jpeg) await page.EvaluateAsync("color => { document.body.style.background = color; }", jpegBackground);
         return await page.ScreenshotAsync(new PageScreenshotOptions
         {

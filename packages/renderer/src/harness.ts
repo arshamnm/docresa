@@ -1,4 +1,5 @@
 import { renderDocument, type DocresaDocumentV1, type OwnedAssetResolver } from "./index.js";
+import { fontCodePointRanges } from "./font-coverage.js";
 
 const sampleId = "10000000-0000-4000-a000-000000000001";
 const documentV1: DocresaDocumentV1 = {
@@ -26,7 +27,7 @@ const assetResolver: OwnedAssetResolver = {
 const host = document.getElementById("preview");
 const message = document.getElementById("status");
 const render = async () => {
-  const output = await renderDocument(documentV1, { "20000000-0000-4000-a000-000000000001": "مریم & Alice <test>" }, { supportedFontIds: new Set(["vazirmatn", "noto-sans"]), assets: assetResolver });
+  const output = await renderDocument(documentV1, { "20000000-0000-4000-a000-000000000001": "مریم & Alice <test>" }, { supportedFontIds: new Set(["vazirmatn", "noto-sans"]), fontCodePointRanges, assets: assetResolver });
   if (!host) throw new Error("preview_host_missing");
   host.replaceChildren(output.svg);
   if (message) message.textContent = `${output.widthPx} × ${output.heightPx} CSS px; user data is inserted as a text node.`;
