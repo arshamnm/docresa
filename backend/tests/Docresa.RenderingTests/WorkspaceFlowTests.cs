@@ -117,6 +117,7 @@ public sealed class WorkspaceFlowTests
         Assert.True(await page.GetByLabel("مکان افقی").EvaluateAsync<bool>("element => document.activeElement === element"));
         await page.GetByText("راهنمای میان‌برها", new() { Exact = true }).ClickAsync();
         await page.GetByRole(AriaRole.Region, new() { Name = "راهنمای میان‌برهای ویرایشگر" }).WaitForAsync();
+        await page.GetByText("راهنمای میان‌برها", new() { Exact = true }).ClickAsync();
         await page.GetByLabel("قلم سند").SelectOptionAsync("noto-sans");
         await page.GetByLabel("جهت متن").SelectOptionAsync("ltr");
         await page.GetByLabel("شکستن سطر").SelectOptionAsync("none");
