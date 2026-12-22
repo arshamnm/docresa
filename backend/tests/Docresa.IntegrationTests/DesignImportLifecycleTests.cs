@@ -80,6 +80,49 @@ public sealed class DesignImportLifecycleTests
         Assert.Equal(0, parsed.RootElement.GetProperty("design").GetProperty("elements").GetArrayLength());
     }
 
+    [Fact]
+    public async Task Commit_of_expired_import_returns_gone()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"expired-imports-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var pngPath = Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png");
+        using var uploadRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/assets") { Content = new ByteArrayContent(await File.ReadAllBytesAsync(pngPath)) };
+        uploadRequest.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        AddSecurity(uploadRequest, csrf);
+        using var upload = await client.SendAsync(uploadRequest);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var asset = await upload.Content.ReadFromJsonAsync<AssetResponse>();
+        Assert.NotNull(asset);
+        using var create = await SendAsync(client, "/api/v1/design-imports", new CreateDesignImportRequest(asset.Id, "psd"), csrf);
+        var session = await create.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var row = await database.DesignImports.SingleAsync(item => item.Id == session.Id);
+            row.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+            await database.SaveChangesAsync();
+        }
+        using var response = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit",
+            new CommitDesignImportRequest(session.Version, Guid.NewGuid(), "Expired"), csrf);
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+        Assert.Equal("import_expired", (await response.Content.ReadFromJsonAsync<DocresaProblemDetails>())?.Code);
+    }
+
     private static string Design() => JsonSerializer.Serialize(new { schemaVersion = 1, page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = "#ffffff" } }, elements = Array.Empty<object>(), variables = Array.Empty<object>(), guides = Array.Empty<object>() });
     private static async Task<string> BootstrapAsync(HttpClient client) { using var response = await client.GetAsync("/auth/csrf"); return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken; }
     private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T value, string csrf)
