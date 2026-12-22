@@ -1,0 +1,64 @@
+using Microsoft.Playwright;
+using Xunit;
+
+namespace Docresa.RenderingTests;
+
+public sealed class WorkspaceFlowTests
+{
+    [RendererBrowserFact]
+    public async Task New_user_can_sign_up_create_open_rename_and_delete_a_document()
+    {
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
+        {
+            Headless = true,
+            ChromiumSandbox = true,
+            Timeout = 30_000,
+        });
+        await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            ViewportSize = new ViewportSize { Width = 1280, Height = 800 },
+            Locale = "fa-IR",
+            ServiceWorkers = ServiceWorkerPolicy.Block,
+        });
+        var page = await context.NewPageAsync();
+        await page.GotoAsync("http://127.0.0.1:3000/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await page.GetByRole(AriaRole.Link, new() { Name = "شروع طراحی" }).ClickAsync();
+        await page.WaitForURLAsync("**/login?returnTo=%2Fworkspace");
+        await page.GetByRole(AriaRole.Link, new() { Name = "ساخت حساب" }).ClickAsync();
+        await page.GetByLabel("نام نمایشی").FillAsync("کاربر آزمایشی");
+        var email = $"workspace-{Guid.NewGuid():N}@example.test";
+        await page.GetByLabel("ایمیل").FillAsync(email);
+        await page.GetByLabel("گذرواژه", new() { Exact = true }).FillAsync("WorkspacePassword123!");
+        await page.GetByLabel("تکرار گذرواژه").FillAsync("WorkspacePassword123!");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ساخت حساب" }).ClickAsync();
+        await page.WaitForURLAsync("**/workspace");
+        await page.GetByRole(AriaRole.Heading, new() { Name = "سندهای من" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "سند جدید" }).ClickAsync();
+
+        const string title = "سند آزمون فضای کار";
+        await page.GetByLabel("عنوان سند").FillAsync(title);
+        await page.GetByLabel("اندازهٔ صفحه").SelectOptionAsync("a5-landscape");
+        await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
+        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"));
+        await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
+        await page.WaitForURLAsync("**/login");
+        await page.GetByLabel("ایمیل").FillAsync(email);
+        await page.GetByLabel("گذرواژه", new() { Exact = true }).FillAsync("WorkspacePassword123!");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
+        await page.WaitForURLAsync("**/workspace");
+        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+
+        page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
+        await page.GetByRole(AriaRole.Button, new() { Name = "تغییر نام" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
+        await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
+        await page.GetByText("هنوز سندی ندارید.", new() { Exact = false }).WaitForAsync();
+    }
+}

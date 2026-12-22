@@ -61,7 +61,7 @@ public sealed class DocumentsController(
         var title = NormalizeTitle(request.Title);
         if (request.WidthMm is < 10 or > 2000 || request.HeightMm is < 10 or > 2000)
             throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_page_dimensions", "ابعاد صفحه باید بین ۱۰ تا ۲۰۰۰ میلی‌متر باشد.");
-        var designJson = CreateBlankDesign(request.WidthMm, request.HeightMm);
+        var designJson = CreateBlankDesign(request.WidthMm, request.HeightMm, request.BackgroundColor);
         var now = DateTimeOffset.UtcNow;
         var document = new Document
         {
@@ -324,10 +324,10 @@ public sealed class DocumentsController(
         CreatedAt = now
     };
 
-    private static string CreateBlankDesign(double widthMm, double heightMm) => JsonSerializer.Serialize(new
+    private static string CreateBlankDesign(double widthMm, double heightMm, string backgroundColor) => JsonSerializer.Serialize(new
     {
         schemaVersion = 1,
-        page = new { width = widthMm, height = heightMm, unit = "mm", background = new { kind = "color", color = "#ffffff" } },
+        page = new { width = widthMm, height = heightMm, unit = "mm", background = new { kind = "color", color = backgroundColor.ToLowerInvariant() } },
         elements = Array.Empty<object>(),
         variables = Array.Empty<object>(),
         guides = Array.Empty<object>()
@@ -370,7 +370,8 @@ public sealed class DocumentsController(
 
 public sealed record CreateDocumentRequest([param: System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)] string Title,
     [param: System.ComponentModel.DataAnnotations.Range(10, 2000)] double WidthMm,
-    [param: System.ComponentModel.DataAnnotations.Range(10, 2000)] double HeightMm);
+    [param: System.ComponentModel.DataAnnotations.Range(10, 2000)] double HeightMm,
+    [param: System.ComponentModel.DataAnnotations.RegularExpression("^#[0-9A-Fa-f]{6}$")] string BackgroundColor = "#FFFFFF");
 public sealed record SaveDocumentRevisionRequest([param: System.ComponentModel.DataAnnotations.Required] Guid ClientSaveId, JsonElement Design);
 public sealed record RenameDocumentRequest([param: System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)] string Title);
 public sealed record DuplicateDocumentRequest([param: System.ComponentModel.DataAnnotations.Required] Guid SourceRevisionId,

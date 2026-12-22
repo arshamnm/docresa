@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { csrfFetch } from "../api/csrf";
+import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
+
+type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
+type DocumentList = { items: DocumentSummary[]; nextCursor: string | null };
+
+async function getDocuments(search = "", cursor?: string): Promise<DocumentList> {
+  const query = new URLSearchParams({ limit: "20" });
+  if (search.trim()) query.set("search", search.trim());
+  if (cursor) query.set("cursor", cursor);
+  const response = await fetch(`/api/v1/documents?${query}`, { credentials: "include", cache: "no-store" });
+  if (response.status === 401 || response.status === 403) { window.location.assign(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`); throw new Error("redirecting"); }
+  if (!response.ok) throw new Error("فهرست سندها بارگیری نشد. دوباره تلاش کنید.");
+  return await response.json() as DocumentList;
+}
+
+async function mutate(url: string, method: string, body?: unknown, eTag?: string) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (eTag) headers.set("If-Match", eTag);
+  const response = await csrfFetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!response.ok) {
+    if (response.status === 412) throw new Error("این سند در نشست دیگری تغییر کرده است. فهرست را تازه کنید و دوباره بررسی کنید.");
+    if (response.status === 404) throw new Error("سند دیگر در دسترس نیست.");
+    throw new Error("عملیات انجام نشد. دوباره تلاش کنید.");
+  }
+  return response.status === 204 ? undefined : await response.json();
+}
+
+const dateFormatter = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" });
+
+export function WorkspacePage() {
+  const [items, setItems] = useState<DocumentSummary[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<DocumentSummary | null>(null);
+  async function load(query = appliedSearch, next?: string, append = false) {
+    setLoading(true); setError("");
+    try { const page = await getDocuments(query, next); setItems(current => append ? [...current, ...page.items] : page.items); setCursor(page.nextCursor); }
+    catch (reason) { if (!(reason instanceof Error && reason.message === "redirecting")) setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد."); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { void load(""); }, []);
+
+  async function rename(doc: DocumentSummary) {
+    const title = window.prompt("عنوان تازهٔ سند", doc.title)?.trim();
+    if (!title || title === doc.title) return;
+    setPending(doc.id); setError("");
+    try { await mutate(`/api/v1/documents/${doc.id}`, "PATCH", { title }, doc.eTag); setNotice("عنوان سند تغییر کرد."); await load(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "تغییر نام انجام نشد."); }
+    finally { setPending(null); }
+  }
+  async function duplicate(doc: DocumentSummary) {
+    setPending(doc.id); setError("");
+    try { await mutate(`/api/v1/documents/${doc.id}/duplicate`, "POST", { title: `${doc.title} ـ رونوشت`, sourceRevisionId: doc.currentRevisionId }); setNotice("یک رونوشت از سند ساخته شد."); await load(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "تکثیر سند انجام نشد."); }
+    finally { setPending(null); }
+  }
+  async function remove() {
+    if (!confirmDelete) return;
+    const doc = confirmDelete; setPending(doc.id); setError("");
+    try { await mutate(`/api/v1/documents/${doc.id}`, "DELETE", undefined, doc.eTag); setConfirmDelete(null); setNotice("سند از فضای کار حذف شد. نسخه‌های نگهداری‌شده ممکن است در تاریخچهٔ پردازش باقی بمانند."); await load(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "حذف سند انجام نشد."); }
+    finally { setPending(null); }
+  }
+  const emptyMessage = useMemo(() => appliedSearch ? "سندی با این عنوان پیدا نشد." : "هنوز سندی ندارید. با ساخت یک سند خالی شروع کنید.", [appliedSearch]);
+
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title="سندهای من" description="طرح‌های ذخیره‌شده در فضای شخصی شما" /><div className="actions"><Link className="button" href="/workspace/imports/new">درون‌ریزی طرح</Link><Link className="button primary" href="/workspace/documents/new">＋ سند جدید</Link></div></div>
+    {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
+    <form className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}><label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی عنوان سند" placeholder="جست‌وجوی عنوان سند" value={search} onChange={event => setSearch(event.target.value)} /></label><button className="button" type="submit">جست‌وجو</button>{appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}</form>
+    {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
+    {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▤</span><h2>{emptyMessage}</h2>{!appliedSearch && <Link className="button primary" href="/workspace/documents/new">ساخت سند</Link>}</div>}
+    {!!items.length && <div className="document-table"><div className="document-row table-head"><span>عنوان سند</span><span>آخرین تغییر</span><span>عملیات</span></div>{items.map(doc => <article className="document-row" key={doc.id}><Link className="document-title" href={`/workspace/documents/${doc.id}/edit`}><span className="document-icon" aria-hidden="true">▤</span>{doc.title}</Link><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time><div className="row-actions"><Link className="text-button" href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void rename(doc)}>تغییر نام</button><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void duplicate(doc)}>تکثیر</button><button className="text-button danger-text" type="button" disabled={pending === doc.id} onClick={() => setConfirmDelete(doc)}>حذف</button></div></article>)}</div>}
+    {cursor && <div className="load-more"><PrimaryButton type="button" disabled={loading} onClick={() => void load(appliedSearch, cursor, true)}>نمایش سندهای بیشتر</PrimaryButton></div>}
+    {confirmDelete && <div className="dialog-backdrop" role="presentation"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><h2 id="delete-title">حذف سند؟</h2><p>«{confirmDelete.title}» از فضای کار شما برداشته می‌شود. نسخه‌ای که پردازش‌های قبلی استفاده کرده‌اند ممکن است در تاریخچه باقی بماند.</p><div className="actions"><button className="button" type="button" onClick={() => setConfirmDelete(null)}>انصراف</button><button className="button danger" type="button" disabled={pending === confirmDelete.id} onClick={() => void remove()}>{pending === confirmDelete.id ? "در حال حذف…" : "حذف سند"}</button></div></section></div>}
+  </WorkspaceFrame>;
+}
+
+export function NewDocumentPage() {
+  const [preset, setPreset] = useState("a4-portrait");
+  const [width, setWidth] = useState("210");
+  const [height, setHeight] = useState("297");
+  const [unit, setUnit] = useState("mm");
+  const [title, setTitle] = useState("");
+  const [background, setBackground] = useState("#ffffff");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const router = useRouter();
+  function choosePreset(value: string) {
+    setPreset(value);
+    const sizes: Record<string, [string, string]> = { "a4-portrait": ["210", "297"], "a4-landscape": ["297", "210"], "a5-portrait": ["148", "210"], "a5-landscape": ["210", "148"] };
+    if (sizes[value]) { setUnit("mm"); setWidth(sizes[value][0]); setHeight(sizes[value][1]); }
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setError("");
+    const rawWidth = Number(width); const rawHeight = Number(height);
+    const factor = unit === "mm" ? 1 : unit === "cm" ? 10 : 25.4;
+    const widthMm = rawWidth * factor; const heightMm = rawHeight * factor;
+    if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm) || widthMm < 10 || heightMm < 10 || widthMm > 2000 || heightMm > 2000) { setError("عرض و ارتفاع باید بین ۱۰ تا ۲۰۰۰ میلی‌متر باشند."); return; }
+    setBusy(true);
+    try {
+      const response = await csrfFetch("/api/v1/documents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), widthMm, heightMm, backgroundColor: background }) });
+      if (response.status === 401) { router.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; }
+      if (!response.ok) throw new Error(response.status === 413 ? "فضای ذخیره‌سازی کافی نیست." : "ساخت سند انجام نشد. عنوان و اندازه‌ها را بررسی کنید.");
+      const document = await response.json() as { id: string };
+      router.push(`/workspace/documents/${document.id}/edit`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "ساخت سند انجام نشد."); }
+    finally { setBusy(false); }
+  }
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title="سند خالی جدید" description="اندازه و پس‌زمینهٔ صفحه را پیش از ورود به ویرایشگر انتخاب کنید." /></div>
+    {error && <Notice error>{error}</Notice>}
+    <form className="setup-card stack-form" onSubmit={submit}><label>عنوان سند<input required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="مثلاً گواهی حضور" /></label>
+      <label>اندازهٔ صفحه<select value={preset} onChange={event => choosePreset(event.target.value)}><option value="a4-portrait">A4 عمودی</option><option value="a4-landscape">A4 افقی</option><option value="a5-portrait">A5 عمودی</option><option value="a5-landscape">A5 افقی</option><option value="custom">اندازهٔ دلخواه</option></select></label>
+      <div className="dimension-grid"><label>عرض<input type="number" min="0.1" step="any" required value={width} onChange={event => { setPreset("custom"); setWidth(event.target.value); }} /></label><label>ارتفاع<input type="number" min="0.1" step="any" required value={height} onChange={event => { setPreset("custom"); setHeight(event.target.value); }} /></label><label>واحد<select value={unit} onChange={event => { setPreset("custom"); setUnit(event.target.value); }}><option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="in">اینچ</option></select></label></div>
+      <label className="color-field">پس‌زمینهٔ صفحه<input type="color" value={background} onChange={event => setBackground(event.target.value)} /><span>{background.toUpperCase()}</span></label>
+      <div className="form-actions"><Link className="button" href="/workspace">انصراف</Link><PrimaryButton disabled={busy}>{busy ? "در حال ساخت…" : "ساخت و ورود به ویرایشگر"}</PrimaryButton></div>
+    </form>
+  </WorkspaceFrame>;
+}
+
+export function AccountPage() {
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { fetch("/api/v1/documents?limit=1", { credentials: "include", cache: "no-store" }).then(response => { if (response.status === 401 || response.status === 403) window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); else if (!response.ok) setError("وضعیت حساب دریافت نشد."); else setReady(true); }).catch(() => setError("اتصال به حساب برقرار نشد.")); }, []);
+  return <WorkspaceFrame active="account"><Heading title="حساب کاربری" description="مدیریت نشست و دسترسی حساب شخصی" />{error && <Notice error>{error}</Notice>}{!ready && !error && <p role="status">در حال بررسی حساب…</p>}{ready && <div className="account-panel"><div className="account-mark">د</div><div><h2>حساب شخصی داک‌رسا</h2><p className="muted">برای پایان‌دادن به نشست، از گزینهٔ خروج بالای صفحه استفاده کنید. مدیریت نام و گذرواژه در بخش حساب تکمیل می‌شود.</p></div><Link className="button" href="/forgot-password">بازیابی گذرواژه</Link><Link className="text-button" href="/workspace">بازگشت به سندها</Link></div>}</WorkspaceFrame>;
+}
+
+export function CreatedDocumentPage({ documentId }: { documentId: string }) {
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+  useEffect(() => { fetch(`/api/v1/documents/${encodeURIComponent(documentId)}`, { credentials: "include", cache: "no-store" }).then(async response => { if (response.status === 401) { window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; } if (!response.ok) throw new Error("این سند در دسترس نیست."); const data = await response.json() as { title: string }; setTitle(data.title); }).catch(reason => setError(reason instanceof Error ? reason.message : "سند دریافت نشد.")); }, [documentId]);
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title={title || "سند تازه"} description="سند ساخته شد و در فضای شخصی شما ذخیره است." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>{error ? <Notice error>{error}</Notice> : <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" /><div><h2>صفحهٔ خالی آماده است</h2><p>تنظیم اندازه و پس‌زمینه ذخیره شد. ابزارهای ویرایش در مرحلهٔ ویرایشگر فعال می‌شوند.</p><Link className="button primary" href="/workspace">ادامه به فضای کار</Link></div></div>}</WorkspaceFrame>;
+}

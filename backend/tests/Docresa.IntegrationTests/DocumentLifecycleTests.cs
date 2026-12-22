@@ -32,10 +32,11 @@ public sealed class DocumentLifecycleTests
         using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
 
-        using var create = await SendAsync(client, "/api/v1/documents", new CreateDocumentRequest("سند نخست", 210, 297), csrf);
+        using var create = await SendAsync(client, "/api/v1/documents", new CreateDocumentRequest("سند نخست", 210, 297, "#123456"), csrf);
         Assert.Equal(HttpStatusCode.Created, create.StatusCode);
         var created = await create.Content.ReadFromJsonAsync<DocumentResponse>();
         Assert.NotNull(created);
+        Assert.Equal("#123456", created.Design.GetProperty("page").GetProperty("background").GetProperty("color").GetString());
         var originalEtag = create.Headers.ETag?.Tag;
         Assert.Equal(created.ETag, originalEtag);
 
