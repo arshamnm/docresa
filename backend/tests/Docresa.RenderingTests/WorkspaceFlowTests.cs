@@ -158,6 +158,8 @@ public sealed class WorkspaceFlowTests
         await snappingToggle.ClickAsync();
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.textContent?.includes('چسباندن هنگام جابه‌جایی') && button.getAttribute('aria-pressed') === 'true')");
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "متن تازه", Exact = true }).ClickAsync();
+        var canvasSvg = page.Locator("[aria-label='بوم طراحی'] > svg");
+        await canvasSvg.ScrollIntoViewIfNeededAsync();
         var guideScreenBounds = await visibleGuideLines.Nth(0).BoundingBoxAsync();
         var textScreenBounds = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").BoundingBoxAsync();
         Assert.NotNull(guideScreenBounds);
@@ -177,7 +179,6 @@ public sealed class WorkspaceFlowTests
         var snapPointerEvents = await page.EvaluateAsync<string>("() => JSON.stringify(window.__docresaSnapPointerEvents)");
         Assert.NotNull(snappedTextBounds);
         Assert.True(Math.Abs(snappedTextBounds!.X - guideScreenBounds.X) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; pointer start={pointerStart}; hit test={pointerHitTest}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}; pointer events={snapPointerEvents}");
-        var canvasSvg = page.Locator("[aria-label='بوم طراحی'] > svg");
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
         await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
