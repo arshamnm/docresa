@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csrfFetch } from "../api/csrf";
+import { DocumentApiError, loadDocument, saveDocumentRevision, type DocumentDesign } from "../api/documents";
 import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
 
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
@@ -135,8 +136,127 @@ export function AccountPage() {
 }
 
 export function CreatedDocumentPage({ documentId }: { documentId: string }) {
-  const [title, setTitle] = useState("");
+  const [document, setDocument] = useState<{ title: string } | null>(null);
+  const [design, setDesign] = useState<DocumentDesign | null>(null);
+  const [saveState, setSaveState] = useState<"loading" | "clean" | "dirty" | "saving" | "error" | "conflict" | "reauthentication_required">("loading");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { fetch(`/api/v1/documents/${encodeURIComponent(documentId)}`, { credentials: "include", cache: "no-store" }).then(async response => { if (response.status === 401) { window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; } if (!response.ok) throw new Error("این سند در دسترس نیست."); const data = await response.json() as { title: string }; setTitle(data.title); }).catch(reason => setError(reason instanceof Error ? reason.message : "سند دریافت نشد.")); }, [documentId]);
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title={title || "سند تازه"} description="سند ساخته شد و در فضای شخصی شما ذخیره است." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>{error ? <Notice error>{error}</Notice> : <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" /><div><h2>صفحهٔ خالی آماده است</h2><p>تنظیم اندازه و پس‌زمینه ذخیره شد. ابزارهای ویرایش در مرحلهٔ ویرایشگر فعال می‌شوند.</p><Link className="button primary" href="/workspace">ادامه به فضای کار</Link></div></div>}</WorkspaceFrame>;
+  const designRef = useRef<DocumentDesign | null>(null);
+  const etagRef = useRef("");
+  const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
+  const saveInFlightRef = useRef(false);
+  const hasUnsavedChanges = Boolean(design) && ["dirty", "saving", "error", "conflict", "reauthentication_required"].includes(saveState);
+
+  async function load() {
+    setSaveState("loading"); setError("");
+    try {
+      const current = await loadDocument(documentId);
+      setDocument({ title: current.title });
+      etagRef.current = current.eTag;
+      designRef.current = current.design;
+      setDesign(current.design);
+      pendingSaveRef.current = null;
+      setSaveState("clean");
+    } catch (reason) {
+      if (reason instanceof DocumentApiError && reason.status === 401) {
+        setSaveState("reauthentication_required");
+        setError("نشست شما پایان یافته است. برای ادامه دوباره وارد شوید.");
+      } else {
+        setSaveState("error");
+        setError(reason instanceof Error ? reason.message : "بارگیری سند انجام نشد.");
+      }
+    }
+  }
+
+  useEffect(() => { void load(); }, [documentId]);
+
+  const save = useCallback(async () => {
+    if (saveInFlightRef.current || !designRef.current || !etagRef.current) return;
+    const pending = pendingSaveRef.current ?? {
+      clientSaveId: crypto.randomUUID(),
+      design: designRef.current,
+      eTag: etagRef.current,
+    };
+    pendingSaveRef.current = pending;
+    saveInFlightRef.current = true;
+    setSaveState("saving"); setError("");
+    try {
+      const result = await saveDocumentRevision(documentId, pending.design, pending.eTag, pending.clientSaveId);
+      etagRef.current = result.eTag;
+      pendingSaveRef.current = null;
+      setSavedAt(result.savedAt);
+      setSaveState(JSON.stringify(designRef.current) === JSON.stringify(pending.design) ? "clean" : "dirty");
+    } catch (reason) {
+      if (reason instanceof DocumentApiError && reason.status === 401) {
+        setSaveState("reauthentication_required");
+        setError("نشست شما پایان یافته است. تغییرهای این برگه حفظ شده‌اند؛ دوباره وارد شوید و ذخیره را دوباره امتحان کنید.");
+      } else if (reason instanceof DocumentApiError && reason.status === 412) {
+        setSaveState("conflict");
+        setError("این سند در برگه یا نشست دیگری تغییر کرده است. بارگذاری نسخهٔ سرور، تغییرهای محلی را کنار می‌گذارد.");
+      } else {
+        setSaveState("error");
+        setError("ذخیره انجام نشد. تغییرهای این برگه حفظ شده‌اند؛ اتصال را بررسی کنید و دوباره تلاش کنید.");
+      }
+    } finally {
+      saveInFlightRef.current = false;
+    }
+  }, [documentId]);
+
+  useEffect(() => {
+    if (saveState !== "dirty") return;
+    const timer = window.setTimeout(() => { void save(); }, 2_000);
+    return () => window.clearTimeout(timer);
+  }, [design, save, saveState]);
+
+  useEffect(() => {
+    const warnBeforeLeave = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeLeave);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeave);
+  }, [hasUnsavedChanges]);
+
+  useEffect(() => {
+    const saveShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void save();
+      }
+    };
+    window.addEventListener("keydown", saveShortcut);
+    return () => window.removeEventListener("keydown", saveShortcut);
+  }, [save]);
+
+  function changeBackground(color: string) {
+    const current = designRef.current;
+    if (!current) return;
+    const next: DocumentDesign = { ...current, page: { ...current.page, background: { kind: "color", color } } };
+    designRef.current = next;
+    setDesign(next);
+    setSaveState("dirty"); setError("");
+  }
+
+  function leaveWorkspace(event: MouseEvent<HTMLAnchorElement>) {
+    if (hasUnsavedChanges && !window.confirm("تغییرهای ذخیره‌نشده را ترک می‌کنید؟")) event.preventDefault();
+  }
+
+  const backgroundColor = design?.page.background.kind === "color" ? design.page.background.color : "#ffffff";
+  const statusLabel = {
+    loading: "در حال بارگیری سند…",
+    clean: savedAt ? `ذخیره شد · ${new Intl.DateTimeFormat("fa-IR", { timeStyle: "short" }).format(new Date(savedAt))}` : "همهٔ تغییرها ذخیره شده‌اند",
+    dirty: "تغییر ذخیره‌نشده",
+    saving: "در حال ذخیره…",
+    error: "ذخیره ناموفق بود",
+    conflict: "ناسازگاری نسخه",
+    reauthentication_required: "ورود دوباره لازم است",
+  }[saveState];
+
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void save()}>ذخیرهٔ تغییرها</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></div>
+    {error && <Notice error>{error}</Notice>}
+    {saveState === "conflict" && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><span>تغییرهای محلی تا انتخاب شما در همین برگه نگه داشته می‌شوند.</span></div>}
+    {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
+    {design && <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" style={{ backgroundColor }} /><div><h2>تنظیم صفحه</h2><p>{design.page.width} × {design.page.height} {design.page.unit}</p><label className="form-field"><span>رنگ پس‌زمینه</span><input aria-label="رنگ پس‌زمینه" type="color" value={backgroundColor} onChange={event => changeBackground(event.target.value)} /></label><p className="muted">ذخیرهٔ هر تغییر با نسخهٔ سند انجام می‌شود. ابزارهای ویرایش محتوا در مرحلهٔ ویرایشگر فعال می‌شوند.</p></div></div>}
+  </WorkspaceFrame>;
 }

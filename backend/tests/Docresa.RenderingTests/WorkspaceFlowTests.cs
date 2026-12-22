@@ -74,6 +74,9 @@ public sealed class WorkspaceFlowTests
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
+        await page.GetByLabel("رنگ پس‌زمینه").EvaluateAsync("input => { input.value = '#abcdef'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); }");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
+        Console.WriteLine("[WorkspaceFlow] document revision saved");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
@@ -85,6 +88,12 @@ public sealed class WorkspaceFlowTests
         await page.WaitForURLAsync("**/workspace");
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] logged back in");
+        await page.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+        await page.GetByLabel("رنگ پس‌زمینه").WaitForAsync();
+        Assert.Equal("#abcdef", await page.GetByLabel("رنگ پس‌زمینه").InputValueAsync());
+        await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] reopened saved document");
 
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
         var renameResponses = new List<IResponse>();
