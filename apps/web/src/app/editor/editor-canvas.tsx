@@ -203,7 +203,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
   const pageHeight = design.page.unit === "mm" ? design.page.height * 96 / 25.4 : design.page.height;
 
   return <div className={styles.canvasFrame} ref={frameRef}>
-    <div ref={hostRef} className={styles.canvasHost} aria-label="بوم طراحی" />
+    <div ref={hostRef} className={styles.canvasHost} role="region" tabIndex={0} aria-label="بوم طراحی" aria-describedby="editor-shortcut-help" />
     {guidesVisible && guideBox && <svg className={styles.guideOverlay} aria-hidden="true" viewBox={`0 0 ${pageWidth} ${pageHeight}`} style={guideBox}>{guides.map((guide, index) => guide.axis === "x" ? <line key={`${index}-${guide.axis}-${guide.position}`} x1={guide.position} x2={guide.position} y1="0" y2={pageHeight} /> : <line key={`${index}-${guide.axis}-${guide.position}`} x1="0" x2={pageWidth} y1={guide.position} y2={guide.position} />)}</svg>}
     {error && <p className={styles.canvasError} role="alert">{error}</p>}
   </div>;

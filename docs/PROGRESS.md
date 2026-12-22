@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D07 are verified. D07 passed hosted variable CRUD, Farsi key validation, atomic insertion/deletion, sample preview and editor persistence checks in [S0017-C10](tracking/sessions/S0017.md#s0017-c10). D08 serialized autosave and recovery is active.
+- D01–D08 are verified. D08 passed hosted lost-response deduplication, two-tab conflict, save-as-copy, 401 reauthentication/retry and save/reopen in [S0017-C22](tracking/sessions/S0017.md#s0017-c22). D09 keyboard shortcuts/help, non-drag alternatives and focus coverage is active.
 
 ## Phase 1 final acceptance
 

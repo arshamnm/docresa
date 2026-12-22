@@ -17,6 +17,26 @@
   margin-bottom: 12px;
 }
 
+.shortcutHelp { position: relative; }
+.shortcutHelp summary { list-style: none; cursor: pointer; }
+.shortcutHelp summary::-webkit-details-marker { display: none; }
+.shortcutHelpPanel {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + 8px);
+  inset-inline-end: 0;
+  width: min(340px, 90vw);
+  padding: 14px 18px;
+  border: 1px solid #cbd4dc;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 28px #17263524;
+}
+.shortcutHelpPanel h2 { margin: 0 0 8px; font-size: 1rem; }
+.shortcutHelpPanel ul { margin: 0; padding-inline-start: 20px; }
+.shortcutHelpPanel li { margin-block: 4px; }
+.shortcutHelpPanel p { margin: 10px 0 0; }
+
 .canvasFrame {
   position: relative;
   overflow: auto;
@@ -35,6 +55,8 @@
   justify-content: center;
   touch-action: none;
 }
+
+.canvasHost:focus-visible { outline: 3px solid #176b87; outline-offset: 3px; }
 
 .guideOverlay {
   position: absolute;

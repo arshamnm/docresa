@@ -13,6 +13,7 @@ import { VariableEditor } from "./editor/variable-editor";
 import { nextVariableKey, referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
 import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
+import { editorShortcut, isEditableShortcutTarget } from "./editor/editor-shortcuts";
 import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
 import type { Element, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
@@ -188,6 +189,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const dirtySinceRef = useRef<number | null>(null);
   const automaticRetriesRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
+  const editorRootRef = useRef<HTMLDivElement | null>(null);
   const hasUnsavedChanges = Boolean(design) && ["dirty", "saving", "error", "conflict", "reauthentication_required"].includes(saveState);
 
   async function load() {
@@ -279,19 +281,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     const timer = window.setTimeout(() => { void save(); }, Math.min(2_000, remaining));
     return () => window.clearTimeout(timer);
   }, [design, save, saveState]);
-
-  useEffect(() => {
-    const onSaveShortcut = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && !event.isComposing) {
-        event.preventDefault();
-        automaticRetriesRef.current = 0;
-        if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
-        void save();
-      }
-    };
-    window.addEventListener("keydown", onSaveShortcut);
-    return () => window.removeEventListener("keydown", onSaveShortcut);
-  }, [save]);
 
   useEffect(() => () => { if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current); }, []);
 
@@ -470,7 +459,11 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       if (!previous) return previous;
       const selectedSet = new Set(ids);
       const next = transactDocument(previous, draft => {
-        for (const element of draft.elements) if (selectedSet.has(element.id)) element.transform = translateMatrix(element.transform, dx, dy);
+        const moveSelected = (elements: Element[]): Element[] => elements.map(element => {
+          if (selectedSet.has(element.id)) return { ...element, transform: translateMatrix(element.transform, dx, dy) };
+          return element.kind === "group" ? { ...element, children: moveSelected(element.children) } : element;
+        });
+        draft.elements = moveSelected(draft.elements);
       });
       if (next !== previous) designRef.current = next.document;
       return next;
@@ -530,6 +523,67 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, ...update({ zoom: session.zoom, pan: session.pan }) })) : previous);
   }, []);
 
+  useEffect(() => {
+    const root = editorRootRef.current;
+    if (!root) return;
+    const onEditorKeyDown = (event: KeyboardEvent) => {
+      if (!root.contains(event.target as Node) || event.isComposing || event.keyCode === 229) return;
+      const selectedIds = editorState?.session.selectedElementIds ?? [];
+      const shortcut = editorShortcut(event, selectedIds.length);
+      if (!shortcut || (shortcut.action !== "save" && isEditableShortcutTarget(event.target))) return;
+      event.preventDefault();
+      switch (shortcut.action) {
+        case "save":
+          automaticRetriesRef.current = 0;
+          if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
+          void save();
+          break;
+        case "undo": if (editorState?.history.undo.length) undoEdit(); break;
+        case "redo": if (editorState?.history.redo.length) redoEdit(); break;
+        case "select-all": {
+          const ids: string[] = [];
+          const collect = (elements: Element[]) => { for (const element of elements) { ids.push(element.id); if (element.kind === "group") collect(element.children); } };
+          collect(designRef.current?.elements ?? []);
+          setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, selectedElementIds: ids })) : previous);
+          break;
+        }
+        case "escape":
+          setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, selectedElementIds: [], activeTool: "select" })) : previous);
+          break;
+        case "nudge": translateSelection(selectedIds, shortcut.dx, shortcut.dy); break;
+        case "pan": updateViewport(current => ({ ...current, pan: { x: current.pan.x + shortcut.dx, y: current.pan.y + shortcut.dy } })); break;
+        case "zoom-in": updateViewport(current => zoomAtPoint(current, current.zoom * 1.2, { x: 0, y: 0 }, { x: 0, y: 0 })); break;
+        case "zoom-out": updateViewport(current => zoomAtPoint(current, current.zoom / 1.2, { x: 0, y: 0 }, { x: 0, y: 0 })); break;
+        case "delete": applyLayerTree(deleteElements(designRef.current?.elements ?? [], new Set(selectedIds)), []); break;
+        case "duplicate": {
+          const current = designRef.current;
+          if (!current || !selectedIds.length) break;
+          const result = duplicateElementsInTree(current.elements, new Set(selectedIds));
+          runLayerOperation<DuplicateResult>(result, value => applyLayerTree(value.elements, value.ids));
+          break;
+        }
+        case "group": {
+          const current = designRef.current;
+          if (!current) break;
+          const result = groupElementsInTree(current.elements, new Set(selectedIds), crypto.randomUUID());
+          runLayerOperation<GroupResult>(result, value => applyLayerTree(value.elements, [value.groupId]));
+          break;
+        }
+        case "ungroup": {
+          const current = designRef.current;
+          const id = selectedIds.at(-1);
+          const element = current && id ? findElement(current.elements, id) : null;
+          if (!current || !id || element?.kind !== "group") break;
+          const result = ungroupElementInTree(current.elements, id);
+          runLayerOperation<Element[]>(result, elements => applyLayerTree(elements, []));
+          break;
+        }
+      }
+    };
+    root.addEventListener("keydown", onEditorKeyDown);
+    return () => root.removeEventListener("keydown", onEditorKeyDown);
+  }, [applyLayerTree, design, editorState, save, translateSelection, updateViewport]);
+
   async function uploadEditorAsset(file: File | undefined) {
     if (!file) return;
     setAssetBusy(true); setError("");
@@ -580,7 +634,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
-    {design && <div className={editorStyles.editorLayout}>
+    {design && <div className={editorStyles.editorLayout} ref={editorRootRef}>
       <section className={editorStyles.editorMain} aria-label="ویرایش سند">
         <div className={editorStyles.toolBar} aria-label="ابزارهای افزودن عنصر">
           <button className="button" type="button" aria-pressed={editorState?.session.activeTool === "pan"} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, activeTool: session.activeTool === "pan" ? "select" : "pan" })) : previous)}>جابجایی دید</button>
@@ -594,6 +648,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           <button className="button" type="button" onClick={() => addElement(createElement("line"))}>＋ خط</button>
           <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
           <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
+          <details className={editorStyles.shortcutHelp}><summary className="button">راهنمای میان‌برها</summary><div id="editor-shortcut-help" className={editorStyles.shortcutHelpPanel} role="region" aria-label="راهنمای میان‌برهای ویرایشگر"><h2>میان‌برهای صفحه‌کلید</h2><ul><li>ذخیره: Ctrl/⌘ + S</li><li>واگرد و بازانجام: Ctrl/⌘ + Z و Ctrl/⌘ + Shift + Z</li><li>تکثیر، انتخاب همه: Ctrl/⌘ + D و Ctrl/⌘ + A</li><li>گروه‌بندی و بازکردن گروه: Ctrl/⌘ + G و Ctrl/⌘ + Shift + G</li><li>حذف انتخاب: Delete یا Backspace</li><li>حرکت انتخاب: کلیدهای جهت‌نما؛ با Shift ده پیکسل</li><li>جابجایی دید بدون انتخاب: کلیدهای جهت‌نما</li><li>بزرگ‌نمایی/کوچک‌نمایی: + و −؛ گریز: Escape</li></ul><p>میان‌برهای ویرایش هنگام نوشتن در ورودی‌ها و ترکیب متن اجرا نمی‌شوند.</p></div></details>
         </div>
         <EditorCanvas design={design} values={previewValues} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
       </section>
