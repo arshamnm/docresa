@@ -61,7 +61,7 @@ public sealed class AccountPurgeService(
         var canceledBefore = now.AddMinutes(-5);
         var sourceCleanups = await database.DesignImports.AsNoTracking()
             .Where(row => row.SourceAssetId != Guid.Empty && (
-                row.ExpiresAt <= now && (row.State == "failed" || row.State == "canceled")
+                row.ExpiresAt <= now && row.State != "committed"
                 || (row.State == "canceled" || row.State == "committed") && row.UpdatedAt <= canceledBefore))
             .Select(row => new { row.OwnerId, row.SourceAssetId }).Take(100).ToListAsync(cancellationToken);
         foreach (var source in sourceCleanups)
