@@ -39,7 +39,7 @@ public sealed class DesignImportLeaseService(DocresaDbContext database)
     {
         var now = DateTimeOffset.UtcNow;
         var nextState = errorCode is null ? "needs_review" : "failed";
-        var updated = await database.DesignImports.Where(x => x.Id == importId && x.State == "running" && x.LeaseToken == leaseToken && x.LeaseExpiresAt > now)
+        var updated = await database.DesignImports.Where(x => x.Id == importId && x.State == "running" && x.LeaseToken == leaseToken && x.LeaseExpiresAt > now && x.ExpiresAt > now)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(x => x.NormalizedDraftJson, normalizedDraftJson)
                 .SetProperty(x => x.ReportJson, reportJson)
