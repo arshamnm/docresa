@@ -82,7 +82,8 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         RequireVersion(row, request.ExpectedVersion);
         if (row.ExpiresAt <= DateTimeOffset.UtcNow) throw Conflict("import_expired");
         if (row.State != "needs_review" || string.IsNullOrWhiteSpace(row.NormalizedDraftJson)) throw Conflict("import_not_ready");
-        if (ReportRequiresAcknowledgement(row.ReportJson) && !request.AcknowledgeDegradation) throw Conflict("import_acknowledgement_required");
+        var assessment = DesignImportReportPolicy.Assess(row.ReportJson, request.AcknowledgedWarningIds, request.AcknowledgeFlattened);
+        if (!assessment.CanCommit) throw Conflict(assessment.BlockingCode!);
         var title = request.Title?.Trim() ?? string.Empty;
         if (title.Length is < 1 or > 200) throw new DocresaApiException(400, "invalid_title", "عنوان باید بین ۱ تا ۲۰۰ نویسه باشد.");
         var json = row.NormalizedDraftJson;
@@ -115,7 +116,6 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
     private void RequireVersion(DesignImport row, long version) { if (version != row.Version) throw new DocresaApiException(412, "import_version_conflict", "نسخهٔ واردسازی تغییر کرده است.", currentVersion: row.Version); }
     private void SetEtag(DesignImport row) => Response.Headers.ETag = $"\"import-{row.Id:D}-v{row.Version}\"";
     private static DocresaApiException Conflict(string code) => new(409, code, "وضعیت واردسازی اجازهٔ این عملیات را نمی‌دهد.");
-    private static bool ReportRequiresAcknowledgement(string report) { try { using var doc = JsonDocument.Parse(report); return doc.RootElement.TryGetProperty("requiresAcknowledgement", out var value) && value.ValueKind == JsonValueKind.True; } catch (JsonException) { return false; } }
     private static HashSet<Guid> GetAssetIds(string json) { using var doc = JsonDocument.Parse(json); var ids = new HashSet<Guid>(); Visit(doc.RootElement, ids); return ids; }
     private static void Visit(JsonElement value, ISet<Guid> ids) { if (value.ValueKind == JsonValueKind.Object) foreach (var p in value.EnumerateObject()) { if (p.NameEquals("assetId") && p.Value.ValueKind == JsonValueKind.String) ids.Add(p.Value.GetGuid()); else Visit(p.Value, ids); } else if (value.ValueKind == JsonValueKind.Array) foreach (var item in value.EnumerateArray()) Visit(item, ids); }
     private static DesignImportResponse ToResponse(DesignImport row) => new(row.Id, row.DetectedFormat, row.State, row.Version, row.ExpiresAt, row.ReportJson, row.ErrorCode, row.ResultingDocumentId);
@@ -123,6 +123,7 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
 
 public sealed record CreateDesignImportRequest(Guid SourceAssetId, string Format);
 public sealed record VersionRequest(long ExpectedVersion);
-public sealed record CommitDesignImportRequest(long ExpectedVersion, Guid ClientCommitId, string Title, bool AcknowledgeDegradation);
+public sealed record CommitDesignImportRequest(long ExpectedVersion, Guid ClientCommitId, string Title,
+    IReadOnlyList<string>? AcknowledgedWarningIds = null, bool AcknowledgeFlattened = false);
 public sealed record DesignImportResponse(Guid Id, string Format, string State, long Version, DateTimeOffset ExpiresAt, string ReportJson, string? ErrorCode, Guid? DocumentId);
 public sealed record DesignImportCommitResponse(Guid DocumentId, long ImportVersion);

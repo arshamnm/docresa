@@ -54,7 +54,8 @@ public sealed class DesignImportLifecycleTests
             var lease = await leases.ClaimNextAsync("integration-worker", TimeSpan.FromMinutes(1), CancellationToken.None);
             Assert.NotNull(lease);
             Assert.Equal(session.Id, lease.ImportId);
-            Assert.True(await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, Design(), "{\"requiresAcknowledgement\":true}", null, CancellationToken.None));
+            const string report = "{\"entries\":[{\"id\":\"text-rasterized\",\"code\":\"text_rasterized\",\"severity\":\"warning\",\"sourcePath\":\"Title\",\"affectedElementIds\":[],\"result\":\"rasterized\",\"message\":\"Text was rasterized.\"}]}";
+            Assert.True(await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, Design(), report, null, CancellationToken.None));
             Assert.False(await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, Design(), "{}", null, CancellationToken.None));
         }
 
@@ -64,13 +65,13 @@ public sealed class DesignImportLifecycleTests
         Assert.NotNull(session);
         Assert.Equal("needs_review", session.State);
         var commitId = Guid.NewGuid();
-        using var denied = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", false), csrf);
+        using var denied = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده"), csrf);
         Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
-        using var committedResponse = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
+        using var committedResponse = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", ["text-rasterized"]), csrf);
         Assert.True(committedResponse.StatusCode == HttpStatusCode.OK, await committedResponse.Content.ReadAsStringAsync());
         var committed = await committedResponse.Content.ReadFromJsonAsync<DesignImportCommitResponse>();
         Assert.NotNull(committed);
-        using var retry = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
+        using var retry = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", ["text-rasterized"]), csrf);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
         Assert.Equal(committed.DocumentId, (await retry.Content.ReadFromJsonAsync<DesignImportCommitResponse>())?.DocumentId);
         using var document = await client.GetAsync($"/api/v1/documents/{committed.DocumentId}");

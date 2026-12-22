@@ -69,7 +69,7 @@ public sealed class AssetLifecycleTests
         using var unsafeRequest = CreateUploadRequest(Encoding.UTF8.GetBytes(unsafeSvg), "image/svg+xml", csrf);
         using var unsafeResponse = await client.SendAsync(unsafeRequest);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, unsafeResponse.StatusCode);
-        Assert.Equal("invalid_svg", (await unsafeResponse.Content.ReadFromJsonAsync<DocresaProblemDetails>())?.Code);
+        Assert.Equal("svg_text_requires_outline", (await unsafeResponse.Content.ReadFromJsonAsync<DocresaProblemDetails>())?.Code);
 
         using var scope = factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
