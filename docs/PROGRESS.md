@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- Read the [frontend brief](plans/Docresa_Phase_1_Frontend_Brief.md), [approved editor design handoff](ui_design/README.md) and [editor HTML](ui_design/editor.html); then continue D02 shared renderer element paths and contextual properties; D01 typed state/history is verified.
+- D01/D02 are verified. Continue D03 by testing affine matrices and group-world transforms before connecting multi-selection, numeric manipulation, and zoom/pan to the editor.
 
 ## Phase 1 final acceptance
 
