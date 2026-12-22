@@ -37,7 +37,7 @@ public sealed class AssetLifecycleTests
         var pngPath = Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png");
         using var rasterRequest = CreateUploadRequest(await File.ReadAllBytesAsync(pngPath), "image/png", csrf);
         using var raster = await client.SendAsync(rasterRequest);
-        Assert.Equal(HttpStatusCode.Created, raster.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, raster.StatusCode, await raster.Content.ReadAsStringAsync());
         var rasterAsset = await raster.Content.ReadFromJsonAsync<AssetResponse>();
         Assert.NotNull(rasterAsset);
         Assert.Equal("image/png", rasterAsset.MediaType);
