@@ -294,6 +294,91 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.ToTable("DocumentRevisionAsset", (string)null);
                 });
 
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DesignImport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AcquisitionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DetectedFormat")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("NormalizedDraftJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReportJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("ResultingDocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SourceAssetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "UpdatedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("State", "LeaseExpiresAt", "CreatedAt");
+
+                    b.HasIndex("OwnerId", "Id")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "SourceAssetId");
+
+                    b.HasIndex("OwnerId", "ResultingDocumentId");
+
+                    b.ToTable("DesignImport", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DesignImport_Lease", "(\"State\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"State\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_DesignImport_State", "\"State\" IN ('queued', 'running', 'needs_review', 'failed', 'committed', 'canceled')");
+
+                            t.HasCheckConstraint("CK_DesignImport_Version", "\"Version\" > 0 AND \"AcquisitionCount\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.UserStorageUsage", b =>
                 {
                     b.Property<Guid>("OwnerId")
@@ -532,6 +617,28 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId", "DocumentId", "RevisionId")
                         .HasPrincipalKey("OwnerId", "DocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.Document", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "ResultingDocumentId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DesignImport", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "SourceAssetId")
+                        .HasPrincipalKey("OwnerId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

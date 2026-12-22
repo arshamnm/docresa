@@ -9,7 +9,9 @@ namespace Docresa.Infrastructure.Persistence.Migrations;
 [Migration("20261223090000_DesignImports")]
 public sealed class DesignImports : Migration
 {
-    protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.CreateTable(
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.CreateTable(
         name: "DesignImport",
         columns: table => new
         {
@@ -40,7 +42,13 @@ public sealed class DesignImports : Migration
             table.CheckConstraint("CK_DesignImport_Lease", "(\"State\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"State\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
             table.ForeignKey("FK_DesignImport_AspNetUsers_OwnerId", x => x.OwnerId, "AspNetUsers", "Id", onDelete: ReferentialAction.Restrict);
             table.ForeignKey("FK_DesignImport_Asset_OwnerId_SourceAssetId", x => new { x.OwnerId, x.SourceAssetId }, "Asset", new[] { "OwnerId", "Id" }, onDelete: ReferentialAction.Restrict);
+            table.ForeignKey("FK_DesignImport_Document_OwnerId_ResultingDocumentId", x => new { x.OwnerId, x.ResultingDocumentId }, "Document", new[] { "OwnerId", "Id" }, onDelete: ReferentialAction.Restrict);
         });
+        migrationBuilder.CreateIndex("IX_DesignImport_OwnerId_UpdatedAt", "DesignImport", new[] { "OwnerId", "UpdatedAt" }, descending: new[] { false, true });
+        migrationBuilder.CreateIndex("IX_DesignImport_State_LeaseExpiresAt_CreatedAt", "DesignImport", new[] { "State", "LeaseExpiresAt", "CreatedAt" });
+        migrationBuilder.CreateIndex("IX_DesignImport_OwnerId_SourceAssetId", "DesignImport", new[] { "OwnerId", "SourceAssetId" });
+        migrationBuilder.CreateIndex("IX_DesignImport_OwnerId_ResultingDocumentId", "DesignImport", new[] { "OwnerId", "ResultingDocumentId" });
+    }
 
     protected override void Down(MigrationBuilder migrationBuilder) => migrationBuilder.DropTable("DesignImport");
 }

@@ -123,6 +123,8 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Asset>().WithMany().HasForeignKey(row => new { row.OwnerId, row.SourceAssetId })
                 .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Document>().WithMany().HasForeignKey(row => new { row.OwnerId, DocumentId = row.ResultingDocumentId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<DocumentRevisionAsset>(entity =>
         {

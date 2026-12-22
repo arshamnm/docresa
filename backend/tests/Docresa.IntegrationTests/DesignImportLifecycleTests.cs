@@ -1,0 +1,89 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Docresa.Api.Controllers;
+using Docresa.Api.Infrastructure;
+using Docresa.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
+
+namespace Docresa.IntegrationTests;
+
+public sealed class DesignImportLifecycleTests
+{
+    [Fact]
+    public async Task Import_session_is_owned_versioned_fenced_and_commits_once()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"imports-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var pngPath = Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png");
+        using var uploadRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/assets") { Content = new ByteArrayContent(await File.ReadAllBytesAsync(pngPath)) };
+        uploadRequest.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        AddSecurity(uploadRequest, csrf);
+        using var upload = await client.SendAsync(uploadRequest);
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var asset = await upload.Content.ReadFromJsonAsync<AssetResponse>();
+        Assert.NotNull(asset);
+
+        using var create = await SendAsync(client, "/api/v1/design-imports", new CreateDesignImportRequest(asset.Id, "psd"), csrf);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var session = await create.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var leases = scope.ServiceProvider.GetRequiredService<DesignImportLeaseService>();
+            var lease = await leases.ClaimNextAsync("integration-worker", TimeSpan.FromMinutes(1), CancellationToken.None);
+            Assert.NotNull(lease);
+            Assert.Equal(session.Id, lease.ImportId);
+            Assert.True(await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, Design(), "{\"requiresAcknowledgement\":true}", null, CancellationToken.None));
+            Assert.False(await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, Design(), "{}", null, CancellationToken.None));
+        }
+
+        using var read = await client.GetAsync($"/api/v1/design-imports/{session.Id}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        session = await read.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+        Assert.Equal("needs_review", session.State);
+        var commitId = Guid.NewGuid();
+        using var denied = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", false), csrf);
+        Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+        using var committedResponse = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
+        Assert.Equal(HttpStatusCode.OK, committedResponse.StatusCode);
+        var committed = await committedResponse.Content.ReadFromJsonAsync<DesignImportCommitResponse>();
+        Assert.NotNull(committed);
+        using var retry = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Equal(committed.DocumentId, (await retry.Content.ReadFromJsonAsync<DesignImportCommitResponse>())?.DocumentId);
+        using var document = await client.GetAsync($"/api/v1/documents/{committed.DocumentId}");
+        Assert.Equal(HttpStatusCode.OK, document.StatusCode);
+        using var parsed = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
+        Assert.Equal(0, parsed.RootElement.GetProperty("design").GetProperty("elements").GetArrayLength());
+    }
+
+    private static string Design() => JsonSerializer.Serialize(new { schemaVersion = 1, page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = "#ffffff" } }, elements = Array.Empty<object>(), variables = Array.Empty<object>(), guides = Array.Empty<object>() });
+    private static async Task<string> BootstrapAsync(HttpClient client) { using var response = await client.GetAsync("/auth/csrf"); return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken; }
+    private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T value, string csrf)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(value) }; AddSecurity(request, csrf); return await client.SendAsync(request);
+    }
+    private static void AddSecurity(HttpRequestMessage request, string csrf) { request.Headers.Add("Origin", "https://docresa.example"); request.Headers.Add("X-CSRF-TOKEN", csrf); }
+}
