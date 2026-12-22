@@ -66,8 +66,7 @@ public sealed class WorkspaceFlowTests
         Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Submit event: {submitSeen}; form: {formState}; browser errors: {string.Join(" | ", clientErrors)}; page: {pageText}");
         var createResponse = await createResponseTask;
         Console.WriteLine("[WorkspaceFlow] document response received");
-        var createBody = await createResponse.TextAsync();
-        Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}: {createBody}");
+        Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}");
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
