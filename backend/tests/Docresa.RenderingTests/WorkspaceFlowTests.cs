@@ -48,11 +48,15 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
         var formState = await page.Locator("form").EvaluateAsync<string>("form => JSON.stringify({ valid: form.checkValidity(), fields: [...form.querySelectorAll('input,select')].map(field => ({ name: field.name, type: field.type, value: field.value, valid: field.checkValidity() })) })");
         Assert.Contains("\"valid\":true", formState);
+        var clientErrors = new List<string>();
+        page.PageError += (_, exception) => clientErrors.Add(exception.Message);
+        await page.EvaluateAsync("() => { window.__docresaSubmitSeen = false; document.addEventListener('submit', () => { window.__docresaSubmitSeen = true; }, true); }");
         var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
-        await page.WaitForTimeoutAsync(500);
+        await page.WaitForTimeoutAsync(1500);
         var pageText = await page.Locator("body").InnerTextAsync();
-        Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Page says: {pageText}");
+        var submitSeen = await page.EvaluateAsync<bool>("() => window.__docresaSubmitSeen");
+        Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Submit event: {submitSeen}; form: {formState}; browser errors: {string.Join(" | ", clientErrors)}; page: {pageText}");
         var createResponse = await createResponseTask;
         var createBody = await createResponse.TextAsync();
         Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}: {createBody}");
