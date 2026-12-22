@@ -22,7 +22,8 @@ public sealed class AssetsController(
     IPrivateFileStore files,
     SvgAssetSanitizer svgSanitizer,
     DocresaOptions options,
-    IHostEnvironment environment) : ControllerBase
+    IHostEnvironment environment,
+    ILogger<RasterNormalizationService> rasterLogger) : ControllerBase
 {
     [HttpPost]
     [Consumes("application/octet-stream", "image/png", "image/jpeg", "image/svg+xml")]
@@ -108,7 +109,7 @@ public sealed class AssetsController(
                 reservationBytes = rasterMaximumBytes;
             }
             await using var source = await files.OpenReadAsync(sourceKey.Value, HttpContext.RequestAborted);
-            var normalizer = new RasterNormalizationService(files, options, environment);
+            var normalizer = new RasterNormalizationService(files, options, environment, rasterLogger);
             var normalized = await normalizer.NormalizeAsync(source, ownerId, assetId, HttpContext.RequestAborted);
             normalizedKey = normalized.StagedKey;
             durableKey = await files.PromoteAsync(normalizedKey.Value, PrivateStorageArea.Assets, HttpContext.RequestAborted);

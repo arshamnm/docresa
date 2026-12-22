@@ -8,7 +8,11 @@ namespace Docresa.Api.Services;
 
 public sealed record NormalizedRaster(PrivateFileKey StagedKey, int Width, int Height, long Bytes);
 
-public sealed class RasterNormalizationService(IPrivateFileStore files, DocresaOptions options, IHostEnvironment environment)
+public sealed class RasterNormalizationService(
+    IPrivateFileStore files,
+    DocresaOptions options,
+    IHostEnvironment environment,
+    ILogger<RasterNormalizationService> logger)
 {
     public async Task<NormalizedRaster> NormalizeAsync(Stream source, Guid ownerId, Guid assetId, CancellationToken cancellationToken)
     {
@@ -43,7 +47,10 @@ public sealed class RasterNormalizationService(IPrivateFileStore files, DocresaO
                 await process.WaitForExitAsync(timeout.Token);
                 var diagnostic = await stderrTask;
                 if (process.ExitCode != 0)
+                {
+                    logger.LogWarning("Isolated raster importer rejected an image: {Diagnostic}", SafeDiagnostic(diagnostic));
                     throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.");
+                }
                 using var metadata = JsonDocument.Parse(diagnostic);
                 var root = metadata.RootElement;
                 var width = root.GetProperty("width").GetInt32();
@@ -102,6 +109,22 @@ public sealed class RasterNormalizationService(IPrivateFileStore files, DocresaO
         try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    private static string SafeDiagnostic(string diagnostic)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(diagnostic);
+            if (!json.RootElement.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.String)
+                return "invalid_importer_diagnostic";
+            var value = error.GetString() ?? "decode_failed";
+            return new string(value.Where(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-').Take(80).ToArray());
+        }
+        catch (JsonException)
+        {
+            return "invalid_importer_diagnostic";
+        }
     }
 
     private static string FindScript(string contentRoot)
