@@ -8,7 +8,8 @@ public sealed class DocresaApiException(
     int? retryAfterSeconds = null,
     long? currentVersion = null,
     Guid? currentRevisionId = null,
-    string? currentEtag = null) : Exception(code)
+    string? currentEtag = null,
+    string? diagnostic = null) : Exception(code)
 {
     public int StatusCode { get; } = statusCode;
     public string Code { get; } = code;
@@ -18,4 +19,5 @@ public sealed class DocresaApiException(
     public long? CurrentVersion { get; } = currentVersion;
     public Guid? CurrentRevisionId { get; } = currentRevisionId;
     public string? CurrentEtag { get; } = currentEtag;
+    public string? Diagnostic { get; } = diagnostic;
 }

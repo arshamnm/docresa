@@ -49,7 +49,7 @@ public sealed class RasterNormalizationService(
                 if (process.ExitCode != 0)
                 {
                     logger.LogWarning("Isolated raster importer rejected an image: {Diagnostic}", SafeDiagnostic(diagnostic));
-                    throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.");
+                    throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.", diagnostic: SafeDiagnostic(diagnostic));
                 }
                 using var metadata = JsonDocument.Parse(diagnostic);
                 var root = metadata.RootElement;

@@ -12,7 +12,7 @@ public sealed class TestExceptionHandler : IExceptionHandler
         {
             context.Response.StatusCode = apiException.StatusCode;
             context.Response.ContentType = "application/problem+json";
-            await context.Response.WriteAsJsonAsync(new DocresaProblemDetails
+            var problem = new DocresaProblemDetails
             {
                 Type = "about:blank",
                 Title = apiException.Title,
@@ -25,6 +25,21 @@ public sealed class TestExceptionHandler : IExceptionHandler
                 CurrentVersion = apiException.CurrentVersion,
                 CurrentRevisionId = apiException.CurrentRevisionId,
                 CurrentEtag = apiException.CurrentEtag
+            };
+            await context.Response.WriteAsJsonAsync(new
+            {
+                problem.Type,
+                problem.Title,
+                problem.Status,
+                problem.Instance,
+                problem.Code,
+                problem.TraceId,
+                problem.FieldErrors,
+                problem.RetryAfterSeconds,
+                problem.CurrentVersion,
+                problem.CurrentRevisionId,
+                problem.CurrentEtag,
+                diagnostic = apiException.Diagnostic
             }, cancellationToken);
             return true;
         }
