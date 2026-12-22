@@ -126,9 +126,16 @@ public sealed class WorkspaceFlowTests
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
         var alignmentPanel = page.Locator("[aria-label='تراز و راهنماها']");
-        await layerPanel.GetByRole(AriaRole.Button, new() { Name = "متن تازه", Exact = true }).ClickAsync();
+        var alignmentTextLayer = layerPanel.GetByRole(AriaRole.Button, new() { Name = "متن تازه", Exact = true });
+        var alignmentTextId = await alignmentTextLayer.GetAttributeAsync("data-layer-id");
+        Assert.NotNull(alignmentTextId);
+        await alignmentTextLayer.ClickAsync();
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "چپ‌چین" }).ClickAsync();
-        Assert.Equal("0", await page.GetByLabel("مکان افقی").InputValueAsync());
+        var alignedTextBounds = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").BoundingBoxAsync();
+        var alignedPageBounds = await page.Locator("[aria-label='بوم طراحی'] > svg").BoundingBoxAsync();
+        Assert.NotNull(alignedTextBounds);
+        Assert.NotNull(alignedPageBounds);
+        Assert.InRange(Math.Abs(alignedTextBounds!.X - alignedPageBounds!.X), 0, 2);
         await page.GetByLabel("موقعیت راهنما").FillAsync("100");
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای افقی" }).ClickAsync();
