@@ -162,7 +162,7 @@ public sealed class WorkspaceFlowTests
         var textScreenBounds = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").BoundingBoxAsync();
         Assert.NotNull(guideScreenBounds);
         Assert.NotNull(textScreenBounds);
-        var renderedTextBounds = await page.GetByText("سلام World", new() { Exact = true }).BoundingBoxAsync();
+        var renderedTextBounds = await page.GetByRole(AriaRole.Img, new() { Name = "Document preview" }).GetByText("سلام World", new() { Exact = true }).BoundingBoxAsync();
         Assert.NotNull(renderedTextBounds);
         var textTransformBeforeSnap = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").GetAttributeAsync("transform");
         var snapDx = guideScreenBounds!.X - textScreenBounds!.X;
