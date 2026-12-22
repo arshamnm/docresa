@@ -73,6 +73,19 @@ public sealed class DocumentQuotaService(DocresaDbContext database, DocresaOptio
         await database.SaveChangesAsync(cancellationToken);
     }
 
+    public async Task RemoveBytesAsync(Guid ownerId, long bytes, CancellationToken cancellationToken)
+    {
+        if (bytes < 0) throw new ArgumentOutOfRangeException(nameof(bytes));
+        var usage = await database.UserStorageUsages
+            .FromSqlInterpolated($"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {ownerId} FOR UPDATE")
+            .SingleOrDefaultAsync(cancellationToken);
+        if (usage is null) return;
+        usage.UsedBytes = Math.Max(0, usage.UsedBytes - bytes);
+        usage.Version++;
+        usage.UpdatedAt = DateTimeOffset.UtcNow;
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
     private async Task<UserStorageUsage> LockOrCreateUsageAsync(Guid ownerId, CancellationToken cancellationToken)
     {
         await database.Database.ExecuteSqlInterpolatedAsync($"""

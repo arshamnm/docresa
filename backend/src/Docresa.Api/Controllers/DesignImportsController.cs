@@ -160,14 +160,14 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         await using var tx = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         var row = await database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "OwnerId" = {owner} AND "Id" = {id} FOR UPDATE""").SingleOrDefaultAsync(HttpContext.RequestAborted);
         if (row is null) return NotFound();
+        if (row.ExpiresAt <= DateTimeOffset.UtcNow)
+            throw new DocresaApiException(StatusCodes.Status410Gone, "import_expired", "مهلت واردسازی به پایان رسیده است.");
         if (row.State == "committed" && row.ResultingDocumentId is { } previous)
         {
             await tx.CommitAsync(HttpContext.RequestAborted);
             return Ok(new DesignImportCommitResponse(previous, row.Version));
         }
         RequireVersion(row, request.ExpectedVersion);
-        if (row.ExpiresAt <= DateTimeOffset.UtcNow)
-            throw new DocresaApiException(StatusCodes.Status410Gone, "import_expired", "مهلت واردسازی به پایان رسیده است.");
         if (row.State != "needs_review" || string.IsNullOrWhiteSpace(row.NormalizedDraftJson)) throw Conflict("import_not_ready");
         var assessment = DesignImportReportPolicy.Assess(row.ReportJson, request.AcknowledgedWarningIds, request.AcknowledgeFlattened);
         if (!assessment.CanCommit) throw Conflict(assessment.BlockingCode!);

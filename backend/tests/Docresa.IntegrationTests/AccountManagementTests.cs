@@ -58,8 +58,8 @@ public sealed class AccountManagementTests
             services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Docresa.Api.Services.AccountPurgeService>>());
         await cleanup.RunOnceAsync(CancellationToken.None);
 
-        Assert.False(await database.DesignImports.AnyAsync(row => row.Id == importId));
-        Assert.False(await database.Assets.AnyAsync(asset => asset.Id == assetId));
+        Assert.True(await database.DesignImports.AnyAsync(row => row.Id == importId));
+        Assert.Equal("deletion_pending", (await database.Assets.SingleAsync(asset => asset.Id == assetId)).State);
         await Assert.ThrowsAsync<FileNotFoundException>(async () => await files.OpenReadAsync(sourceKey, CancellationToken.None));
     }
 

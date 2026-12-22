@@ -58,9 +58,22 @@ public sealed class AccountPurgeService(
         }
 
         await new DesignImportLeaseService(database).ExpireAsync(cancellationToken);
-        await database.DesignImports
-            .Where(row => row.ExpiresAt <= now && (row.State == "failed" || row.State == "canceled"))
-            .ExecuteDeleteAsync(cancellationToken);
+        var canceledBefore = now.AddMinutes(-5);
+        var sourceCleanups = await database.DesignImports.AsNoTracking()
+            .Where(row => row.SourceAssetId != Guid.Empty && (
+                row.ExpiresAt <= now && (row.State == "failed" || row.State == "canceled")
+                || (row.State == "canceled" || row.State == "committed") && row.UpdatedAt <= canceledBefore))
+            .Select(row => new { row.OwnerId, row.SourceAssetId }).Take(100).ToListAsync(cancellationToken);
+        foreach (var source in sourceCleanups)
+        {
+            var asset = await database.Assets.SingleOrDefaultAsync(row => row.OwnerId == source.OwnerId && row.Id == source.SourceAssetId, cancellationToken);
+            if (asset is null || asset.State != "staging") continue;
+            if (await database.DocumentRevisionAssets.AnyAsync(row => row.OwnerId == asset.OwnerId && row.AssetId == asset.Id, cancellationToken)) continue;
+            if (files is not null) await files.RemoveAsync(new PrivateFileKey(asset.StorageKey), cancellationToken);
+            asset.State = "deletion_pending";
+            await new DocumentQuotaService(database, configuration).RemoveBytesAsync(asset.OwnerId, asset.ByteSize, cancellationToken);
+            await database.SaveChangesAsync(cancellationToken);
+        }
 
         if (files is null) return;
         var staleAssets = await database.Assets.AsNoTracking()
