@@ -1069,6 +1069,16 @@
                 }
               }
             }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocresaProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1924,8 +1934,7 @@
         "required": [
           "expectedVersion",
           "clientCommitId",
-          "title",
-          "acknowledgeDegradation"
+          "title"
         ],
         "type": "object",
         "properties": {
@@ -1944,8 +1953,18 @@
           "title": {
             "type": "string"
           },
-          "acknowledgeDegradation": {
-            "type": "boolean"
+          "acknowledgedWarningIds": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "acknowledgeFlattened": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

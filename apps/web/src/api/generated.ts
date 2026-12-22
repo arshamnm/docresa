@@ -1113,6 +1113,15 @@ export interface paths {
                         "text/json": components["schemas"]["DesignImportCommitResponse"];
                     };
                 };
+                /** @description Gone */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1665,7 +1674,9 @@ export interface components {
             /** Format: uuid */
             clientCommitId: string;
             title: string;
-            acknowledgeDegradation: boolean;
+            acknowledgedWarningIds?: null | string[];
+            /** @default false */
+            acknowledgeFlattened: boolean;
         };
         ConfirmationRequest: {
             email: string;
