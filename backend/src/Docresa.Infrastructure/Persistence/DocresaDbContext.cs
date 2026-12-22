@@ -65,6 +65,7 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             entity.ToTable("DocumentRevision", table =>
             {
                 table.HasCheckConstraint("CK_DocumentRevision_Number", "\"RevisionNumber\" > 0");
+                table.HasCheckConstraint("CK_DocumentRevision_DocumentVersion", "\"DocumentVersion\" > 0");
                 table.HasCheckConstraint("CK_DocumentRevision_Bytes", "\"SerializedBytes\" > 0");
                 table.HasCheckConstraint("CK_DocumentRevision_Checksum", "\"ContentChecksum\" ~ '^[0-9a-f]{64}$'");
             });

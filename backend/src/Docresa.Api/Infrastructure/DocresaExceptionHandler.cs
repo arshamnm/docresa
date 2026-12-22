@@ -32,7 +32,10 @@ public sealed class DocresaExceptionHandler(ILogger<DocresaExceptionHandler> log
             Code = code,
             TraceId = httpContext.TraceIdentifier,
             FieldErrors = (exception as DocresaApiException)?.FieldErrors,
-            RetryAfterSeconds = (exception as DocresaApiException)?.RetryAfterSeconds
+            RetryAfterSeconds = (exception as DocresaApiException)?.RetryAfterSeconds,
+            CurrentVersion = (exception as DocresaApiException)?.CurrentVersion,
+            CurrentRevisionId = (exception as DocresaApiException)?.CurrentRevisionId,
+            CurrentEtag = (exception as DocresaApiException)?.CurrentEtag
         };
         await httpContext.Response.WriteAsJsonAsync(
             problem, options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);

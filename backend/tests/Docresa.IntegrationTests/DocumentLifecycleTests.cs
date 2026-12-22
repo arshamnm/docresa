@@ -1,0 +1,112 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Docresa.Api.Controllers;
+using Docresa.Api.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
+
+namespace Docresa.IntegrationTests;
+
+public sealed class DocumentLifecycleTests
+{
+    [Fact]
+    public async Task Owner_can_create_save_retry_reopen_rename_duplicate_and_delete_with_etags()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IExceptionHandler>();
+                services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+            }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"documents-{Guid.NewGuid():N}@example.test";
+        using (var register = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(register.StatusCode == HttpStatusCode.Accepted || register.StatusCode == HttpStatusCode.Created, await register.Content.ReadAsStringAsync());
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        using var create = await SendAsync(client, "/api/v1/documents", new CreateDocumentRequest("سند نخست", 210, 297), csrf);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var created = await create.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.NotNull(created);
+        var originalEtag = create.Headers.ETag?.Tag;
+        Assert.Equal(created.ETag, originalEtag);
+
+        using var missingPrecondition = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(Guid.NewGuid(), JsonDocument.Parse(Design("saved")).RootElement), csrf);
+        Assert.Equal((HttpStatusCode)428, missingPrecondition.StatusCode);
+        var current = await missingPrecondition.Content.ReadFromJsonAsync<DocresaProblemDetails>();
+        Assert.Equal("precondition_required", current?.Code);
+
+        var saveId = Guid.NewGuid();
+        using var save = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(saveId, JsonDocument.Parse(Design("saved")).RootElement), csrf, originalEtag);
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        var saved = await save.Content.ReadFromJsonAsync<DocumentSaveResponse>();
+        Assert.NotNull(saved);
+
+        using var retry = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(saveId, JsonDocument.Parse(Design("saved")).RootElement), csrf, originalEtag);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        Assert.Equal(saved.RevisionId, (await retry.Content.ReadFromJsonAsync<DocumentSaveResponse>())?.RevisionId);
+        using var reusedId = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(saveId, JsonDocument.Parse(Design("different")).RootElement), csrf, originalEtag);
+        Assert.Equal(HttpStatusCode.Conflict, reusedId.StatusCode);
+
+        using var stale = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(Guid.NewGuid(), JsonDocument.Parse(Design("new")).RootElement), csrf, originalEtag);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, stale.StatusCode);
+        var staleProblem = await stale.Content.ReadFromJsonAsync<DocresaProblemDetails>();
+        Assert.Equal(saved.ETag, staleProblem?.CurrentEtag);
+        Assert.Equal(saved.RevisionId, staleProblem?.CurrentRevisionId);
+
+        using var reopen = await client.GetAsync($"/api/v1/documents/{created.Id}");
+        Assert.Equal(HttpStatusCode.OK, reopen.StatusCode);
+        Assert.Equal(saved.RevisionId, (await reopen.Content.ReadFromJsonAsync<DocumentResponse>())?.CurrentRevisionId);
+        using var rename = await SendAsync(client, $"/api/v1/documents/{created.Id}", new RenameDocumentRequest("عنوان تازه"), csrf, saved.ETag, HttpMethod.Patch);
+        Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
+        var renamed = await rename.Content.ReadFromJsonAsync<DocumentSummary>();
+        Assert.NotNull(renamed);
+        using var duplicate = await SendAsync(client, $"/api/v1/documents/{created.Id}/duplicate", new DuplicateDocumentRequest(saved.RevisionId, "رونوشت"), csrf);
+        Assert.Equal(HttpStatusCode.Created, duplicate.StatusCode);
+        var copy = await duplicate.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.NotNull(copy);
+        Assert.NotEqual(created.Id, copy.Id);
+
+        using var delete = await SendAsync(client, $"/api/v1/documents/{created.Id}", null, csrf, renamed.ETag, HttpMethod.Delete);
+        Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
+        using var deleted = await client.GetAsync($"/api/v1/documents/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
+        using var retained = await client.GetAsync($"/api/v1/documents/{created.Id}/revisions/{saved.RevisionId}");
+        Assert.Equal(HttpStatusCode.OK, retained.StatusCode);
+        using var listed = await client.GetAsync("/api/v1/documents");
+        Assert.DoesNotContain((await listed.Content.ReadFromJsonAsync<DocumentListResponse>())!.Items, item => item.Id == created.Id);
+    }
+
+    private static async Task<string> BootstrapAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/auth/csrf");
+        var csrf = await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>();
+        Assert.NotNull(csrf);
+        return csrf.RequestToken;
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T? value, string csrf, string? etag = null, HttpMethod? method = null)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path);
+        if (value is not null) request.Content = JsonContent.Create(value);
+        request.Headers.Add("Origin", "https://docresa.example");
+        request.Headers.Add("X-CSRF-TOKEN", csrf);
+        if (etag is not null) request.Headers.TryAddWithoutValidation("If-Match", etag);
+        return await client.SendAsync(request);
+    }
+
+    private static string Design(string name) => JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = name == "different" ? "#eeeeee" : "#ffffff" } },
+        elements = Array.Empty<object>(), variables = Array.Empty<object>(), guides = Array.Empty<object>()
+    });
+}

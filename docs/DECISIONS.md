@@ -63,6 +63,16 @@ Read fixed product/technical choices in the [implementation specification](plans
 
 ## New decision format
 
+## DEC-0008 — Store the document version on each immutable revision
+
+- Date: 2026-12-22
+- Status: active
+- Source: C04 retry/idempotency contract in section 8.3, implemented in [S0014-C07](tracking/sessions/S0014.md#s0014-c07).
+- Decision: Persist the aggregate document version that a revision created, alongside its revision number.
+- Reason: A repeated `clientSaveId` must return the original revision and its original ETag even after a later save or metadata mutation advances the aggregate.
+- Consequences: Add a positive `DocumentVersion` column/check constraint through an explicit EF migration. Existing revisions receive version 1; newly saved revisions record the incremented aggregate version.
+- Verification: Pending hosted migration and C04 integration verification.
+
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 
 - Date: 2026-12-21

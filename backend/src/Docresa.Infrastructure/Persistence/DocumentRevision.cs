@@ -6,6 +6,7 @@ public sealed class DocumentRevision
     public Guid OwnerId { get; set; }
     public Guid DocumentId { get; set; }
     public int RevisionNumber { get; set; }
+    public long DocumentVersion { get; set; } = 1;
     public string SchemaVersion { get; set; } = string.Empty;
     public string DesignJson { get; set; } = "{}";
     public long SerializedBytes { get; set; }
