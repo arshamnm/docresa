@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 authentication/CSRF/configuration implementation and hosted verification pass in run `50947484813`; build, PostgreSQL integration, unit/render suites, and generated OpenAPI comparison passed. C02 confirmation/recovery work is active.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 passed hosted Verify run `50947484813`; C02 confirmation/recovery passed in `50952418623`, including the Development sink and account lifecycle integration tests. C03 persistence entities, migration and ownership-scoped services are active.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement 1C/C02 confirmation and recovery with the configured SMTP transport and Development sink, and verify delivery, token expiry and replay behavior. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Implement 1C/C03 Document/Revision/Asset/reference/quota persistence with constraints, explicit migrations and ownership-scoped application services. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 
