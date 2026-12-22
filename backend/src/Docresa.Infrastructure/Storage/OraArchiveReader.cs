@@ -27,7 +27,8 @@ public sealed class OraArchiveReader
 
     public OraDocument Read(ReadOnlySpan<byte> source, int maximumArchiveBytes = 64 * 1024 * 1024,
         int maximumExpandedBytes = 128 * 1024 * 1024, int maximumEntryCount = 2048,
-        int maximumLayers = 1000, int maximumDepth = 32, int maximumDimension = 20_000)
+        int maximumLayers = 1000, int maximumDepth = 32, int maximumDimension = 20_000,
+        long maximumDecodedBytes = 512L * 1024 * 1024)
     {
         if (source.IsEmpty || source.Length > maximumArchiveBytes) throw new InvalidDataException("ORA source size is outside supported limits.");
         using var input = new MemoryStream(source.ToArray(), writable: false);
@@ -72,19 +73,23 @@ public sealed class OraArchiveReader
         RequireAttributes(stack, "name", "opacity", "visibility", "composite-op", "x", "y", "isolation", "mask");
         if (root.Elements().Any(element => element.Name != "stack")) throw new InvalidDataException("ORA image contains unsupported elements.");
         var layerCount = 0;
-        var layers = ReadStack(stack, entries, ref layerCount, maximumLayers, maximumDepth, width, height);
+        long decodedBytes = 0;
+        var layers = ReadStack(stack, entries, ref layerCount, ref decodedBytes, maximumDecodedBytes, maximumLayers, maximumDepth, width, height, maximumDimension);
 
         byte[]? merged = null;
         if (entries.TryGetValue("mergedimage.png", out var mergedEntry))
         {
             merged = ReadEntry(mergedEntry, maximumExpandedBytes, maximumExpandedBytes);
             ValidatePng(merged, width, height, maximumDimension);
+            decodedBytes = checked(decodedBytes + checked((long)width * height * 4));
+            if (decodedBytes > maximumDecodedBytes) throw new InvalidDataException("ORA decoded pixel budget is exceeded.");
         }
         return new OraDocument(width, height, layers, merged);
     }
 
     private static IReadOnlyList<OraLayer> ReadStack(XElement stack, IReadOnlyDictionary<string, ZipArchiveEntry> entries,
-        ref int count, int maximumLayers, int maximumDepth, int canvasWidth, int canvasHeight, int depth = 0)
+        ref int count, ref long decodedBytes, long maximumDecodedBytes, int maximumLayers, int maximumDepth,
+        int canvasWidth, int canvasHeight, int maximumDimension, int depth = 0)
     {
         if (depth > maximumDepth) throw new InvalidDataException("ORA group nesting exceeds supported limits.");
         var result = new List<OraLayer>();
@@ -95,7 +100,8 @@ public sealed class OraArchiveReader
             if (element.Name == "stack")
             {
                 RequireAttributes(element, "name", "opacity", "visibility", "composite-op", "x", "y", "isolation", "mask");
-                var children = ReadStack(element, entries, ref count, maximumLayers, maximumDepth, canvasWidth, canvasHeight, depth + 1);
+                var children = ReadStack(element, entries, ref count, ref decodedBytes, maximumDecodedBytes,
+                    maximumLayers, maximumDepth, canvasWidth, canvasHeight, maximumDimension, depth + 1);
                 result.Add(new OraLayer(ReadName(element), true, ReadOffset(element, "x"), ReadOffset(element, "y"),
                     ReadOpacity(element), ReadVisibility(element), ReadComposite(element), children, null, GetWarnings(element)));
                 continue;
@@ -107,7 +113,9 @@ public sealed class OraArchiveReader
             var bytes = ReadEntry(imageEntry, 32 * 1024 * 1024, 128 * 1024 * 1024);
             var x = ReadOffset(element, "x");
             var y = ReadOffset(element, "y");
-            ValidatePng(bytes, Math.Min(canvasWidth, 20_000), Math.Min(canvasHeight, 20_000), 20_000, requireCanvasMatch: false);
+            var dimensions = ValidatePng(bytes, canvasWidth, canvasHeight, maximumDimension, requireCanvasMatch: false);
+            decodedBytes = checked(decodedBytes + checked((long)dimensions.Width * dimensions.Height * 4));
+            if (decodedBytes > maximumDecodedBytes) throw new InvalidDataException("ORA decoded pixel budget is exceeded.");
             result.Add(new OraLayer(ReadName(element), false, x, y, ReadOpacity(element), ReadVisibility(element),
                 ReadComposite(element), [], bytes, GetWarnings(element)));
         }
@@ -140,7 +148,7 @@ public sealed class OraArchiveReader
         return output.ToArray();
     }
 
-    private static void ValidatePng(byte[] bytes, int expectedWidth, int expectedHeight, int maximumDimension, bool requireCanvasMatch = true)
+    private static (uint Width, uint Height) ValidatePng(byte[] bytes, int expectedWidth, int expectedHeight, int maximumDimension, bool requireCanvasMatch = true)
     {
         if (bytes.Length < 24 || !bytes.AsSpan(0, 8).SequenceEqual(PngSignature) || !bytes.AsSpan(12, 4).SequenceEqual("IHDR"u8))
             throw new InvalidDataException("ORA image entry is not a valid PNG header.");
@@ -149,6 +157,7 @@ public sealed class OraArchiveReader
         if (width is 0 || height is 0 || width > maximumDimension || height > maximumDimension ||
             requireCanvasMatch && (width != expectedWidth || height != expectedHeight))
             throw new InvalidDataException("ORA PNG dimensions are outside supported limits.");
+        return (width, height);
     }
 
     private static int ReadDimension(XElement element, string attribute, int maximum)

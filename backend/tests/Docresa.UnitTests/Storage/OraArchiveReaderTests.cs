@@ -62,6 +62,7 @@ public sealed class OraArchiveReaderTests
         var source = BuildOra("<image w=\"2\" h=\"2\"><stack><layer name=\"one\" src=\"data/a.png\"/><layer name=\"two\" src=\"data/b.png\"/></stack></image>");
         Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumLayers: 1));
         Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumArchiveBytes: source.Length - 1));
+        Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumDecodedBytes: 1));
     }
 
     private static byte[] BuildOra(string xml, bool includeMerged = false)
