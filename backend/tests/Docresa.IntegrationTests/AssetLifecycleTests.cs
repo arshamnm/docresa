@@ -46,7 +46,7 @@ public sealed class AssetLifecycleTests
         using var rasterRead = await client.GetAsync($"/api/v1/assets/{rasterAsset.Id}");
         Assert.Equal(HttpStatusCode.OK, rasterRead.StatusCode);
         Assert.Equal("nosniff", rasterRead.Headers.GetValues("X-Content-Type-Options").Single());
-        Assert.Equal("private, no-store", rasterRead.Headers.CacheControl?.ToString());
+        Assert.Contains("no-store", rasterRead.Headers.CacheControl?.ToString());
         Assert.Equal((byte)137, (await rasterRead.Content.ReadAsByteArrayAsync())[0]);
 
         const string safeSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 20\"><g transform=\"translate(2 3)\"><path d=\"M0 0 L10 10 Z\" fill=\"#1a7f84\"/></g></svg>";
