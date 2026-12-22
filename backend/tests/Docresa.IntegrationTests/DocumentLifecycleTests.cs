@@ -75,7 +75,7 @@ public sealed class DocumentLifecycleTests
         Assert.NotNull(copy);
         Assert.NotEqual(created.Id, copy.Id);
 
-        using var delete = await SendAsync(client, $"/api/v1/documents/{created.Id}", null, csrf, renamed.ETag, HttpMethod.Delete);
+        using var delete = await SendAsync<object?>(client, $"/api/v1/documents/{created.Id}", null, csrf, renamed.ETag, HttpMethod.Delete);
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
         using var deleted = await client.GetAsync($"/api/v1/documents/{created.Id}");
         Assert.Equal(HttpStatusCode.NotFound, deleted.StatusCode);
