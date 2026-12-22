@@ -10,7 +10,7 @@ public static class ReturnToPath
             return Default;
 
         var candidate = value.Trim();
-        if (!candidate.StartsWith('/', StringComparison.Ordinal)
+        if (!candidate.StartsWith("/", StringComparison.Ordinal)
             || candidate.StartsWith("//", StringComparison.Ordinal)
             || candidate.Contains('\\')
             || candidate.Contains('?')
@@ -33,7 +33,7 @@ public static class ReturnToPath
             }
         }
 
-        if (!decoded.StartsWith('/', StringComparison.Ordinal)
+        if (!decoded.StartsWith("/", StringComparison.Ordinal)
             || decoded.StartsWith("//", StringComparison.Ordinal)
             || decoded.Contains('\\')
             || decoded.Contains(':')

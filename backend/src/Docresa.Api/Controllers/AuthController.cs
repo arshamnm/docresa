@@ -41,7 +41,7 @@ public sealed class AuthController(
         var email = request.Email.Trim();
         var user = await userManager.FindByEmailAsync(email);
         var result = user is null
-            ? SignInResult.Failed
+            ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signInManager.PasswordSignInAsync(user, request.Password, isPersistent: false, lockoutOnFailure: true);
 
         if (!result.Succeeded)
