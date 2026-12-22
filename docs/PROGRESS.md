@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04, B06 and B07 are verified. Run `50934211538` passed the full workflow; later run `50935010173` passed all 11 renderer tests (one benchmark skipped), and its direction/variable and four font-weight images received native-resolution visual review. Run `50936196768` failed a newly added direction/variable full-page comparison at the 0.5% threshold. B05 remains open while its worker/reference diff is diagnosed. B08's ADR draft is in progress.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04, B06 and B07 are verified. Run `50938126882` passed the candidate-export workflow with variable-aware independent reference capture. S0013-C09 records native-resolution review and freezes the direction/variable and font-weight full-page/text-crop references with hashes. B05 remains open until the export-disabled hosted run passes all immutable golden comparisons. B08's ADR records the selected path and evidence; its gate report remains open.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1B with the C08 harness fix: the independent Chromium reference omitted resolved variables, and export mode lacked an early return before static golden reads. Run the candidate workflow again without changing the 0.5% tolerance. After passing full/text comparisons, freeze approved images, finish the ADR and gate report, then accept 1B under the existing authorization. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Run hosted Verify on the committed frozen references with `export_renderer_goldens=false` and benchmarks disabled. If the full suite and static full/text golden comparisons pass, complete the 1B gate report and acceptance under the standing authorization, then continue into 1C. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 

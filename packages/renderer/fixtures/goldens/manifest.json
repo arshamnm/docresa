@@ -19,5 +19,51 @@
       "path": "bidi-mixed-line.text.png",
       "sha256": "c4440b5af7b0297ab3cf79836ab5069ec74e654c088148468c2c9fe11786ec48"
     }
+  ],
+  "additionalFixtures": [
+    {
+      "fixture": "section-6-3-directions-variables",
+      "source": "Pinned Chromium rendering the shared schema-v1 renderer bundle in a separate reference context with resolved values",
+      "width": 500,
+      "height": 260,
+      "textCrop": {
+        "x": 10,
+        "y": 10,
+        "width": 480,
+        "height": 240
+      },
+      "files": [
+        {
+          "path": "section-6-3-directions-variables.full.png",
+          "sha256": "79954ad7ea616e96efb6afca3f13874824a34a600ffb611949d715e3924adcb3"
+        },
+        {
+          "path": "section-6-3-directions-variables.text.png",
+          "sha256": "3b49bfaf96bb9e1a306ed9823d3c1c71ae8155b9b56ca3a4a08d2fb63e580b14"
+        }
+      ]
+    },
+    {
+      "fixture": "section-6-3-font-weights",
+      "source": "Pinned Chromium rendering the shared schema-v1 renderer bundle in a separate reference context",
+      "width": 500,
+      "height": 148,
+      "textCrop": {
+        "x": 10,
+        "y": 5,
+        "width": 480,
+        "height": 132
+      },
+      "files": [
+        {
+          "path": "section-6-3-font-weights.full.png",
+          "sha256": "4e14bef711d58bfcc387c59995f2139d7b9e9722db9a44933759760dec53f7a9"
+        },
+        {
+          "path": "section-6-3-font-weights.text.png",
+          "sha256": "0480a242b51433433edaf0dc2fd4f80f690a3580d1c46b93a1d19d0a3b34eb2e"
+        }
+      ]
+    }
   ]
 }
