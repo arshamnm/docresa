@@ -3,11 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1B
 - Next milestone: none
-- Last session: [S0012](tracking/sessions/S0012.md)
+- Last session: [S0013](tracking/sessions/S0013.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04 are verified. B05 has synthetic section 6.3 records, overflow enforcement, selectable mixed-script PDF text, exact raster/page sizes, transparent PNG alpha, full/text comparison, JPEG background equivalence, and frozen manually reviewed reference PNGs. The current suite confirms static golden comparison, C80 interaction behavior, variable substitutions and image readiness. One rotated-text PDF extraction assertion is being fixed before the full suite can pass. B07's measured run `50923641784` passed the documented time, RSS and API budgets; results are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83). B08 remains pending.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04 and B07 are verified. B05 now checks pinned font cmap ranges and rejects unsupported Unicode code points; run `50933530581` passed all 10 renderer tests (one benchmark skipped), 22 unit tests and 6 integration tests, but its overall workflow failed because the tracker did not yet link the new S0013 session. B06's hosted drag, zoom, selection and group assertions passed in [S0013-C01](tracking/sessions/S0013.md#s0013-c01). B05 still needs manual visual review of the remaining bidi/shaping fixtures. B08 remains pending.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue authorized milestone 1B with the full fixture/interaction verification rerun after fixing rotated PDF text whitespace. Runs `50909597724`, `50910816867`, `50913151193` and `50914112481` passed PDF MediaBox dimensions within 0.1 mm, exact A4/custom mm/px raster dimensions at 96/150/300 DPI, selectable text, alpha, 0.5% full/text-region diff and JPEG background checks. C84 records visual approval of the frozen reference images. Run `50930300373` verified static goldens and C80, plus variable and owned-asset rendering; C90 fixes its remaining PDF text extraction assertion. B07 is measured and verified by run `50923641784`; exact values are in C83. B05 and B06 remain open pending one fully passing hosted suite.
+Continue authorized milestone 1B by rerunning tracker validation after linking S0013 in this file, then generate and inspect visual candidates for the section 6.3 RTL/LTR/auto, variable and font-weight fixtures. The current renderer run `50933530581` passed its renderer, unit and integration tests but the workflow ended at the tracking check because the latest-session pointer was stale. Earlier runs `50909597724`, `50910816867`, `50913151193` and `50914112481` passed PDF MediaBox dimensions within 0.1 mm, exact A4/custom mm/px raster dimensions at 96/150/300 DPI, selectable text, alpha, 0.5% full/text-region diff and JPEG background checks. B07 is measured and verified by run `50923641784`; exact values are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 
