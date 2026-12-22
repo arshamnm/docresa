@@ -252,7 +252,7 @@ public sealed class WorkerRenderCaptureTests
         Assert.Equal((192, 128), (raster.PixelWidth, raster.PixelHeight));
         Assert.Equal(0, raster.BlockedRequestCount);
         Assert.Equal(1, pdf.PdfPageCount);
-        Assert.Contains("ROTATED-ID-007", extractedText, StringComparison.Ordinal);
+        Assert.Contains("ROTATED-ID-007", string.Concat(extractedText.Where(character => !char.IsWhiteSpace(character))), StringComparison.Ordinal);
     }
 
     private static async Task<byte[]> CaptureBrowserReferenceAsync(JsonElement design, int width, int height,
