@@ -74,7 +74,11 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
 
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
+        var renameResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "PATCH" && response.Url.Contains("/api/v1/documents/", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "تغییر نام" }).ClickAsync();
+        var renameResponse = await renameResponseTask;
+        var renameBody = await renameResponse.TextAsync();
+        Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}: {renameBody}");
         await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
