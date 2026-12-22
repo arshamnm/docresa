@@ -106,6 +106,216 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Asset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "CreatedAt");
+
+                    b.ToTable("Asset", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Asset_ByteSize", "\"ByteSize\" > 0");
+
+                            t.HasCheckConstraint("CK_Asset_Checksum", "\"Checksum\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_Asset_Dimensions", "(\"Width\" IS NULL AND \"Height\" IS NULL) OR (\"Width\" > 0 AND \"Height\" > 0)");
+
+                            t.HasCheckConstraint("CK_Asset_State", "\"State\" IN ('staging', 'ready', 'deletion_pending')");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Document", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CurrentRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "UpdatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("IX_Document_Owner_Updated");
+
+                    b.HasIndex("OwnerId", "Id", "CurrentRevisionId")
+                        .IsUnique();
+
+                    b.ToTable("Document", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Document_Title", "length(btrim(\"Title\")) BETWEEN 1 AND 200");
+
+                            t.HasCheckConstraint("CK_Document_Version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DocumentRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClientSaveId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentChecksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DesignJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SchemaVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<long>("SerializedBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "ClientSaveId")
+                        .IsUnique()
+                        .HasFilter("\"ClientSaveId\" IS NOT NULL");
+
+                    b.HasIndex("DocumentId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("DocumentRevision", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DocumentRevision_Bytes", "\"SerializedBytes\" > 0");
+
+                            t.HasCheckConstraint("CK_DocumentRevision_Checksum", "\"ContentChecksum\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_DocumentRevision_Number", "\"RevisionNumber\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DocumentRevisionAsset", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("OwnerId", "DocumentId", "RevisionId", "AssetId");
+
+                    b.HasIndex("OwnerId", "AssetId");
+
+                    b.ToTable("DocumentRevisionAsset", (string)null);
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.UserStorageUsage", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ReservedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("UsedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("OwnerId");
+
+                    b.ToTable("UserStorageUsage", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserStorageUsage_Nonnegative", "\"UsedBytes\" >= 0 AND \"ReservedBytes\" >= 0");
+
+                            t.HasCheckConstraint("CK_UserStorageUsage_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.WorkerHeartbeat", b =>
                 {
                     b.Property<string>("WorkerId")
@@ -266,6 +476,68 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Asset", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Document", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.DocumentRevision", null)
+                        .WithOne()
+                        .HasForeignKey("Docresa.Infrastructure.Persistence.Document", "OwnerId", "Id", "CurrentRevisionId")
+                        .HasPrincipalKey("Docresa.Infrastructure.Persistence.DocumentRevision", "OwnerId", "DocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_Document_CurrentRevision");
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DocumentRevision", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.Document", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "DocumentId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.DocumentRevisionAsset", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "AssetId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.DocumentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "DocumentId", "RevisionId")
+                        .HasPrincipalKey("OwnerId", "DocumentId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.UserStorageUsage", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithOne()
+                        .HasForeignKey("Docresa.Infrastructure.Persistence.UserStorageUsage", "OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
