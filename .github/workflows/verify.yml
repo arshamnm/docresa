@@ -13,6 +13,11 @@ on:
         required: false
         type: boolean
         default: false
+      generate_ef_migration:
+        description: Generate and upload a migration candidate from the current EF model
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -62,6 +67,9 @@ jobs:
         run: dotnet build backend/Docresa.sln --configuration Release --no-restore
       - name: Create ephemeral service secrets
         run: node scripts/create-ci-secrets.mjs
+      - name: Generate EF migration candidate
+        if: inputs.generate_ef_migration
+        run: dotnet ef migrations add Phase1AccountsDocuments --project backend/src/Docresa.Infrastructure/Docresa.Infrastructure.csproj --startup-project backend/src/Docresa.Api/Docresa.Api.csproj --output-dir Persistence/Migrations --no-build
       - name: Apply explicit EF migration
         run: pnpm db:migrate
       - name: Start API, Worker and web services
@@ -142,6 +150,14 @@ jobs:
           path: ${{ runner.temp }}/docresa-render-benchmark/report.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload EF migration candidate
+        if: always() && inputs.generate_ef_migration
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ef-migration-candidate
+          path: backend/src/Docresa.Infrastructure/Persistence/Migrations
+          if-no-files-found: error
+          retention-days: 7
       - name: Stop API, Worker and web services
         if: always()
         shell: bash

@@ -14,6 +14,7 @@ public static class DocresaPersistenceServiceCollectionExtensions
         }
 
         services.AddDbContext<DocresaDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddScoped<DocumentOwnershipService>();
         services.AddSingleton(new WorkerIdentity(
             Environment.GetEnvironmentVariable("DOCRESA_WORKER_ID") ?? $"{Environment.MachineName}-{Environment.ProcessId}",
             typeof(DocresaDbContext).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"));
