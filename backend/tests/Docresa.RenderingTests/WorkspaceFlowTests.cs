@@ -276,14 +276,31 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Heading, new() { Name = persistedTitle }).WaitForAsync();
         await competingPage.CloseAsync();
 
+        var rejectedForReauthentication = false;
+        await page.RouteAsync("**/api/v1/documents/*/revisions", async route =>
+        {
+            if (!rejectedForReauthentication)
+            {
+                rejectedForReauthentication = true;
+                await route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 401,
+                    ContentType = "application/json",
+                    Body = "{\"title\":\"Authentication required\",\"status\":401,\"detail\":\"Sign in again to continue.\"}",
+                });
+                return;
+            }
+            await route.FallbackAsync();
+        });
         var expiryPage = await context.NewPageAsync();
         await expiryPage.GotoAsync("http://127.0.0.1:3000/workspace", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        await expiryPage.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
-        await expiryPage.WaitForURLAsync("**/login");
         await page.GetByLabel("موقعیت راهنما").FillAsync("700");
         await page.Locator("[aria-label='تراز و راهنماها']").GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ورود دوباره لازم است'))");
+        await page.UnrouteAsync("**/api/v1/documents/*/revisions");
+        await expiryPage.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
+        await expiryPage.WaitForURLAsync("**/login");
         await expiryPage.GetByLabel("ایمیل").FillAsync(email);
         await expiryPage.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
         await expiryPage.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
