@@ -66,7 +66,11 @@ public sealed class WorkspaceFlowTests
         Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Submit event: {submitSeen}; form: {formState}; browser errors: {string.Join(" | ", clientErrors)}; page: {pageText}");
         var createResponse = await createResponseTask;
         Console.WriteLine("[WorkspaceFlow] document response received");
-        Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}");
+        var createRequestHeaders = await createResponse.Request.AllHeadersAsync();
+        var createOrigin = createRequestHeaders.GetValueOrDefault("origin", "<missing>");
+        var hasCreateCsrfHeader = createRequestHeaders.ContainsKey("x-csrf-token");
+        var hasAntiforgeryCookie = createRequestHeaders.GetValueOrDefault("cookie", "").Contains("docresa-csrf-dev=", StringComparison.Ordinal);
+        Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}; origin={createOrigin}; CSRF header present={hasCreateCsrfHeader}; antiforgery cookie present={hasAntiforgeryCookie}");
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
