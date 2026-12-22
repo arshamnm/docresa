@@ -31,8 +31,12 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("ایمیل").FillAsync(email);
         await page.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
         await page.GetByLabel("تکرار گذرواژه").FillAsync("WorkspacePassword123!");
+        var registrationResponseTask = page.WaitForResponseAsync(response => response.Url.EndsWith("/auth/register", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت حساب" }).ClickAsync();
-        await page.WaitForURLAsync("**/workspace");
+        var registrationResponse = await registrationResponseTask;
+        var registrationBody = await registrationResponse.TextAsync();
+        Assert.True(registrationResponse.Ok, $"Registration returned {(int)registrationResponse.Status}: {registrationBody}");
+        await page.WaitForURLAsync("**/workspace", new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = "سندهای من" }).WaitForAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = "سند جدید" }).ClickAsync();
 
