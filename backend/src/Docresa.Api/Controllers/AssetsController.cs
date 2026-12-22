@@ -117,19 +117,31 @@ public sealed class AssetsController(
             if (asset is not null) throw new InvalidOperationException("Generated asset identifier collided.");
             asset = NewAsset(ownerId, assetId, durableKey.Value, "image/png", normalized.Bytes,
                 Checksum(await ReadBytesAsync(durableKey.Value)), normalized.Width, normalized.Height);
+            await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
             database.Assets.Add(asset);
-            await quota.CommitReservationAsync(ownerId, reservationBytes, normalized.Bytes, HttpContext.RequestAborted);
+            await quota.CommitReservationInTransactionAsync(ownerId, reservationBytes, normalized.Bytes, HttpContext.RequestAborted);
             await database.SaveChangesAsync(HttpContext.RequestAborted);
+            await transaction.CommitAsync(HttpContext.RequestAborted);
             reservationCommitted = true;
             durableKey = null;
             return CreatedAtAction(nameof(Read), new { id = assetId }, ToResponse(asset));
         }
         finally
         {
-            if (sourceKey is not null) await files.RemoveAsync(sourceKey.Value, CancellationToken.None);
-            if (normalizedKey is not null) await files.RemoveAsync(normalizedKey.Value, CancellationToken.None);
-            if (durableKey is not null) await files.RemoveAsync(durableKey.Value, CancellationToken.None);
-            if (!reservationCommitted) await quota.ReleaseReservationAsync(ownerId, reservationBytes, CancellationToken.None);
+            try
+            {
+                if (sourceKey is not null) await files.RemoveAsync(sourceKey.Value, CancellationToken.None);
+                if (normalizedKey is not null) await files.RemoveAsync(normalizedKey.Value, CancellationToken.None);
+                if (durableKey is not null) await files.RemoveAsync(durableKey.Value, CancellationToken.None);
+            }
+            finally
+            {
+                if (!reservationCommitted)
+                {
+                    database.ChangeTracker.Clear();
+                    await quota.ReleaseReservationAsync(ownerId, reservationBytes, CancellationToken.None);
+                }
+            }
         }
     }
 
@@ -156,9 +168,11 @@ public sealed class AssetsController(
         byte[] bytes, int width, int height, DocumentQuotaService quota, long reservation)
     {
         var asset = NewAsset(ownerId, assetId, key, mediaType, bytes.LongLength, Checksum(bytes), width, height);
+        await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         database.Assets.Add(asset);
-        await quota.CommitReservationAsync(ownerId, reservation, bytes.LongLength, HttpContext.RequestAborted);
+        await quota.CommitReservationInTransactionAsync(ownerId, reservation, bytes.LongLength, HttpContext.RequestAborted);
         await database.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
         return ToResponse(asset);
     }
 
@@ -189,7 +203,7 @@ public sealed class AssetsController(
     }
 
     private static string Checksum(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-    private static bool HasRasterSignature(byte[] bytes) => bytes.AsSpan().StartsWith([137, 80, 78, 71, 13, 10, 26, 10])
+    private static bool HasRasterSignature(byte[] bytes) => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 })
         || bytes.Length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
     private static bool LooksLikeSvg(byte[] bytes)
     {

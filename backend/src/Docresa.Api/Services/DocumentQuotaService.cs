@@ -24,8 +24,14 @@ public sealed class DocumentQuotaService(DocresaDbContext database, DocresaOptio
 
     public async Task CommitReservationAsync(Guid ownerId, long reservedBytes, long actualBytes, CancellationToken cancellationToken)
     {
-        if (reservedBytes <= 0 || actualBytes < 0 || actualBytes > reservedBytes) throw new ArgumentOutOfRangeException(nameof(actualBytes));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await CommitReservationInTransactionAsync(ownerId, reservedBytes, actualBytes, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task CommitReservationInTransactionAsync(Guid ownerId, long reservedBytes, long actualBytes, CancellationToken cancellationToken)
+    {
+        if (reservedBytes <= 0 || actualBytes < 0 || actualBytes > reservedBytes) throw new ArgumentOutOfRangeException(nameof(actualBytes));
         var usage = await LockOrCreateUsageAsync(ownerId, cancellationToken);
         if (usage.ReservedBytes < reservedBytes) throw new InvalidOperationException("Storage quota reservation is missing.");
         usage.ReservedBytes -= reservedBytes;
@@ -33,7 +39,6 @@ public sealed class DocumentQuotaService(DocresaDbContext database, DocresaOptio
         usage.Version++;
         usage.UpdatedAt = DateTimeOffset.UtcNow;
         await database.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task ReleaseReservationAsync(Guid ownerId, long reservedBytes, CancellationToken cancellationToken)
