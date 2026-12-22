@@ -620,11 +620,6 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Docresa.Infrastructure.Persistence.Document", null)
-                        .WithMany()
-                        .HasForeignKey("OwnerId", "ResultingDocumentId")
-                        .HasPrincipalKey("OwnerId", "Id")
-                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.DesignImport", b =>
@@ -641,6 +636,12 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         .HasPrincipalKey("OwnerId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.Document", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "ResultingDocumentId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.UserStorageUsage", b =>
