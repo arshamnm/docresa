@@ -74,14 +74,19 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
 
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
-        var renameResponseTask = page.WaitForResponseAsync(
-            response => response.Request.Method == "PATCH" && response.Url.Contains("/api/v1/documents/", StringComparison.Ordinal),
-            new PageWaitForResponseOptions { Timeout = 10_000 });
+        var renameResponses = new List<IResponse>();
+        page.Response += (_, response) =>
+        {
+            if (response.Request.Method == "PATCH" && response.Url.Contains("/api/v1/documents/", StringComparison.Ordinal))
+                renameResponses.Add(response);
+        };
         await page.GetByRole(AriaRole.Button, new() { Name = "تغییر نام" }).ClickAsync();
-        var renameResponse = await renameResponseTask;
+        await page.WaitForTimeoutAsync(1_500);
+        Assert.NotEmpty(renameResponses);
+        var renameResponse = renameResponses[0];
         var renameBody = await renameResponse.TextAsync();
         Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}: {renameBody}");
-        await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
         await page.GetByText("هنوز سندی ندارید.", new() { Exact = false }).WaitForAsync();
