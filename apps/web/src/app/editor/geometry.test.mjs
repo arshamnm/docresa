@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   invert,
+  alignSelection,
+  distributeSiblings,
   mapPoint,
   multiply,
   rotateAroundCenter,
   screenToDocument,
+  snapTranslation,
   translateSelection,
   worldBounds,
   zoomAtPoint,
@@ -81,4 +84,39 @@ test("zoom keeps the document point under the pointer fixed and clamps to bounds
   near(before.y, after.y);
   assert.equal(zoomAtPoint(original, 20, pointer, origin).zoom, 8);
   assert.equal(zoomAtPoint(original, 0.01, pointer, origin).zoom, 0.1);
+});
+
+test("alignment uses world bounds and preserves local affine components", () => {
+  const group = { kind: "group", id: "g", name: "g", visible: true, locked: false, opacity: 1, width: 100, height: 100, transform: [0, 1, -1, 0, 200, 20], children: [rectangle("a", [1, 0.25, 0, 1, 10, 0]), rectangle("b", [1, 0, 0, 1, 40, 20])] };
+  const before = worldBounds(group.children[1], group.transform);
+  const afterTree = alignSelection([group], new Set(["a", "b"]), "left", { left: 50, top: 0, right: 500, bottom: 500 });
+  const afterGroup = afterTree[0];
+  const after = worldBounds(afterGroup.children[1], afterGroup.transform);
+  near(after.left, 50);
+  assert.deepEqual(afterGroup.children[1].transform.slice(0, 4), group.children[1].transform.slice(0, 4));
+  assert.notDeepEqual(after, before);
+});
+
+test("distribution spaces three siblings evenly and rejects non-sibling selections", () => {
+  const items = [rectangle("a", [1, 0, 0, 1, 0, 0]), rectangle("b", [1, 0, 0, 1, 30, 0]), rectangle("c", [1, 0, 0, 1, 100, 0])];
+  const result = distributeSiblings(items, new Set(["a", "b", "c"]), "x");
+  assert.ok(result);
+  assert.deepEqual(result.map(item => item.transform[4]), [0, 50, 100]);
+  assert.equal(distributeSiblings(items, new Set(["a", "missing", "c"]), "x"), null);
+  const parent = { kind: "group", id: "g", name: "g", visible: true, locked: false, opacity: 1, width: 200, height: 100, transform: [1, 0, 0, 1, 90, 20], children: [rectangle("n1", [1, 0, 0, 1, 0, 0]), rectangle("n2", [1, 0, 0, 1, 30, 0]), rectangle("n3", [1, 0, 0, 1, 100, 0])] };
+  const nested = distributeSiblings([parent], new Set(["n1", "n2", "n3"]), "x");
+  assert.ok(nested);
+  assert.deepEqual(nested[0].children.map(item => item.transform[4]), [0, 50, 100]);
+});
+
+test("snapping uses a zoom-aware six-screen-pixel tolerance and category tie priority", () => {
+  const bounds = { left: 10, top: 20, right: 30, bottom: 40 };
+  const targets = [
+    { category: "sibling", axis: "x", position: 33 },
+    { category: "page", axis: "x", position: 32 },
+    { category: "guide", axis: "x", position: 31 },
+  ];
+  const result = snapTranslation(bounds, 0, 0, targets, 2);
+  assert.deepEqual(result, { dx: 1, dy: 0, snappedX: true, snappedY: false });
+  assert.equal(snapTranslation(bounds, 0, 0, [{ category: "page", axis: "x", position: 34 }], 2).snappedX, false);
 });

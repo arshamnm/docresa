@@ -66,6 +66,120 @@ export function worldBounds(element: Element, parent: Affine = [1, 0, 0, 1, 0, 0
   };
 }
 
+export type Bounds = { left: number; top: number; right: number; bottom: number };
+export type Alignment = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
+export type Guide = { axis: "x" | "y"; position: number };
+export type SnapTarget = { category: "guide" | "page" | "sibling"; axis: "x" | "y"; position: number };
+
+export function unionBounds(bounds: readonly Bounds[]): Bounds {
+  return {
+    left: Math.min(...bounds.map(item => item.left)),
+    top: Math.min(...bounds.map(item => item.top)),
+    right: Math.max(...bounds.map(item => item.right)),
+    bottom: Math.max(...bounds.map(item => item.bottom)),
+  };
+}
+
+function worldDeltaToLocal(parent: Affine, dx: number, dy: number): Point | null {
+  const inverse = invert(parent);
+  if (!inverse) return null;
+  return { x: inverse[0] * dx + inverse[2] * dy, y: inverse[1] * dx + inverse[3] * dy };
+}
+
+function moved(element: Element, parent: Affine, dx: number, dy: number): Element {
+  const local = worldDeltaToLocal(parent, dx, dy);
+  if (!local) return element;
+  return { ...element, transform: translateMatrix(element.transform, local.x, local.y) };
+}
+
+export function alignSelection(elements: readonly Element[], ids: ReadonlySet<string>, alignment: Alignment, target: "selection" | Bounds): Element[] {
+  const selected: { element: Element; parent: Affine; bounds: Bounds }[] = [];
+  const collect = (items: readonly Element[], parent: Affine) => {
+    for (const element of items) {
+      const world = multiply(parent, element.transform);
+      if (ids.has(element.id)) selected.push({ element, parent, bounds: worldBounds(element, parent) });
+      if (element.kind === "group") collect(element.children, world);
+    }
+  };
+  collect(elements, [1, 0, 0, 1, 0, 0]);
+  if (selected.length !== ids.size || ids.size === 0) return [...elements];
+  const targetBounds = target === "selection" ? unionBounds(selected.map(item => item.bounds)) : target;
+  const result = (items: readonly Element[], parent: Affine): Element[] => items.map(element => {
+    const ownBounds = worldBounds(element, parent);
+    let dx = 0;
+    let dy = 0;
+    if (ids.has(element.id)) {
+      if (alignment === "left") dx = targetBounds.left - ownBounds.left;
+      else if (alignment === "center-x") dx = (targetBounds.left + targetBounds.right - ownBounds.left - ownBounds.right) / 2;
+      else if (alignment === "right") dx = targetBounds.right - ownBounds.right;
+      else if (alignment === "top") dy = targetBounds.top - ownBounds.top;
+      else if (alignment === "center-y") dy = (targetBounds.top + targetBounds.bottom - ownBounds.top - ownBounds.bottom) / 2;
+      else dy = targetBounds.bottom - ownBounds.bottom;
+    }
+    const next = dx || dy ? moved(element, parent, dx, dy) : element;
+    if (next.kind !== "group" || element.kind !== "group") return next;
+    const nextWorld = multiply(parent, next.transform);
+    const children = result(element.children, nextWorld);
+    return children.some((child, index) => child !== element.children[index]) ? { ...next, children } : next;
+  });
+  return result(elements, [1, 0, 0, 1, 0, 0]);
+}
+
+export function distributeSiblings(elements: readonly Element[], ids: ReadonlySet<string>, axis: "x" | "y"): Element[] | null {
+  if (ids.size < 3) return null;
+  const distributeAt = (siblings: readonly Element[], parent: Affine): Element[] | null => {
+    const selected = siblings.filter(element => ids.has(element.id));
+    if (selected.length === ids.size) {
+      const ordered = selected.map(element => ({ element, bounds: worldBounds(element, parent) }));
+      ordered.sort((a, b) => axis === "x" ? a.bounds.left - b.bounds.left : a.bounds.top - b.bounds.top);
+      const first = ordered[0]!.bounds;
+      const last = ordered.at(-1)!.bounds;
+      const span = axis === "x" ? last.right - first.left : last.bottom - first.top;
+      const sizes = ordered.map(item => axis === "x" ? item.bounds.right - item.bounds.left : item.bounds.bottom - item.bounds.top);
+      const gap = (span - sizes.reduce((sum, size) => sum + size, 0)) / (ordered.length - 1);
+      let cursor = axis === "x" ? first.left : first.top;
+      const shifts = new Map<string, number>();
+      ordered.forEach((item, index) => {
+        shifts.set(item.element.id, cursor - (axis === "x" ? item.bounds.left : item.bounds.top));
+        cursor += sizes[index]! + gap;
+      });
+      return siblings.map(element => {
+        const delta = shifts.get(element.id);
+        return delta === undefined ? element : moved(element, parent, axis === "x" ? delta : 0, axis === "y" ? delta : 0);
+      });
+    }
+    for (let index = 0; index < siblings.length; index += 1) {
+      const element = siblings[index]!;
+      if (element.kind !== "group") continue;
+      const nested = distributeAt(element.children, multiply(parent, element.transform));
+      if (nested) {
+        const result = [...siblings];
+        result[index] = { ...element, children: nested };
+        return result;
+      }
+    }
+    return null;
+  };
+  return distributeAt(elements, [1, 0, 0, 1, 0, 0]);
+}
+
+export function snapTranslation(bounds: Bounds, dx: number, dy: number, targets: readonly SnapTarget[], zoom: number): { dx: number; dy: number; snappedX: boolean; snappedY: boolean } {
+  const threshold = 6 / Math.max(0.1, Math.min(8, zoom));
+  const priority = { guide: 0, page: 1, sibling: 2 } as const;
+  const choose = (axis: "x" | "y", delta: number) => {
+    const start = axis === "x" ? bounds.left + delta : bounds.top + delta;
+    const end = axis === "x" ? bounds.right + delta : bounds.bottom + delta;
+    const moving = [start, (start + end) / 2, end];
+    const candidates = targets.filter(target => target.axis === axis).flatMap((target, targetIndex) => moving.map((position, edgeIndex) => ({ correction: target.position - position, priority: priority[target.category], targetIndex, edgeIndex })));
+    candidates.sort((a, b) => a.priority - b.priority || Math.abs(a.correction) - Math.abs(b.correction) || a.targetIndex - b.targetIndex || a.edgeIndex - b.edgeIndex);
+    const best = candidates[0];
+    return best && Math.abs(best.correction) <= threshold ? delta + best.correction : delta;
+  };
+  const snappedX = choose("x", dx);
+  const snappedY = choose("y", dy);
+  return { dx: snappedX, dy: snappedY, snappedX: snappedX !== dx, snappedY: snappedY !== dy };
+}
+
 export function translateSelection(elements: readonly Element[], selectedIds: ReadonlySet<string>, dx: number, dy: number): Element[] {
   if (![dx, dy].every(Number.isFinite)) return [...elements];
   return elements.map(element => selectedIds.has(element.id)

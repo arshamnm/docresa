@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { renderDocument, type RenderOptions } from "../../../../../packages/renderer/src/index";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { DocumentDesign, EditorTool } from "./editor-state";
-import { createManipulationAdapter, translateMatrix, type Affine, type Point, type Viewport } from "./geometry";
+import { createManipulationAdapter, translateMatrix, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 
 type FontEntry = { id: string; codePointRanges: [number, number][] };
@@ -27,21 +27,37 @@ async function resolveOwnedAsset(assetId: string): Promise<{ mediaType: string; 
   return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
 }
 
-export function EditorCanvas({ design, selectedElementIds, activeTool, viewport, onSelect, onTranslate, onViewportChange }: {
+export function EditorCanvas({ design, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange }: {
   design: DocumentDesign;
   selectedElementIds: string[];
   activeTool: EditorTool;
   viewport: Viewport;
+  guides: Guide[];
+  guidesVisible: boolean;
   onSelect: (id: string | null, additive: boolean) => void;
   onTranslate: (ids: string[], dx: number, dy: number) => void;
+  onSnap: (ids: string[], dx: number, dy: number, disabled: boolean) => { dx: number; dy: number };
   onViewportChange: (update: (viewport: Viewport) => Viewport) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [guideBox, setGuideBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [error, setError] = useState("");
   const selectedIdsRef = useRef(selectedElementIds);
   const viewportRef = useRef(viewport);
+  const guidesRef = useRef<Guide[]>(guides);
   selectedIdsRef.current = selectedElementIds;
   viewportRef.current = viewport;
+  guidesRef.current = guides;
+
+  const syncGuideBox = () => {
+    const frame = frameRef.current;
+    const svg = hostRef.current?.querySelector<SVGSVGElement>("svg");
+    if (!frame || !svg) return;
+    const outer = frame.getBoundingClientRect();
+    const inner = svg.getBoundingClientRect();
+    setGuideBox({ left: inner.left - outer.left + frame.scrollLeft, top: inner.top - outer.top + frame.scrollTop, width: inner.width, height: inner.height });
+  };
 
   useEffect(() => {
     let current = true;
@@ -112,8 +128,11 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
             return;
           }
           const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
-          const dx = point.x - drag.startDocumentPoint.x;
-          const dy = point.y - drag.startDocumentPoint.y;
+          const rawDx = point.x - drag.startDocumentPoint.x;
+          const rawDy = point.y - drag.startDocumentPoint.y;
+          const snapped = onSnap(drag.ids, rawDx, rawDy, event.altKey);
+          const dx = snapped.dx;
+          const dy = snapped.dy;
           for (const [id, transform] of drag.transforms) {
             const item = result.svg.querySelector<SVGElement>(`[data-element-id="${CSS.escape(id)}"]`);
             if (item) item.setAttribute("transform", `matrix(${translateMatrix(transform, dx, dy).join(" ")})`);
@@ -125,8 +144,11 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
           drag = null;
           if (completed.mode === "move") {
             const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
-            const dx = point.x - completed.startDocumentPoint.x;
-            const dy = point.y - completed.startDocumentPoint.y;
+            const rawDx = point.x - completed.startDocumentPoint.x;
+            const rawDy = point.y - completed.startDocumentPoint.y;
+            const snapped = onSnap(completed.ids, rawDx, rawDy, event.altKey);
+            const dx = snapped.dx;
+            const dy = snapped.dy;
             result.svg.querySelectorAll<SVGElement>("[data-element-id]").forEach(item => {
               const id = item.getAttribute("data-element-id");
               const transform = id ? completed.transforms.get(id) : undefined;
@@ -141,12 +163,13 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
         result.svg.addEventListener("pointerup", onPointerUp);
         result.svg.addEventListener("pointercancel", onPointerUp);
         host.replaceChildren(result.svg);
+        requestAnimationFrame(syncGuideBox);
       })
       .catch(reason => {
         if (current) setError(reason instanceof Error ? reason.message : "پیش‌نمایش سند آماده نشد.");
       });
     return () => { current = false; };
-  }, [activeTool, design, onSelect, onTranslate, onViewportChange]);
+  }, [activeTool, design, onSelect, onSnap, onTranslate, onViewportChange]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -161,10 +184,23 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
     if (!svg) return;
     svg.style.transformOrigin = "top left";
     svg.style.transform = `translate(${viewport.pan.x}px, ${viewport.pan.y}px) scale(${viewport.zoom})`;
+    requestAnimationFrame(syncGuideBox);
   }, [viewport]);
 
-  return <div className={styles.canvasFrame}>
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const observer = new ResizeObserver(syncGuideBox);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  const pageWidth = design.page.unit === "mm" ? design.page.width * 96 / 25.4 : design.page.width;
+  const pageHeight = design.page.unit === "mm" ? design.page.height * 96 / 25.4 : design.page.height;
+
+  return <div className={styles.canvasFrame} ref={frameRef}>
     <div ref={hostRef} className={styles.canvasHost} aria-label="بوم طراحی" />
+    {guidesVisible && guideBox && <svg className={styles.guideOverlay} aria-hidden="true" viewBox={`0 0 ${pageWidth} ${pageHeight}`} style={guideBox}>{guides.map((guide, index) => guide.axis === "x" ? <line key={`${index}-${guide.axis}-${guide.position}`} x1={guide.position} x2={guide.position} y1="0" y2={pageHeight} /> : <line key={`${index}-${guide.axis}-${guide.position}`} x1="0" x2={pageWidth} y1={guide.position} y2={guide.position} />)}</svg>}
     {error && <p className={styles.canvasError} role="alert">{error}</p>}
   </div>;
 }

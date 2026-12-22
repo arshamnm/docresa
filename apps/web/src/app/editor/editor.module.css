@@ -18,6 +18,7 @@
 }
 
 .canvasFrame {
+  position: relative;
   overflow: auto;
   min-height: 420px;
   padding: 20px;
@@ -33,6 +34,16 @@
   align-items: center;
   justify-content: center;
   touch-action: none;
+}
+
+.guideOverlay {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  stroke: #e23f65;
+  stroke-width: 1.5px;
+  stroke-dasharray: 7 5;
+  vector-effect: non-scaling-stroke;
 }
 
 .documentSvg {

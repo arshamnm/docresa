@@ -10,7 +10,7 @@ import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
 import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
-import { rotateAroundCenter, translateMatrix, zoomAtPoint } from "./editor/geometry";
+import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
 import type { Element } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
 import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
@@ -171,6 +171,8 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [assetBusy, setAssetBusy] = useState(false);
+  const [guidePosition, setGuidePosition] = useState("100");
+  const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
   const designRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
   const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
@@ -372,6 +374,54 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }, []);
 
+  const snapMovement = useCallback((ids: string[], dx: number, dy: number, disabled: boolean) => {
+    const current = designRef.current;
+    if (!current || disabled || !editorState?.session.snappingEnabled) return { dx, dy };
+    const selected = current.elements.filter(element => ids.includes(element.id));
+    if (selected.length !== ids.length || !selected.length) return { dx, dy };
+    const pageWidth = current.page.unit === "mm" ? current.page.width * 96 / 25.4 : current.page.width;
+    const pageHeight = current.page.unit === "mm" ? current.page.height * 96 / 25.4 : current.page.height;
+    const targets: SnapTarget[] = [];
+    for (const guide of current.guides) targets.push({ category: "guide", axis: guide.axis, position: guide.position });
+    for (const [axis, positions] of [["x", [0, pageWidth / 2, pageWidth]], ["y", [0, pageHeight / 2, pageHeight]]] as const)
+      for (const position of positions) targets.push({ category: "page", axis, position });
+    const selectedSet = new Set(ids);
+    for (const element of current.elements) {
+      if (selectedSet.has(element.id) || !element.visible || element.locked) continue;
+      const box = worldBounds(element);
+      for (const [axis, positions] of [["x", [box.left, (box.left + box.right) / 2, box.right]], ["y", [box.top, (box.top + box.bottom) / 2, box.bottom]]] as const)
+        for (const position of positions) targets.push({ category: "sibling", axis, position });
+    }
+    return snapTranslation(unionBounds(selected.map(element => worldBounds(element))), dx, dy, targets, editorState.session.zoom);
+  }, [editorState?.session.snappingEnabled, editorState?.session.zoom]);
+
+  function alignSelected(alignment: Alignment) {
+    if (!design || !editorState?.session.selectedElementIds.length) return;
+    const pageWidth = design.page.unit === "mm" ? design.page.width * 96 / 25.4 : design.page.width;
+    const pageHeight = design.page.unit === "mm" ? design.page.height * 96 / 25.4 : design.page.height;
+    const target = alignmentTarget === "page" ? { left: 0, top: 0, right: pageWidth, bottom: pageHeight } : "selection";
+    const elements = alignSelection(design.elements, new Set(editorState.session.selectedElementIds), alignment, target);
+    applyLayerTree(elements);
+  }
+
+  function distributeSelected(axis: "x" | "y") {
+    if (!design || !editorState) return;
+    const result = distributeSiblings(design.elements, new Set(editorState.session.selectedElementIds), axis);
+    if (!result) { setError("توزیع به دست‌کم سه لایهٔ هم‌سطح نیاز دارد."); return; }
+    applyLayerTree(result);
+  }
+
+  function changeGuides(update: (current: DocumentDesign["guides"]) => DocumentDesign["guides"]) {
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const guides = update(previous.document.guides);
+      const next = transactDocument(previous, draft => { draft.guides = guides; });
+      designRef.current = next.document;
+      return next;
+    });
+    setSaveState("dirty"); setError("");
+  }
+
   const updateViewport = useCallback((update: (viewport: { zoom: number; pan: { x: number; y: number } }) => { zoom: number; pan: { x: number; y: number } }) => {
     setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, ...update({ zoom: session.zoom, pan: session.pan }) })) : previous);
   }, []);
@@ -439,9 +489,31 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
           <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
         </div>
-        <EditorCanvas design={design} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} onSelect={selectElement} onTranslate={translateSelection} onViewportChange={updateViewport} />
+        <EditorCanvas design={design} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
       </section>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
+        <section className={editorStyles.layers} aria-label="تراز و راهنماها">
+          <h2>تراز و راهنماها</h2>
+          <label className={editorStyles.propertyField}>تراز نسبت به<select value={alignmentTarget} onChange={event => setAlignmentTarget(event.currentTarget.value as "page" | "selection")}><option value="page">صفحه</option><option value="selection">محدودهٔ انتخاب</option></select></label>
+          <div className={editorStyles.layerActions}>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("left")}>چپ‌چین</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-x")}>مرکز افقی</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("right")}>راست‌چین</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("top")}>بالا</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-y")}>مرکز عمودی</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("bottom")}>پایین</button>
+            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("x")}>توزیع افقی</button>
+            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("y")}>توزیع عمودی</button>
+          </div>
+          <label className={editorStyles.propertyField}>موقعیت راهنما (پیکسل)<input aria-label="موقعیت راهنما" type="number" value={guidePosition} onChange={event => setGuidePosition(event.currentTarget.value)} /></label>
+          <div className={editorStyles.layerActions}>
+            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "x", position: Number(guidePosition) }])}>افزودن راهنمای عمودی</button>
+            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "y", position: Number(guidePosition) }])}>افزودن راهنمای افقی</button>
+            <button className="button" type="button" aria-pressed={editorState?.session.snappingEnabled ?? false} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, snappingEnabled: !session.snappingEnabled })) : previous)}>چسباندن هنگام جابه‌جایی</button>
+            <button className="button" type="button" aria-pressed={editorState?.session.guidesVisible ?? true} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: !session.guidesVisible })) : previous)}>نمایش راهنماها</button>
+          </div>
+          {design.guides.map((guide, index) => <button className="button" type="button" key={`${guide.axis}-${guide.position}-${index}`} onClick={() => changeGuides(guides => guides.filter((_, candidate) => candidate !== index))}>حذف راهنمای {guide.axis === "x" ? "عمودی" : "افقی"} · {guide.position}</button>)}
+        </section>
         <section className={editorStyles.layers} aria-label="لایه‌ها">
           <h2>لایه‌ها</h2>
           <div>{renderLayerRows(design.elements)}</div>
