@@ -44,6 +44,10 @@ public sealed class DocumentLifecycleTests
         var current = await missingPrecondition.Content.ReadFromJsonAsync<DocresaProblemDetails>();
         Assert.Equal("precondition_required", current?.Code);
 
+        using var emptySaveId = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(Guid.Empty, JsonDocument.Parse(Design("saved")).RootElement), csrf, originalEtag);
+        Assert.Equal(HttpStatusCode.BadRequest, emptySaveId.StatusCode);
+        Assert.Equal("invalid_save_id", (await emptySaveId.Content.ReadFromJsonAsync<DocresaProblemDetails>())?.Code);
+
         var saveId = Guid.NewGuid();
         using var save = await SendAsync(client, $"/api/v1/documents/{created.Id}/revisions", new SaveDocumentRevisionRequest(saveId, JsonDocument.Parse(Design("saved")).RootElement), csrf, originalEtag);
         Assert.Equal(HttpStatusCode.OK, save.StatusCode);

@@ -122,6 +122,8 @@ public sealed class DocumentsController(
     public async Task<ActionResult<DocumentSaveResponse>> SaveRevision(Guid id, SaveDocumentRevisionRequest request)
     {
         var ownerId = CurrentOwnerId();
+        if (request.ClientSaveId == Guid.Empty)
+            throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_save_id", "شناسهٔ ذخیره معتبر نیست.");
         var json = request.Design.GetRawText();
         var checksum = Checksum(json);
         await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
@@ -349,16 +351,16 @@ public sealed class DocumentsController(
     }
     private static DocumentSaveResponse ToSaveResponse(Guid documentId, DocumentRevision revision) => new(
         documentId, revision.Id, revision.RevisionNumber, CreateEtag(documentId, revision.DocumentVersion), revision.CreatedAt);
-    private static string EncodeCursor(Document document) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes($"{document.UpdatedAt.ToUnixTimeMilliseconds()}|{document.Id:D}"));
+    private static string EncodeCursor(Document document) => WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes($"{document.UpdatedAt.UtcTicks}|{document.Id:D}"));
 
     private static (DateTimeOffset UpdatedAt, Guid Id) DecodeCursor(string cursor)
     {
         try
         {
             var parts = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(cursor)).Split('|', 2);
-            if (parts.Length == 2 && long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var milliseconds)
+            if (parts.Length == 2 && long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var utcTicks)
                 && Guid.TryParse(parts[1], out var id))
-                return (DateTimeOffset.FromUnixTimeMilliseconds(milliseconds), id);
+                return (new DateTimeOffset(utcTicks, TimeSpan.Zero), id);
         }
         catch (FormatException) { }
         catch (ArgumentOutOfRangeException) { }
