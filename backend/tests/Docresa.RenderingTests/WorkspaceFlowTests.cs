@@ -95,11 +95,10 @@ public sealed class WorkspaceFlowTests
         await page.WaitForTimeoutAsync(1_500);
         Assert.NotEmpty(renameResponses);
         var renameResponse = renameResponses[0];
-        var renameBodyTask = renameResponse.TextAsync();
-        var renameBody = await Task.WhenAny(renameBodyTask, Task.Delay(TimeSpan.FromSeconds(2))) == renameBodyTask
-            ? await renameBodyTask
-            : "<response body did not complete>";
-        Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}: {renameBody}");
+        var renameRequestHeaders = await renameResponse.Request.HeadersAsync();
+        var renameOrigin = renameRequestHeaders.GetValueOrDefault("origin", "<missing>");
+        var hasCsrfHeader = renameRequestHeaders.ContainsKey("x-csrf-token");
+        Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}; origin={renameOrigin}; CSRF header present={hasCsrfHeader}");
         await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
         Console.WriteLine("[WorkspaceFlow] renamed");
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
