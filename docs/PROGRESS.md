@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D09 are verified. D09 passed hosted keyboard, non-drag, focus and Farsi help coverage in [S0017-C32](tracking/sessions/S0017.md#s0017-c32). D10 bilingual scratch-design persistence, undo/redo and 100-element pointer responsiveness measurement is active.
+- D01–D10 are verified. D10 passed mixed-language schema-equivalent save/reopen and recorded 100-element pointermove-to-frame p95 at 3.40 ms in [S0017-C34](tracking/sessions/S0017.md#s0017-c34). 1D-G05 is blocked pending rendered visual comparison against the approved editor HTML; see [S0017-C35](tracking/sessions/S0017.md#s0017-c35).
 
 ## Phase 1 final acceptance
 
