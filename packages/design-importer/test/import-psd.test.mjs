@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import test from "node:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -44,5 +45,7 @@ test("PSD importer rejects signature and source byte over-limit before native de
     assert.notEqual(invalid.code, 0); assert.match(invalid.stderr, /invalid_psd_signature/);
     const oversized = await run(Buffer.alloc(128), ["64", "1048576", output]);
     assert.notEqual(oversized.code, 0); assert.match(oversized.stderr, /psd_source_too_large/);
+    const canvasLimit = await run(samplePsd(), ["1048576", "64", output]);
+    assert.notEqual(canvasLimit.code, 0); assert.match(canvasLimit.stderr, /psd_canvas_limit/);
   } finally { await rm(join(output, ".."), { recursive: true, force: true }); }
 });
