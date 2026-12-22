@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D08 are verified. D08 passed hosted lost-response deduplication, two-tab conflict, save-as-copy, 401 reauthentication/retry and save/reopen in [S0017-C22](tracking/sessions/S0017.md#s0017-c22). D09 keyboard shortcuts/help, non-drag alternatives and focus coverage is active.
+- D01–D09 are verified. D09 passed hosted keyboard, non-drag, focus and Farsi help coverage in [S0017-C32](tracking/sessions/S0017.md#s0017-c32). D10 bilingual scratch-design persistence, undo/redo and 100-element pointer responsiveness measurement is active.
 
 ## Phase 1 final acceptance
 

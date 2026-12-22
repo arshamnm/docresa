@@ -78,10 +78,10 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ متن" }).ClickAsync();
         var textEditor = page.GetByLabel("متن", new() { Exact = true });
         await textEditor.DispatchEventAsync("compositionstart", new { data = "" });
-        await textEditor.FillAsync("ترکیب فارسی");
-        Assert.DoesNotContain("ترکیب فارسی", await page.Locator("svg foreignObject div").InnerTextAsync());
-        await textEditor.DispatchEventAsync("compositionend", new { data = "ترکیب فارسی" });
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'ترکیب فارسی')");
+        await textEditor.FillAsync("ترکیب فارسی English");
+        Assert.DoesNotContain("ترکیب فارسی English", await page.Locator("svg foreignObject div").InnerTextAsync());
+        await textEditor.DispatchEventAsync("compositionend", new { data = "ترکیب فارسی English" });
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'ترکیب فارسی English')");
         var transformBeforeTextArrow = await page.Locator("svg [data-element-id]").First.GetAttributeAsync("transform");
         await textEditor.PressAsync("ArrowLeft");
         Assert.True(await textEditor.EvaluateAsync<bool>("element => document.activeElement === element"));
@@ -143,18 +143,18 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("پیش‌فرض شهر").PressAsync("Tab");
         await textEditor.FillAsync("سلام ");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ نام" }).ClickAsync();
-        await textEditor.PressSequentiallyAsync(" و ");
+        await textEditor.PressSequentiallyAsync(" English و ");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ شهر" }).ClickAsync();
         await page.GetByLabel("مقدار آزمایشی نام").FillAsync("آزمایشی");
         await page.GetByLabel("پیش‌نمایش مقدار آزمایشی").CheckAsync();
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی و تهران')");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی English و تهران')");
         page.Dialog += async (_, dialog) =>
         {
             if (dialog.Type == "prompt") await dialog.AcceptAsync("عنوان تازهٔ آزمون");
             else await dialog.AcceptAsync();
         };
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف متغیر" }).Nth(1).ClickAsync();
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی و تهران')");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی English و تهران')");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
         await page.GetByLabel("کلید متغیر 2").FillAsync("unused");
         await page.GetByLabel("کلید متغیر 2").PressAsync("Tab");
@@ -290,6 +290,16 @@ public sealed class WorkspaceFlowTests
             Assert.Equal(firstResult.RootElement.GetProperty("revisionId").GetString(), retriedResult.RootElement.GetProperty("revisionId").GetString());
         }
         await page.UnrouteAsync("**/api/v1/documents/*/revisions");
+        var persistedDocumentUrl = $"http://127.0.0.1:3000/api/v1/documents/{System.Text.RegularExpressions.Regex.Match(page.Url, @"/documents/(?<id>[0-9a-f-]+)/edit$").Groups["id"].Value}";
+        var reloadResponseTask = page.WaitForResponseAsync(response => response.Url == persistedDocumentUrl && response.Request.Method == "GET");
+        await page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        using (var saveSnapshot = System.Text.Json.JsonDocument.Parse(revisionBodies[1]))
+        using (var reopenedDocument = System.Text.Json.JsonDocument.Parse(await (await reloadResponseTask).TextAsync()))
+        {
+            var savedDesign = System.Text.Json.Nodes.JsonNode.Parse(saveSnapshot.RootElement.GetProperty("design").GetRawText());
+            var reopenedDesign = System.Text.Json.Nodes.JsonNode.Parse(reopenedDocument.RootElement.GetProperty("design").GetRawText());
+            Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(savedDesign, reopenedDesign), "The persisted bilingual document design differs from the exact saved revision snapshot.");
+        }
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.GetByText("120٪", new() { Exact = true }).WaitForAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
@@ -359,7 +369,27 @@ public sealed class WorkspaceFlowTests
         await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 5");
-        Assert.Contains("سلام {{field_1}} و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
+        Assert.Contains("سلام {{field_1}} English و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
+        for (var index = 0; index < 96; index++)
+            await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('svg [data-element-id]').length === 100");
+        await page.EvaluateAsync("() => { window.__docresaFrameSamples = []; const svg = document.querySelector('[aria-label=\"بوم طراحی\"] > svg'); svg.addEventListener('pointermove', () => { const start = performance.now(); requestAnimationFrame(() => window.__docresaFrameSamples.push(performance.now() - start)); }, true); }");
+        var performanceTarget = page.Locator("svg [data-element-id]").Last;
+        var performanceBounds = await performanceTarget.BoundingBoxAsync();
+        Assert.NotNull(performanceBounds);
+        var performanceX = performanceBounds!.X + performanceBounds.Width / 2;
+        var performanceY = performanceBounds.Y + performanceBounds.Height / 2;
+        await page.Mouse.MoveAsync(performanceX, performanceY);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(performanceX + 32, performanceY + 16, new MouseMoveOptions { Steps = 12 });
+        await page.Mouse.UpAsync();
+        await page.WaitForFunctionAsync("() => window.__docresaFrameSamples.length >= 8");
+        var frameSamples = await page.EvaluateAsync<double[]>("() => window.__docresaFrameSamples");
+        Array.Sort(frameSamples);
+        var p95FrameMs = frameSamples[Math.Clamp((int)Math.Ceiling(frameSamples.Length * 0.95) - 1, 0, frameSamples.Length - 1)];
+        var browserMeasurement = await page.EvaluateAsync<string>("() => JSON.stringify({ userAgent: navigator.userAgent, logicalProcessors: navigator.hardwareConcurrency, sampleCount: window.__docresaFrameSamples.length })");
+        Console.WriteLine($"[D10] 100 elements; pointermove-to-next-animation-frame p95={p95FrameMs:F2}ms; environment={browserMeasurement}");
+        Assert.True(p95FrameMs < 33, $"100-element pointer transaction frame p95 {p95FrameMs:F2}ms exceeded 33ms; environment={browserMeasurement}");
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title, Exact = true }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] reopened saved document");
