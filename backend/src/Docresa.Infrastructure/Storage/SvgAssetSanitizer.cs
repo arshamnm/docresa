@@ -153,7 +153,7 @@ public sealed partial class SvgAssetSanitizer
     {
         bool Has(string key) => attributes.Any(attribute => attribute.Name.LocalName == key);
         if (name == "path" && !Has("d")) throw new InvalidDataException("SVG path data is required.");
-        if (name == "polyline" or "polygon")
+        if (name is "polyline" or "polygon")
         {
             if (!Has("points")) throw new InvalidDataException("SVG points are required.");
         }
