@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Docresa.Api.Infrastructure;
+using Docresa.Infrastructure.Configuration;
+using Docresa.Infrastructure.Storage;
+
+namespace Docresa.Api.Services;
+
+public sealed record NormalizedRaster(PrivateFileKey StagedKey, int Width, int Height, long Bytes);
+
+public sealed class RasterNormalizationService(IPrivateFileStore files, DocresaOptions options, IHostEnvironment environment)
+{
+    public async Task<NormalizedRaster> NormalizeAsync(Stream source, Guid ownerId, Guid assetId, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsLinux())
+            throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "image_processor_unavailable", "پردازش تصویر در دسترس نیست.");
+        var maximumBytes = checked((long)options.Limits.ImageUploadMiB * 1024 * 1024);
+        var process = new Process();
+        try
+        {
+            process.StartInfo = CreateStartInfo(maximumBytes);
+            if (!process.Start()) throw new InvalidOperationException("Raster importer did not start.");
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "image_processor_unavailable", "پردازش تصویر در دسترس نیست.");
+        }
+
+        using (process)
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            PrivateFileKey? staged = null;
+            var successful = false;
+            try
+            {
+                var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
+                var inputTask = source.CopyToAsync(process.StandardInput.BaseStream, timeout.Token);
+                await process.StandardInput.BaseStream.FlushAsync(timeout.Token);
+                process.StandardInput.Close();
+                staged = await files.StageAsync(process.StandardOutput.BaseStream, PrivateStorageArea.Staging,
+                    ownerId, assetId, maximumBytes, timeout.Token);
+                await inputTask;
+                await process.WaitForExitAsync(timeout.Token);
+                var diagnostic = await stderrTask;
+                if (process.ExitCode != 0)
+                    throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.");
+                using var metadata = JsonDocument.Parse(diagnostic);
+                var root = metadata.RootElement;
+                var width = root.GetProperty("width").GetInt32();
+                var height = root.GetProperty("height").GetInt32();
+                var bytes = root.GetProperty("outputBytes").GetInt64();
+                if (width < 1 || height < 1 || bytes < 1 || bytes != await files.GetSizeAsync(staged.Value, cancellationToken)
+                    || checked((long)width * height) > options.Limits.MaxImageMegapixels * 1_000_000L)
+                    throw new JsonException("Image metadata exceeds its configured limits.");
+                successful = true;
+                return new NormalizedRaster(staged.Value, width, height, bytes);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                TryKill(process);
+                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "image_processing_timeout", "پردازش تصویر بیش از زمان مجاز طول کشید.");
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidDataException)
+            {
+                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.");
+            }
+            finally
+            {
+                if (process.HasExited == false) TryKill(process);
+                if (staged is not null && !successful)
+                    await files.RemoveAsync(staged.Value, CancellationToken.None);
+            }
+        }
+    }
+
+    private ProcessStartInfo CreateStartInfo(long maximumBytes)
+    {
+        var script = FindScript(environment.ContentRootPath);
+        var memoryBytes = checked(Math.Max(512L, options.Limits.MaxDecodedImportMiB) * 1024 * 1024);
+        var start = new ProcessStartInfo
+        {
+            FileName = "prlimit",
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add($"--as={memoryBytes}");
+        start.ArgumentList.Add("--cpu=15");
+        start.ArgumentList.Add("--");
+        start.ArgumentList.Add("node");
+        start.ArgumentList.Add("--max-old-space-size=128");
+        start.ArgumentList.Add(script);
+        start.ArgumentList.Add(checked((options.Limits.MaxImageMegapixels * 1_000_000L)).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        start.ArgumentList.Add(maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return start;
+    }
+
+    private static void TryKill(Process process)
+    {
+        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    private static string FindScript(string contentRoot)
+    {
+        var roots = new[] { contentRoot, Directory.GetCurrentDirectory(), AppContext.BaseDirectory };
+        foreach (var root in roots)
+        {
+            var current = Path.GetFullPath(root);
+            for (var depth = 0; depth < 8; depth++)
+            {
+                var candidate = Path.Combine(current, "packages", "design-importer", "src", "normalize-raster.mjs");
+                if (File.Exists(candidate)) return candidate;
+                var parent = Directory.GetParent(current)?.FullName;
+                if (parent is null || parent == current) break;
+                current = parent;
+            }
+        }
+        throw new InvalidOperationException("The design importer CLI is missing from the application deployment.");
+    }
+}

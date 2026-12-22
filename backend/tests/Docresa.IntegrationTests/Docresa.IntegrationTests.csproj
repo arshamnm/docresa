@@ -11,4 +11,7 @@
     <ProjectReference Include="../../src/Docresa.Api/Docresa.Api.csproj" />
     <ProjectReference Include="../../src/Docresa.Infrastructure/Docresa.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../../packages/renderer/fixtures/goldens/bidi-mixed-line.full.png" Link="fixtures/asset-raster.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

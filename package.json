@@ -23,5 +23,10 @@
     "infra:down": "node scripts/database.mjs down",
     "db:migrate": "node scripts/database.mjs migrate",
     "dev": "node scripts/dev.mjs"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "canvas"
+    ]
   }
 }

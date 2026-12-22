@@ -42,6 +42,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<DocresaReadinessHealthCheck>("readiness", tags: ["ready"]);
 builder.Services.AddDocresaConfiguration();
+builder.Services.AddSingleton<SvgAssetSanitizer>();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
 builder.Services.AddSingleton<IAccountEmailSender>(services =>
     new AccountEmailSender(configuration, services.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
