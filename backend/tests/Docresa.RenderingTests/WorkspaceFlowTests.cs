@@ -46,6 +46,9 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
         var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
+        await page.WaitForTimeoutAsync(500);
+        var pageText = await page.Locator("body").InnerTextAsync();
+        Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Page says: {pageText}");
         var createResponse = await createResponseTask;
         var createBody = await createResponse.TextAsync();
         Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}: {createBody}");
