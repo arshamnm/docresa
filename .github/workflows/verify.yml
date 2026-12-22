@@ -13,6 +13,11 @@ on:
         required: false
         type: boolean
         default: false
+      export_contract_candidates:
+        description: Export regenerated OpenAPI and TypeScript contract candidates for review
+        required: false
+        type: boolean
+        default: false
       generate_ef_migration:
         description: Generate and upload a migration candidate from the current EF model
         required: false
@@ -165,6 +170,16 @@ jobs:
           path: ${{ runner.temp }}/docresa-render-benchmark/report.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Upload generated API contract candidates
+        if: always() && inputs.export_contract_candidates
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: api-contract-candidates
+          path: |
+            docs/contracts/openapi.v1.json
+            apps/web/src/api/generated.ts
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload EF migration candidate
         if: always() && inputs.generate_ef_migration
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
