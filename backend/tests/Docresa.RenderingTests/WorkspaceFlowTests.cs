@@ -103,7 +103,7 @@ public sealed class WorkspaceFlowTests
         await page.Mouse.UpAsync();
         var rectangleAfterDrag = await topLevelElements.Nth(1).GetAttributeAsync("transform");
         Assert.NotEqual(rectangleBeforeDrag, rectangleAfterDrag);
-        var layerPanel = page.GetByLabel("لایه‌ها");
+        var layerPanel = page.Locator("[aria-label='لایه‌ها']");
         var layerRows = layerPanel.Locator(".layerSelect");
         var textLayerName = await layerRows.Nth(2).InnerTextAsync();
         await layerRows.Nth(2).ClickAsync();
