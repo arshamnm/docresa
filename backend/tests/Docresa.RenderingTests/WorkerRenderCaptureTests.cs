@@ -206,6 +206,9 @@ public sealed class WorkerRenderCaptureTests
         var request = new RenderCaptureRequest(design.RootElement, values, new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Pdf, 96);
         var result = await capture.CaptureAsync(request);
         var text = await ExtractPdfTextAsync(result.Bytes);
+        var raster = await capture.CaptureAsync(new RenderCaptureRequest(design.RootElement, values,
+            new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96));
+        await SaveGoldenCandidateAsync("section-6-3-directions-variables.png", raster.Bytes);
 
         Assert.Equal(1, result.PdfPageCount);
         Assert.Contains("DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001", text, StringComparison.Ordinal);
@@ -213,6 +216,36 @@ public sealed class WorkerRenderCaptureTests
         Assert.Contains("Smith", text, StringComparison.Ordinal);
         Assert.Contains("ID-2026-07", text, StringComparison.Ordinal);
         Assert.DoesNotContain("مریم", text, StringComparison.Ordinal);
+    }
+
+    [RendererBrowserFact]
+    public async Task RendersBothPinnedFontsAtBothSupportedWeights()
+    {
+        using var design = JsonDocument.Parse("""
+        {
+          "schemaVersion": 1,
+          "page": { "width": 500, "height": 148, "unit": "px", "background": { "kind": "color", "color": "#ffffff" } },
+          "elements": [
+            { "kind": "text", "id": "50000000-0000-4000-a000-000000000001", "name": "Vazirmatn 400", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 30, "transform": [1,0,0,1,10,5], "segments": [{ "kind": "literal", "text": "سلام Regular 400" }], "fontId": "vazirmatn", "fontSize": 18, "fontWeight": 400, "color": "#173c43", "alignment": "start", "direction": "auto", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" },
+            { "kind": "text", "id": "50000000-0000-4000-a000-000000000002", "name": "Vazirmatn 700", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 30, "transform": [1,0,0,1,10,39], "segments": [{ "kind": "literal", "text": "سلام Bold 700" }], "fontId": "vazirmatn", "fontSize": 18, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "auto", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" },
+            { "kind": "text", "id": "50000000-0000-4000-a000-000000000003", "name": "Noto Sans 400", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 30, "transform": [1,0,0,1,10,73], "segments": [{ "kind": "literal", "text": "Noto Sans Regular 400" }], "fontId": "noto-sans", "fontSize": 18, "fontWeight": 400, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" },
+            { "kind": "text", "id": "50000000-0000-4000-a000-000000000004", "name": "Noto Sans 700", "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 30, "transform": [1,0,0,1,10,107], "segments": [{ "kind": "literal", "text": "Noto Sans Bold 700" }], "fontId": "noto-sans", "fontSize": 18, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" }
+          ],
+          "variables": [], "guides": []
+        }
+        """);
+        var capture = new WorkerRenderCapture();
+        var request = new RenderCaptureRequest(design.RootElement, new Dictionary<string, string>(),
+            new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Pdf, 96);
+        var pdf = await capture.CaptureAsync(request);
+        var extracted = await ExtractPdfTextAsync(pdf.Bytes);
+        Assert.Contains("Regular 400", extracted, StringComparison.Ordinal);
+        Assert.Contains("Bold 700", extracted, StringComparison.Ordinal);
+        Assert.Contains("Noto Sans Regular 400", extracted, StringComparison.Ordinal);
+        Assert.Contains("Noto Sans Bold 700", extracted, StringComparison.Ordinal);
+
+        var raster = await capture.CaptureAsync(request with { Format = RenderOutputFormat.Png });
+        await SaveGoldenCandidateAsync("section-6-3-font-weights.png", raster.Bytes);
     }
 
     [RendererBrowserFact]
@@ -321,6 +354,14 @@ public sealed class WorkerRenderCaptureTests
             Clip = new Clip { X = clipX, Y = clipY, Width = clipWidth ?? width, Height = clipHeight ?? height },
             Animations = ScreenshotAnimations.Disabled,
         });
+    }
+
+    private static async Task SaveGoldenCandidateAsync(string fileName, byte[] bytes)
+    {
+        var directory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
+        if (string.IsNullOrWhiteSpace(directory)) return;
+        Directory.CreateDirectory(directory);
+        await File.WriteAllBytesAsync(Path.Combine(directory, fileName), bytes);
     }
 
     private static double ChangedPixelRatio(byte[] left, byte[] right, int imageWidth, int imageHeight,

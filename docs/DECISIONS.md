@@ -51,6 +51,16 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Consequences: Regenerate and typecheck both document schema types and REST client types after the downgrade; keep exact package pins and the workspace lock in sync.
 - Evidence: [S0007-C21](tracking/sessions/S0007.md#s0007-c21), locked install and successful generator/typecheck checks.
 
+## DEC-0007 — Keep one shared inline SVG and foreignObject renderer
+
+- Date: 2026-12-22
+- Status: proposed for 1B gate review
+- Source: 1B/B05–B08 experiments and [S0013](tracking/sessions/S0013.md).
+- Decision: Retain the schema-v1 TypeScript renderer that builds inline SVG with trusted foreignObject XHTML text. Use it for browser preview and worker PNG/JPEG/PDF capture, with exact local font manifests and fail-closed cmap coverage. Keep Moveable/Selecto as the isolated interaction experiment with document matrices as authority.
+- Reason: Current hosted Chromium tests pass the bilingual output, exact dimensions, selectable PDF text, raster comparison, owned assets, nested transforms, missing-glyph rejection, and interaction matrix/selection behavior. The measured 1/100/500 output stays within the existing 2-GiB process-tree RSS limit on the tested 16-GiB runner.
+- Consequences: No second renderer, host font fallback or external font/assets are introduced. Limits and known deviations are recorded in [ADR-001](rendering/ADR-001-renderer.md). This decision remains proposed until the complete 1B gate, including visual review of all required bidi/shaping fixture images and the approved memory-host limitation, is ready for user review.
+- Evidence: [S0013-C04](tracking/sessions/S0013.md#s0013-c04); remaining visual evidence is tracked by [S0013-C05](tracking/sessions/S0013.md#s0013-c05).
+
 ## New decision format
 
 ## DEC-0005 — Build JsonSchema.Net from MIT source
