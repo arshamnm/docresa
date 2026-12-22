@@ -164,7 +164,7 @@ public sealed class AuthController(
     public async Task<ActionResult<AccountActionResponse>> ForgotPassword(EmailRequest request)
     {
         if (!configuration.Accounts.RecoveryEnabled)
-            return CapabilityDisabled<AccountActionResponse>("بازیابی گذرواژه در این حالت فعال نیست.", "recovery_disabled");
+            return CapabilityDisabled("بازیابی گذرواژه در این حالت فعال نیست.", "recovery_disabled");
         if (userManager is null)
             return ProblemResponse("خدمات حساب کاربری در دسترس نیست.", "auth_unavailable", StatusCodes.Status503ServiceUnavailable);
 
@@ -175,7 +175,7 @@ public sealed class AuthController(
             var link = BuildAccountLink("reset-password", user.Email!, token);
             await TrySendAsync(user.Email!, "بازیابی گذرواژهٔ دک‌رسا", $"برای انتخاب گذرواژهٔ تازه، این پیوند را در یک ساعت آینده باز کنید:\n{link}", HttpContext.RequestAborted);
         }
-        return Accepted(new AccountActionResponse("اگر حساب تأییدشده‌ای با این نشانی وجود داشته باشد، راهنمای بازیابی ارسال می‌شود."));
+        return Accepted(new AccountActionResponse("اگر حسابی با این نشانی وجود داشته باشد، راهنمای بازیابی ارسال می‌شود."));
     }
 
     [HttpPost("password/reset")]
