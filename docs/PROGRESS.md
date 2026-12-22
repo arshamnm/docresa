@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01/D02 are verified. D03 math tests passed before pointer wiring; run hosted browser verification for multi-selection drag, zoom and pan now.
+- D01–D03 are verified. D04 is active: implement layer ordering/name/visibility/locking, group/ungroup, duplicate and delete with undoable schema-safe operations.
 
 ## Phase 1 final acceptance
 
