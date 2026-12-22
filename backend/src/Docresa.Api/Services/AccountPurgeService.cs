@@ -65,7 +65,8 @@ public sealed class AccountPurgeService(
         if (files is null) return;
         var staleAssets = await database.Assets.AsNoTracking()
             .Where(asset => asset.State == "staging" && asset.CreatedAt <= now.AddHours(-configuration.Retention.UnreferencedAssetGraceHours)
-                && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id))
+                && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id)
+                && !database.DesignImports.Any(import => import.OwnerId == asset.OwnerId && import.SourceAssetId == asset.Id))
             .OrderBy(asset => asset.CreatedAt).Take(100).Select(asset => new { asset.Id, asset.OwnerId, asset.StorageKey }).ToListAsync(cancellationToken);
         foreach (var asset in staleAssets)
         {
