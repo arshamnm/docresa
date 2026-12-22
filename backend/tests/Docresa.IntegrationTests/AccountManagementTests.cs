@@ -35,6 +35,9 @@ public sealed class AccountManagementTests
         var sourceBytes = new byte[] { (byte)'8', (byte)'B', (byte)'P', (byte)'S', 0, 1 };
         using var source = new MemoryStream(sourceBytes);
         var sourceKey = await files.StageAsync(source, PrivateStorageArea.Staging, user.Id, assetId, 100);
+        var canceledAssetId = Guid.NewGuid();
+        using var canceledSource = new MemoryStream(sourceBytes);
+        var canceledSourceKey = await files.StageAsync(canceledSource, PrivateStorageArea.Staging, user.Id, canceledAssetId, 100);
         var created = DateTimeOffset.UtcNow.AddHours(-49);
         var database = services.GetRequiredService<DocresaDbContext>();
         database.Assets.Add(new Asset
@@ -43,12 +46,28 @@ public sealed class AccountManagementTests
             ByteSize = sourceBytes.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(sourceBytes)),
             State = "staging", CreatedAt = created
         });
+        database.Assets.Add(new Asset
+        {
+            Id = canceledAssetId, OwnerId = user.Id, StorageKey = canceledSourceKey.Value, MediaType = "application/vnd.adobe.photoshop",
+            ByteSize = sourceBytes.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(sourceBytes)),
+            State = "staging", CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10)
+        });
+        database.UserStorageUsages.Add(new UserStorageUsage
+        {
+            OwnerId = user.Id, UsedBytes = sourceBytes.LongLength * 2 + 100, ReservedBytes = 0, Version = 1, UpdatedAt = DateTimeOffset.UtcNow
+        });
         var importId = Guid.NewGuid();
         database.DesignImports.Add(new DesignImport
         {
             Id = importId, OwnerId = user.Id, SourceAssetId = assetId, DetectedFormat = "psd", State = "needs_review",
             ReportJson = "{\"entries\":[]}", Version = 2, CreatedAt = created, UpdatedAt = created,
             ExpiresAt = DateTimeOffset.UtcNow.AddHours(-25)
+        });
+        database.DesignImports.Add(new DesignImport
+        {
+            Id = Guid.NewGuid(), OwnerId = user.Id, SourceAssetId = canceledAssetId, DetectedFormat = "psd", State = "canceled",
+            ReportJson = "{\"entries\":[]}", Version = 2, CreatedAt = created, UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+            ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
         });
         await database.SaveChangesAsync();
 
@@ -61,7 +80,10 @@ public sealed class AccountManagementTests
         database.ChangeTracker.Clear();
         Assert.True(await database.DesignImports.AnyAsync(row => row.Id == importId));
         Assert.Equal("deletion_pending", (await database.Assets.SingleAsync(asset => asset.Id == assetId)).State);
+        Assert.Equal("deletion_pending", (await database.Assets.SingleAsync(asset => asset.Id == canceledAssetId)).State);
+        Assert.Equal(100, (await database.UserStorageUsages.SingleAsync(usage => usage.OwnerId == user.Id)).UsedBytes);
         await Assert.ThrowsAsync<FileNotFoundException>(async () => await files.OpenReadAsync(sourceKey, CancellationToken.None));
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await files.OpenReadAsync(canceledSourceKey, CancellationToken.None));
     }
 
     [Fact]
