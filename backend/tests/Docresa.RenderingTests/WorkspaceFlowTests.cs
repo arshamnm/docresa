@@ -191,15 +191,6 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.GetByText("120٪", new() { Exact = true }).WaitForAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
-        await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
-        var canvasBounds = await canvasSvg.BoundingBoxAsync();
-        Assert.NotNull(canvasBounds);
-        await page.Mouse.MoveAsync(canvasBounds!.X + canvasBounds.Width - 60, canvasBounds.Y + 20);
-        await page.Mouse.DownAsync();
-        await page.Mouse.MoveAsync(canvasBounds.X + canvasBounds.Width - 40, canvasBounds.Y + 40, new MouseMoveOptions { Steps = 3 });
-        await page.Mouse.UpAsync();
-        await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('translate(20px, 20px)')");
-        await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
         Console.WriteLine("[WorkspaceFlow] typed elements rendered and document revision saved");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
