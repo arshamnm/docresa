@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { renderDocument, type RenderOptions } from "../../../../../packages/renderer/src/index";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
-import type { DocumentDesign } from "./editor-state";
+import type { DocumentDesign, EditorTool } from "./editor-state";
+import { createManipulationAdapter, translateMatrix, type Affine, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 
 type FontEntry = { id: string; codePointRanges: [number, number][] };
@@ -26,13 +27,21 @@ async function resolveOwnedAsset(assetId: string): Promise<{ mediaType: string; 
   return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
 }
 
-export function EditorCanvas({ design, selectedElementId, onSelect }: {
+export function EditorCanvas({ design, selectedElementIds, activeTool, viewport, onSelect, onTranslate, onViewportChange }: {
   design: DocumentDesign;
-  selectedElementId: string | null;
-  onSelect: (id: string | null) => void;
+  selectedElementIds: string[];
+  activeTool: EditorTool;
+  viewport: Viewport;
+  onSelect: (id: string | null, additive: boolean) => void;
+  onTranslate: (ids: string[], dx: number, dy: number) => void;
+  onViewportChange: (update: (viewport: Viewport) => Viewport) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
+  const selectedIdsRef = useRef(selectedElementIds);
+  const viewportRef = useRef(viewport);
+  selectedIdsRef.current = selectedElementIds;
+  viewportRef.current = viewport;
 
   useEffect(() => {
     let current = true;
@@ -44,27 +53,115 @@ export function EditorCanvas({ design, selectedElementId, onSelect }: {
       .then(result => {
         if (!current) return;
         result.svg.classList.add(styles.documentSvg);
-        result.svg.addEventListener("click", event => {
-          const target = event.target;
-          if (!(target instanceof Element)) return;
-          const item = target.closest<SVGElement>("[data-element-id]");
-          onSelect(item?.getAttribute("data-element-id") ?? null);
-        });
+        const adapter = createManipulationAdapter(result.svg);
+        type Drag = {
+          pointerId: number;
+          mode: "move" | "pan";
+          startDocumentPoint: Point;
+          startClientPoint: Point;
+          ids: string[];
+          transforms: Map<string, Affine>;
+          startPan: Point;
+        };
+        let drag: Drag | null = null;
+        const elementFromTarget = (target: EventTarget | null): SVGElement | null => {
+          return target instanceof globalThis.Element ? target.closest<SVGElement>("[data-element-id]") : null;
+        };
+        const rootElement = (item: SVGElement): SVGElement => {
+          let root = item;
+          while (root.parentElement && root.parentNode !== result.svg) {
+            const parent = root.parentElement.closest<SVGElement>("[data-element-id]");
+            if (!parent) break;
+            root = parent;
+          }
+          return root;
+        };
+        const onPointerDown = (event: PointerEvent) => {
+          if (event.button !== 0) return;
+          if (activeTool === "pan") {
+            drag = { pointerId: event.pointerId, mode: "pan", startDocumentPoint: { x: 0, y: 0 }, startClientPoint: { x: event.clientX, y: event.clientY }, ids: [], transforms: new Map(), startPan: { ...viewportRef.current.pan } };
+            result.svg.setPointerCapture(event.pointerId);
+            event.preventDefault();
+            return;
+          }
+          const target = elementFromTarget(event.target);
+          if (!target) { onSelect(null, false); return; }
+          const item = rootElement(target);
+          const id = item.getAttribute("data-element-id");
+          if (!id) return;
+          const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+          const currentIds = selectedIdsRef.current;
+          if (additive && currentIds.includes(id)) {
+            onSelect(id, true);
+            return;
+          }
+          const ids = currentIds.includes(id) ? currentIds : additive ? [...currentIds, id] : [id];
+          if (additive || !currentIds.includes(id)) onSelect(id, additive);
+          const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
+          const transforms = new Map<string, Affine>();
+          for (const element of design.elements) if (ids.includes(element.id)) transforms.set(element.id, [...element.transform]);
+          drag = { pointerId: event.pointerId, mode: "move", startDocumentPoint: point, startClientPoint: { x: event.clientX, y: event.clientY }, ids: [...transforms.keys()], transforms, startPan: { ...viewportRef.current.pan } };
+          result.svg.setPointerCapture(event.pointerId);
+          event.preventDefault();
+        };
+        const onPointerMove = (event: PointerEvent) => {
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          if (drag.mode === "pan") {
+            const pan = { x: drag.startPan.x + event.clientX - drag.startClientPoint.x, y: drag.startPan.y + event.clientY - drag.startClientPoint.y };
+            onViewportChange(current => ({ ...current, pan }));
+            return;
+          }
+          const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
+          const dx = point.x - drag.startDocumentPoint.x;
+          const dy = point.y - drag.startDocumentPoint.y;
+          for (const [id, transform] of drag.transforms) {
+            const item = result.svg.querySelector<SVGElement>(`[data-element-id="${CSS.escape(id)}"]`);
+            if (item) item.setAttribute("transform", `matrix(${translateMatrix(transform, dx, dy).join(" ")})`);
+          }
+        };
+        const onPointerUp = (event: PointerEvent) => {
+          if (!drag || drag.pointerId !== event.pointerId) return;
+          const completed = drag;
+          drag = null;
+          if (completed.mode === "move") {
+            const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
+            const dx = point.x - completed.startDocumentPoint.x;
+            const dy = point.y - completed.startDocumentPoint.y;
+            result.svg.querySelectorAll<SVGElement>("[data-element-id]").forEach(item => {
+              const id = item.getAttribute("data-element-id");
+              const transform = id ? completed.transforms.get(id) : undefined;
+              if (transform) item.setAttribute("transform", `matrix(${transform.join(" ")})`);
+            });
+            if (Math.abs(dx) > 1e-8 || Math.abs(dy) > 1e-8) onTranslate(completed.ids, dx, dy);
+          }
+          if (result.svg.hasPointerCapture(event.pointerId)) result.svg.releasePointerCapture(event.pointerId);
+        };
+        result.svg.addEventListener("pointerdown", onPointerDown);
+        result.svg.addEventListener("pointermove", onPointerMove);
+        result.svg.addEventListener("pointerup", onPointerUp);
+        result.svg.addEventListener("pointercancel", onPointerUp);
         host.replaceChildren(result.svg);
       })
       .catch(reason => {
         if (current) setError(reason instanceof Error ? reason.message : "پیش‌نمایش سند آماده نشد.");
       });
     return () => { current = false; };
-  }, [design, onSelect]);
+  }, [activeTool, design, onSelect, onTranslate, onViewportChange]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     host.querySelectorAll<SVGElement>("[data-element-id]").forEach(element => {
-      element.classList.toggle(styles.selectedElement, element.getAttribute("data-element-id") === selectedElementId);
+      element.classList.toggle(styles.selectedElement, selectedElementIds.includes(element.getAttribute("data-element-id") ?? ""));
     });
-  }, [selectedElementId]);
+  }, [selectedElementIds]);
+
+  useEffect(() => {
+    const svg = hostRef.current?.querySelector<SVGSVGElement>("svg");
+    if (!svg) return;
+    svg.style.transformOrigin = "top left";
+    svg.style.transform = `translate(${viewport.pan.x}px, ${viewport.pan.y}px) scale(${viewport.zoom})`;
+  }, [viewport]);
 
   return <div className={styles.canvasFrame}>
     <div ref={hostRef} className={styles.canvasHost} aria-label="بوم طراحی" />

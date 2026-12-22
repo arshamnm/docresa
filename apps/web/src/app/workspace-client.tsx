@@ -9,6 +9,7 @@ import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, 
 import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
 import { validateEditorDocument } from "./editor/editor-validation";
+import { rotateAroundCenter, translateMatrix, zoomAtPoint } from "./editor/geometry";
 import type { Element } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
 import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
@@ -292,8 +293,12 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }
 
-  const selectElement = useCallback((id: string | null) => {
-    setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, selectedElementIds: id ? [id] : [] })) : previous);
+  const selectElement = useCallback((id: string | null, additive: boolean) => {
+    setEditorState(previous => previous ? updateEditorSession(previous, session => {
+      if (!id) return { ...session, selectedElementIds: [] };
+      if (additive && session.selectedElementIds.includes(id)) return { ...session, selectedElementIds: session.selectedElementIds.filter(item => item !== id) };
+      return { ...session, selectedElementIds: additive ? [...session.selectedElementIds, id] : [id] };
+    }) : previous);
   }, []);
 
   function addElement(element: Element) {
@@ -332,6 +337,23 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }
 
+  const translateSelection = useCallback((ids: string[], dx: number, dy: number) => {
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const selectedSet = new Set(ids);
+      const next = transactDocument(previous, draft => {
+        for (const element of draft.elements) if (selectedSet.has(element.id)) element.transform = translateMatrix(element.transform, dx, dy);
+      });
+      if (next !== previous) designRef.current = next.document;
+      return next;
+    });
+    setSaveState("dirty"); setError("");
+  }, []);
+
+  const updateViewport = useCallback((update: (viewport: { zoom: number; pan: { x: number; y: number } }) => { zoom: number; pan: { x: number; y: number } }) => {
+    setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, ...update({ zoom: session.zoom, pan: session.pan }) })) : previous);
+  }, []);
+
   async function uploadEditorAsset(file: File | undefined) {
     if (!file) return;
     setAssetBusy(true); setError("");
@@ -354,6 +376,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
   const selected = design?.elements.find(element => element.id === selectedId) ?? null;
   const selectedTextHasTokens = selected?.kind === "text" && selected.segments.some(segment => segment.kind === "variable");
+  const rotationDegrees = selected ? Number((Math.atan2(selected.transform[1], selected.transform[0]) * 180 / Math.PI).toFixed(2)) : 0;
   const statusLabel = {
     loading: "در حال بارگیری سند…",
     clean: savedAt ? `ذخیره شد · ${new Intl.DateTimeFormat("fa-IR", { timeStyle: "short" }).format(new Date(savedAt))}` : "همهٔ تغییرها ذخیره شده‌اند",
@@ -371,6 +394,11 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     {design && <div className={editorStyles.editorLayout}>
       <section className={editorStyles.editorMain} aria-label="ویرایش سند">
         <div className={editorStyles.toolBar} aria-label="ابزارهای افزودن عنصر">
+          <button className="button" type="button" aria-pressed={editorState?.session.activeTool === "pan"} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, activeTool: session.activeTool === "pan" ? "select" : "pan" })) : previous)}>جابجایی دید</button>
+          <button className="button" type="button" aria-label="کوچک‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom / 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))}>−</button>
+          <span className="button" aria-live="polite">{Math.round((editorState?.session.zoom ?? 1) * 100)}٪</span>
+          <button className="button" type="button" aria-label="بزرگ‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom * 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))}>＋</button>
+          <button className="button" type="button" onClick={() => updateViewport(() => ({ zoom: 1, pan: { x: 0, y: 0 } }))}>جای‌گیری صفحه</button>
           <button className="button" type="button" onClick={() => addElement(createElement("text"))}>＋ متن</button>
           <button className="button" type="button" onClick={() => addElement(createElement("rectangle"))}>＋ مستطیل</button>
           <button className="button" type="button" onClick={() => addElement(createElement("ellipse"))}>＋ بیضی</button>
@@ -378,7 +406,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
           <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
         </div>
-        <EditorCanvas design={design} selectedElementId={selectedId} onSelect={selectElement} />
+        <EditorCanvas design={design} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} onSelect={selectElement} onTranslate={translateSelection} onViewportChange={updateViewport} />
       </section>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
@@ -388,6 +416,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           <p className="muted">رنگ را با قالب #RRGGBB وارد کنید.</p>
         </>}
         {selected && <>
+          {(editorState?.session.selectedElementIds.length ?? 0) > 1 && <p>{editorState?.session.selectedElementIds.length} عنصر انتخاب شده‌اند.</p>}
           <label className={editorStyles.propertyField}>نام لایه<input aria-label="نام لایه" key={`${selected.id}-name`} defaultValue={selected.name} maxLength={120} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => ({ ...element, name: value })); }} /></label>
           <div className={editorStyles.propertyGrid}>
             <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x`} type="number" defaultValue={selected.transform[4]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
@@ -395,6 +424,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
             <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width`} type="number" min="0" max="100000" defaultValue={selected.width} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
             <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height`} type="number" min="0" max="100000" defaultValue={selected.height} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
           </div>
+          <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
           <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
           {selected.kind === "text" && <>
             <label className={editorStyles.propertyField}>متن<textarea aria-label="متن" key={`${selected.id}-text`} disabled={selectedTextHasTokens} defaultValue={selected.segments.map(segment => segment.kind === "literal" ? segment.text : "{{متغیر}}").join("")} rows={3} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, segments: [{ kind: "literal", text: value }] } : element); }} /></label>

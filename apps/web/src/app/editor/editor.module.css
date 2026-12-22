@@ -32,6 +32,7 @@
   min-height: 380px;
   align-items: center;
   justify-content: center;
+  touch-action: none;
 }
 
 .documentSvg {
@@ -42,6 +43,7 @@
   background: white;
   box-shadow: 0 10px 32px #17263524;
   cursor: default;
+  touch-action: none;
 }
 
 .documentSvg [data-element-id] {
@@ -51,6 +53,7 @@
 .selectedElement {
   outline: 2px solid #df742d;
   outline-offset: 2px;
+  filter: drop-shadow(0 0 2px #df742d);
 }
 
 .canvasError {
