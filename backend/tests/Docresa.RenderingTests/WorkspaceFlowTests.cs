@@ -162,11 +162,13 @@ public sealed class WorkspaceFlowTests
         var textScreenBounds = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").BoundingBoxAsync();
         Assert.NotNull(guideScreenBounds);
         Assert.NotNull(textScreenBounds);
+        var renderedTextBounds = await page.GetByText("سلام World", new() { Exact = true }).BoundingBoxAsync();
+        Assert.NotNull(renderedTextBounds);
         var textTransformBeforeSnap = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").GetAttributeAsync("transform");
         var snapDx = guideScreenBounds!.X - textScreenBounds!.X;
-        await page.Mouse.MoveAsync(textScreenBounds.X + textScreenBounds.Width / 2, textScreenBounds.Y + textScreenBounds.Height / 2);
+        await page.Mouse.MoveAsync(renderedTextBounds!.X + renderedTextBounds.Width / 2, renderedTextBounds.Y + renderedTextBounds.Height / 2);
         await page.Mouse.DownAsync();
-        await page.Mouse.MoveAsync(textScreenBounds.X + textScreenBounds.Width / 2 + snapDx, textScreenBounds.Y + textScreenBounds.Height / 2, new MouseMoveOptions { Steps = 4 });
+        await page.Mouse.MoveAsync(renderedTextBounds.X + renderedTextBounds.Width / 2 + snapDx, renderedTextBounds.Y + renderedTextBounds.Height / 2, new MouseMoveOptions { Steps = 4 });
         await page.Mouse.UpAsync();
         var snappedText = page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']");
         var snappedTextBounds = await snappedText.BoundingBoxAsync();
