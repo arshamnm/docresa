@@ -84,7 +84,9 @@ public sealed class RasterNormalizationService(
     private ProcessStartInfo CreateStartInfo(long maximumBytes)
     {
         var script = FindScript(environment.ContentRootPath);
-        var memoryBytes = checked(Math.Max(512L, options.Limits.MaxDecodedImportMiB) * 1024 * 1024);
+        // Node 24 reserves a multi-gigabyte V8 virtual-memory table even with a small heap cap.
+        // Keep that reservation possible while bounding the actual V8 heap and decoded raster dimensions separately.
+        var memoryBytes = checked(Math.Max(8_192L, options.Limits.MaxDecodedImportMiB * 2L) * 1024 * 1024);
         var start = new ProcessStartInfo
         {
             FileName = "prlimit",

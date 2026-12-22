@@ -2,7 +2,7 @@
 
 This package is an internal CLI dependency of the API and worker. It is never an HTTP service. The raster command reads bounded bytes from standard input and writes only a normalized PNG to standard output; JSON metadata or a fixed error code goes to standard error. Callers pass arguments as a process argument array.
 
-`canvas` uses an install script to select a Node-API prebuild or compile node-canvas. The root pnpm configuration explicitly permits that package's build. The runtime needs Node 24, node-canvas 3.2.5, `prlimit` from util-linux, and the Cairo/Pango native libraries selected by the locked node-canvas release. The importer checks image headers and dimensions before native decode, rejects APNG, caps dimensions and output bytes, and runs under a process-tree timeout and OS address-space/CPU limits.
+`canvas` uses an install script to select a Node-API prebuild or compile node-canvas. The root pnpm configuration explicitly permits that package's build. The runtime needs Node 24, node-canvas 3.2.5, `prlimit` from util-linux, and the Cairo/Pango native libraries selected by the locked node-canvas release. The importer checks image headers and dimensions before native decode, rejects APNG, caps dimensions and output bytes, and runs under a process-tree timeout and OS address-space/CPU limits. Node 24 reserves a multi-gigabyte virtual-memory table at startup, so its address-space ceiling is 8 GiB; the V8 heap remains capped at 128 MiB and the decoder enforces configured pixel and byte limits before and during processing.
 
 License review:
 
