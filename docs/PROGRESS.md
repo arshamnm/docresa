@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D04 are verified. D04 passed the authenticated browser and persistence journey; D05 alignment, guides and snapping is active. See [S0016-C16](tracking/sessions/S0016.md#s0016-c16).
+- D01–D05 are verified. D05 passed hosted alignment, distribution, guide visibility, pointer snapping, zoom after SVG rerender, explicit save and guide persistence after reopen. Begin D06 text/IME/font/variable-token editing under the standing authorization; see [S0016-C33](tracking/sessions/S0016.md#s0016-c33).
 
 ## Phase 1 final acceptance
 
