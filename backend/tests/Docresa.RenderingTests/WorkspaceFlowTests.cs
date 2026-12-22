@@ -75,7 +75,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ متن" }).ClickAsync();
-        await page.GetByLabel("متن").FillAsync("سلام World");
+        await page.GetByLabel("متن", new() { Exact = true }).FillAsync("سلام World");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
         await page.GetByLabel("عرض", new() { Exact = true }).FillAsync("180");
         await page.GetByLabel("عرض", new() { Exact = true }).PressAsync("Tab");
