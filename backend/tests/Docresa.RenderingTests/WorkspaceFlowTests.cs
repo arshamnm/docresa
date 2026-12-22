@@ -190,8 +190,7 @@ public sealed class WorkspaceFlowTests
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.GetByText("120٪", new() { Exact = true }).WaitForAsync();
-        var zoomedTransform = await canvasSvg.EvaluateAsync<string>("svg => svg.style.transform");
-        Assert.Contains("scale(1.2)", zoomedTransform);
+        await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
         await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
         var canvasBounds = await canvasSvg.BoundingBoxAsync();
         Assert.NotNull(canvasBounds);

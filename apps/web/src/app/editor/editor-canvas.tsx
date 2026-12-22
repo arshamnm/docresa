@@ -163,6 +163,9 @@ export function EditorCanvas({ design, selectedElementIds, activeTool, viewport,
         result.svg.addEventListener("pointerup", onPointerUp);
         result.svg.addEventListener("pointercancel", onPointerUp);
         host.replaceChildren(result.svg);
+        const currentViewport = viewportRef.current;
+        result.svg.style.transformOrigin = "top left";
+        result.svg.style.transform = `translate(${currentViewport.pan.x}px, ${currentViewport.pan.y}px) scale(${currentViewport.zoom})`;
         requestAnimationFrame(syncGuideBox);
       })
       .catch(reason => {
