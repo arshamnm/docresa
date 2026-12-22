@@ -97,7 +97,9 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         var document = new Document { Id = documentId, OwnerId = owner, Title = title, CurrentRevisionId = revisionId, Version = 1, CreatedAt = now, UpdatedAt = now };
         var revision = new DocumentRevision { Id = revisionId, OwnerId = owner, DocumentId = documentId, RevisionNumber = 1, DocumentVersion = 1,
             SchemaVersion = "1", DesignJson = json, SerializedBytes = bytes, ContentChecksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(json))), ClientSaveId = request.ClientCommitId, CreatedAt = now };
-        database.Documents.Add(document); database.DocumentRevisions.Add(revision);
+        database.Documents.Add(document);
+        await database.SaveChangesAsync(HttpContext.RequestAborted);
+        database.DocumentRevisions.Add(revision);
         foreach (var assetId in assetIds) database.DocumentRevisionAssets.Add(new DocumentRevisionAsset { OwnerId = owner, DocumentId = documentId, RevisionId = revisionId, AssetId = assetId });
         row.State = "committed"; row.ResultingDocumentId = documentId; row.Version++; row.UpdatedAt = now;
         await database.SaveChangesAsync(HttpContext.RequestAborted);
