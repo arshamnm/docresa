@@ -179,6 +179,15 @@ public sealed class WorkspaceFlowTests
         var snapPointerEvents = await page.EvaluateAsync<string>("() => JSON.stringify(window.__docresaSnapPointerEvents)");
         Assert.NotNull(snappedTextBounds);
         Assert.True(Math.Abs(snappedTextBounds!.X - guideScreenBounds.X) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; pointer start={pointerStart}; hit test={pointerHitTest}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}; pointer events={snapPointerEvents}");
+        await page.GetByLabel("موقعیت راهنما").FillAsync("400");
+        await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
+        var saveButton = page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" });
+        await page.WaitForFunctionAsync("() => { const button = [...document.querySelectorAll('button')].find(item => item.textContent?.includes('ذخیرهٔ تغییرها')); return button && !button.disabled; }");
+        var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
+        await saveButton.ClickAsync();
+        var revisionSaveResponse = await revisionSaveTask;
+        Assert.True(revisionSaveResponse.Ok, $"Document revision save returned {(int)revisionSaveResponse.Status}");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
         await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
@@ -190,11 +199,6 @@ public sealed class WorkspaceFlowTests
         await page.Mouse.UpAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('translate(20px, 20px)')");
         await page.GetByRole(AriaRole.Button, new() { Name = "جابجایی دید" }).ClickAsync();
-        var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
-        await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
-        var revisionSaveResponse = await revisionSaveTask;
-        Assert.True(revisionSaveResponse.Ok, $"Document revision save returned {(int)revisionSaveResponse.Status}");
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
         Console.WriteLine("[WorkspaceFlow] typed elements rendered and document revision saved");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
@@ -210,6 +214,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
         await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 3");
         Assert.Contains("سلام World", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
