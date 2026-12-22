@@ -166,6 +166,7 @@ export function AccountPage() {
 }
 
 export function CreatedDocumentPage({ documentId }: { documentId: string }) {
+  const router = useRouter();
   const [document, setDocument] = useState<{ title: string } | null>(null);
   const [editorState, setEditorState] = useState<EditorState | null>(null);
   const design = editorState?.document ?? null;
@@ -177,10 +178,16 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
   const [samplePreview, setSamplePreview] = useState(false);
+  const [conflictDismissed, setConflictDismissed] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
   const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
   const saveInFlightRef = useRef(false);
+  const flushRequestedRef = useRef(false);
+  const conflictRef = useRef(false);
+  const dirtySinceRef = useRef<number | null>(null);
+  const automaticRetriesRef = useRef(0);
+  const retryTimerRef = useRef<number | null>(null);
   const hasUnsavedChanges = Boolean(design) && ["dirty", "saving", "error", "conflict", "reauthentication_required"].includes(saveState);
 
   async function load() {
@@ -193,6 +200,12 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       setEditorState(reopenEditorState(current.design, { revisionId: current.currentRevisionId, eTag: current.eTag, saveState: "clean" }));
       setBackgroundDraft(current.design.page.background.kind === "color" ? current.design.page.background.color : "#ffffff");
       pendingSaveRef.current = null;
+      conflictRef.current = false;
+      flushRequestedRef.current = false;
+      setConflictDismissed(false);
+      dirtySinceRef.current = null;
+      automaticRetriesRef.current = 0;
+      if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       setSaveState("clean");
     } catch (reason) {
       if (reason instanceof DocumentApiError && reason.status === 401) {
@@ -208,7 +221,8 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   useEffect(() => { void load(); }, [documentId]);
 
   const save = useCallback(async () => {
-    if (saveInFlightRef.current || !designRef.current || !etagRef.current) return;
+    if (saveInFlightRef.current) { flushRequestedRef.current = true; return; }
+    if (!designRef.current || !etagRef.current || conflictRef.current) return;
     const pending = pendingSaveRef.current ?? {
       clientSaveId: crypto.randomUUID(),
       design: designRef.current,
@@ -221,30 +235,81 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       const result = await saveDocumentRevision(documentId, pending.design, pending.eTag, pending.clientSaveId);
       etagRef.current = result.eTag;
       pendingSaveRef.current = null;
+      if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       setSavedAt(result.savedAt);
       setEditorState(previous => previous ? { ...previous, remote: { ...previous.remote, revisionId: result.revisionId, eTag: result.eTag, savedAt: result.savedAt } } : previous);
-      setSaveState(JSON.stringify(designRef.current) === JSON.stringify(pending.design) ? "clean" : "dirty");
+      const savedSnapshotIsCurrent = JSON.stringify(designRef.current) === JSON.stringify(pending.design);
+      automaticRetriesRef.current = 0;
+      if (savedSnapshotIsCurrent) dirtySinceRef.current = null;
+      setSaveState(savedSnapshotIsCurrent ? "clean" : "dirty");
     } catch (reason) {
       if (reason instanceof DocumentApiError && reason.status === 401) {
         setSaveState("reauthentication_required");
         setError("نشست شما پایان یافته است. تغییرهای این برگه حفظ شده‌اند؛ دوباره وارد شوید و ذخیره را دوباره امتحان کنید.");
       } else if (reason instanceof DocumentApiError && reason.status === 412) {
+        conflictRef.current = true;
+        setConflictDismissed(false);
         setSaveState("conflict");
         setError("این سند در برگه یا نشست دیگری تغییر کرده است. بارگذاری نسخهٔ سرور، تغییرهای محلی را کنار می‌گذارد.");
       } else {
         setSaveState("error");
-        setError("ذخیره انجام نشد. تغییرهای این برگه حفظ شده‌اند؛ اتصال را بررسی کنید و دوباره تلاش کنید.");
+        const transient = !(reason instanceof DocumentApiError) || reason.status >= 500;
+        if (transient && automaticRetriesRef.current < 3) {
+          const delay = [2_000, 5_000, 10_000][automaticRetriesRef.current++];
+          setError(`ذخیره انجام نشد؛ تلاش خودکار بعدی تا ${Math.round(delay / 1000)} ثانیهٔ دیگر انجام می‌شود. تغییرها در همین برگه حفظ شده‌اند.`);
+          retryTimerRef.current = window.setTimeout(() => { if (pendingSaveRef.current && !saveInFlightRef.current) void save(); }, delay);
+        } else {
+          setError(transient ? "ذخیره پس از سه تلاش خودکار انجام نشد. تغییرها حفظ شده‌اند؛ برای تلاش دوباره ذخیرهٔ دستی را بزنید." : "سند با اعتبارسنجی سرور سازگار نیست؛ تغییرهای محلی حفظ شده‌اند.");
+        }
       }
     } finally {
       saveInFlightRef.current = false;
+      if (flushRequestedRef.current && !pendingSaveRef.current) {
+        flushRequestedRef.current = false;
+        queueMicrotask(() => { void save(); });
+      } else if (pendingSaveRef.current) flushRequestedRef.current = false;
     }
   }, [documentId]);
 
   useEffect(() => {
-    if (saveState !== "dirty") return;
-    const timer = window.setTimeout(() => { void save(); }, 2_000);
+    if (saveState !== "dirty" || conflictRef.current) return;
+    if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
+    if (dirtySinceRef.current === null) dirtySinceRef.current = Date.now();
+    const remaining = Math.max(0, 10_000 - (Date.now() - dirtySinceRef.current));
+    const timer = window.setTimeout(() => { void save(); }, Math.min(2_000, remaining));
     return () => window.clearTimeout(timer);
   }, [design, save, saveState]);
+
+  useEffect(() => {
+    const onSaveShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s" && !event.isComposing) {
+        event.preventDefault();
+        automaticRetriesRef.current = 0;
+        if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
+        void save();
+      }
+    };
+    window.addEventListener("keydown", onSaveShortcut);
+    return () => window.removeEventListener("keydown", onSaveShortcut);
+  }, [save]);
+
+  useEffect(() => () => { if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current); }, []);
+
+  async function saveAsCopy() {
+    if (!designRef.current || !editorState?.remote.revisionId) return;
+    setSaveState("saving"); setError("");
+    try {
+      const copy = await mutate(`/api/v1/documents/${documentId}/duplicate`, "POST", {
+        title: `${document?.title ?? "سند"} ـ نسخهٔ تغییرهای محلی`, sourceRevisionId: editorState.remote.revisionId,
+      }) as { id: string; eTag: string };
+      const result = await saveDocumentRevision(copy.id, designRef.current, copy.eTag, crypto.randomUUID());
+      etagRef.current = result.eTag;
+      router.push(`/workspace/documents/${copy.id}/edit`);
+    } catch (reason) {
+      setSaveState("conflict");
+      setError(reason instanceof Error ? `نسخهٔ تازه ساخته نشد یا ذخیرهٔ آن کامل نشد: ${reason.message}` : "ساخت نسخهٔ تازه انجام نشد؛ تغییرهای محلی حفظ شده‌اند.");
+    }
+  }
 
   useEffect(() => {
     const warnBeforeLeave = (event: BeforeUnloadEvent) => {
@@ -522,9 +587,9 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     ]);
   }
 
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void save()}>ذخیرهٔ تغییرها</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></div>
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
-    {saveState === "conflict" && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><span>تغییرهای محلی تا انتخاب شما در همین برگه نگه داشته می‌شوند.</span></div>}
+    {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
     {design && <div className={editorStyles.editorLayout}>
       <section className={editorStyles.editorMain} aria-label="ویرایش سند">

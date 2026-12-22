@@ -230,11 +230,29 @@ public sealed class WorkspaceFlowTests
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
         var saveButton = page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" });
         await page.WaitForFunctionAsync("() => { const button = [...document.querySelectorAll('button')].find(item => item.textContent?.includes('ذخیرهٔ تغییرها')); return button && !button.disabled; }");
-        var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
+        var revisionBodies = new List<string>();
+        var revisionResponses = new List<string>();
+        await page.RouteAsync("**/api/v1/documents/*/revisions", async route =>
+        {
+            revisionBodies.Add(route.Request.PostData ?? "");
+            var response = await route.FetchAsync();
+            revisionResponses.Add(await response.TextAsync());
+            if (revisionBodies.Count == 1) await route.AbortAsync();
+            else await route.FulfillAsync(new RouteFulfillOptions { Response = response });
+        });
         await saveButton.ClickAsync();
-        var revisionSaveResponse = await revisionSaveTask;
-        Assert.True(revisionSaveResponse.Ok, $"Document revision save returned {(int)revisionSaveResponse.Status}");
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
+        Assert.Equal(2, revisionBodies.Count);
+        using (var firstSave = System.Text.Json.JsonDocument.Parse(revisionBodies[0]))
+        using (var retriedSave = System.Text.Json.JsonDocument.Parse(revisionBodies[1]))
+        using (var firstResult = System.Text.Json.JsonDocument.Parse(revisionResponses[0]))
+        using (var retriedResult = System.Text.Json.JsonDocument.Parse(revisionResponses[1]))
+        {
+            Assert.Equal(firstSave.RootElement.GetProperty("clientSaveId").GetString(), retriedSave.RootElement.GetProperty("clientSaveId").GetString());
+            Assert.Equal(firstSave.RootElement.GetProperty("design").GetRawText(), retriedSave.RootElement.GetProperty("design").GetRawText());
+            Assert.Equal(firstResult.RootElement.GetProperty("revisionId").GetString(), retriedResult.RootElement.GetProperty("revisionId").GetString());
+        }
+        await page.UnrouteAsync("**/api/v1/documents/*/revisions");
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.GetByText("120٪", new() { Exact = true }).WaitForAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
