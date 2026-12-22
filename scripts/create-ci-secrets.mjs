@@ -15,7 +15,10 @@ const secrets = {
     TemporaryRootPath: `${root}/docresa-temporary`,
   },
   Identity: { KeyRingPath: `${root}/docresa-keyring` },
-  Smtp: { Host: "", Port: 0, Username: "", Password: "", FromAddress: "" },
+  Smtp: {
+    Host: "", Port: 0, Username: "", Password: "", FromAddress: "",
+    DevelopmentSinkPath: `${root}/docresa-mail`,
+  },
 };
 await writeFile(path, `${JSON.stringify(secrets, null, 2)}\n`, { mode: 0o600 });
 console.log("Created ephemeral CI secrets file with private storage paths.");

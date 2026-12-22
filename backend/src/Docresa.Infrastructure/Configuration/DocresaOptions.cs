@@ -144,6 +144,7 @@ public sealed class SmtpSecrets
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FromAddress { get; set; } = string.Empty;
+    public string DevelopmentSinkPath { get; set; } = string.Empty;
 }
 
 public sealed class DocresaSecrets

@@ -156,8 +156,24 @@ public sealed partial class DocresaOptionsValidator(IHostEnvironment environment
                 }
             }
         }
+        else if ((options.Accounts.RequireConfirmedEmail || options.Accounts.RecoveryEnabled)
+            && (string.IsNullOrWhiteSpace(options.Smtp.DevelopmentSinkPath)
+                || !Path.IsPathFullyQualified(options.Smtp.DevelopmentSinkPath)
+                || IsWithin(options.Smtp.DevelopmentSinkPath, environment.ContentRootPath)))
+        {
+            errors.Add("Development confirmation and recovery require an absolute SMTP sink path outside the application directory.");
+        }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
+    }
+
+    private static bool IsWithin(string path, string directory)
+    {
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var fullDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return fullPath.Equals(fullDirectory, comparison)
+            || fullPath.StartsWith(fullDirectory + Path.DirectorySeparatorChar, comparison);
     }
 
     private static void CheckPositive(object section, string sectionName, ICollection<string> errors)

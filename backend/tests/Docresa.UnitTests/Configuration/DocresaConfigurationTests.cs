@@ -103,6 +103,24 @@ public sealed class DocresaConfigurationTests
 
         Assert.False(result.Succeeded);
         Assert.Contains(result.Failures ?? Array.Empty<string>(), error => error.Contains("Accounts.PublicBeta", StringComparison.Ordinal));
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), error => error.Contains("Complete SMTP settings", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Development_confirmation_and_recovery_require_an_external_file_sink()
+    {
+        var options = DocresaConfigurationLoader.Load(DefaultConfigPath);
+        options.Accounts.RequireConfirmedEmail = true;
+        options.Accounts.RecoveryEnabled = true;
+        var validator = new DocresaOptionsValidator(new TestHostEnvironment());
+
+        var missingSink = validator.Validate(Options.DefaultName, options);
+        Assert.False(missingSink.Succeeded);
+        Assert.Contains(missingSink.Failures ?? Array.Empty<string>(), error => error.Contains("Development confirmation and recovery", StringComparison.Ordinal));
+
+        options.Smtp.DevelopmentSinkPath = Path.Combine(Path.GetTempPath(), "docresa-mail-test");
+        var externalSink = validator.Validate(Options.DefaultName, options);
+        Assert.True(externalSink.Succeeded);
     }
 
     private sealed class TemporaryConfigFiles : IDisposable

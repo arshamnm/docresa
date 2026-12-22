@@ -43,6 +43,9 @@ builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<DocresaReadinessHealthCheck>("readiness", tags: ["ready"]);
 builder.Services.AddDocresaConfiguration();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
+builder.Services.AddSingleton<IAccountEmailSender>(services =>
+    new AccountEmailSender(configuration, services.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()));
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
 builder.Services.AddDocresaDocumentValidation(Path.Combine(AppContext.BaseDirectory, "document-schema", "v1", "document.schema.json"));
 if (!string.IsNullOrWhiteSpace(configuration.Database.ConnectionString))
 {
@@ -115,6 +118,15 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.AddPolicy("auth-login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(15),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        }));
+    options.AddPolicy("auth-account", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
         {

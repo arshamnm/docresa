@@ -64,4 +64,36 @@ public sealed class AuthSecurityTests
         using var limited = await client.SendAsync(limitedRequest);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
     }
+
+    [Fact]
+    public async Task Disabled_confirmation_and_recovery_return_capability_errors()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        using var bootstrapResponse = await client.GetAsync("/auth/csrf");
+        var bootstrap = await bootstrapResponse.Content.ReadFromJsonAsync<CsrfBootstrapResponse>();
+        Assert.NotNull(bootstrap);
+
+        using var confirmation = new HttpRequestMessage(HttpMethod.Post, "/auth/confirmation/request")
+        {
+            Content = JsonContent.Create(new EmailRequest("person@example.test"))
+        };
+        confirmation.Headers.Add("Origin", "https://docresa.example");
+        confirmation.Headers.Add("X-CSRF-TOKEN", bootstrap.RequestToken);
+        using var confirmationResponse = await client.SendAsync(confirmation);
+        Assert.Equal(HttpStatusCode.Forbidden, confirmationResponse.StatusCode);
+        var confirmationProblem = await confirmationResponse.Content.ReadFromJsonAsync<DocresaProblemDetails>();
+        Assert.Equal("confirmation_disabled", confirmationProblem?.Code);
+
+        using var recovery = new HttpRequestMessage(HttpMethod.Post, "/auth/password/forgot")
+        {
+            Content = JsonContent.Create(new EmailRequest("person@example.test"))
+        };
+        recovery.Headers.Add("Origin", "https://docresa.example");
+        recovery.Headers.Add("X-CSRF-TOKEN", bootstrap.RequestToken);
+        using var recoveryResponse = await client.SendAsync(recovery);
+        Assert.Equal(HttpStatusCode.Forbidden, recoveryResponse.StatusCode);
+        var recoveryProblem = await recoveryResponse.Content.ReadFromJsonAsync<DocresaProblemDetails>();
+        Assert.Equal("recovery_disabled", recoveryProblem?.Code);
+    }
 }
