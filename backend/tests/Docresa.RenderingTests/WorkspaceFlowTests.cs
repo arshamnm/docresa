@@ -80,7 +80,7 @@ public sealed class WorkspaceFlowTests
         await textEditor.FillAsync("ترکیب فارسی");
         Assert.DoesNotContain("ترکیب فارسی", await page.Locator("svg foreignObject div").InnerTextAsync());
         await textEditor.DispatchEventAsync("compositionend", new { data = "ترکیب فارسی" });
-        await page.GetByText("ترکیب فارسی", new() { Exact = true }).WaitForAsync();
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'ترکیب فارسی')");
         await page.GetByLabel("قلم سند").SelectOptionAsync("noto-sans");
         await page.GetByLabel("جهت متن").SelectOptionAsync("ltr");
         await page.GetByLabel("شکستن سطر").SelectOptionAsync("none");
