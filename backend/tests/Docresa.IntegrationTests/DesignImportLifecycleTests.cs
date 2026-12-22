@@ -96,6 +96,8 @@ public sealed class DesignImportLifecycleTests
             var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
             var sourceAssetId = await database.DesignImports.Where(item => item.Id == queued.Id).Select(item => item.SourceAssetId).SingleAsync();
             Assert.Equal("staging", await database.Assets.Where(asset => asset.Id == sourceAssetId).Select(asset => asset.State).SingleAsync());
+            using var rawSourceRead = await client.GetAsync($"/api/v1/assets/{sourceAssetId}");
+            Assert.Equal(HttpStatusCode.NotFound, rawSourceRead.StatusCode);
         }
     }
 
