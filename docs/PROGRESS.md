@@ -1,15 +1,13 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1C
+- Active milestone: 1D
 - Next milestone: none
-- Last session: [S0015](tracking/sessions/S0015.md)
+- Last session: [S0016](tracking/sessions/S0016.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 passed hosted Verify run `50947484813`; C02 confirmation/recovery passed in `50952418623`; C03 ownership-scoped persistence/migration passed in `50955030786`; C04 lifecycle endpoints, concurrency behavior, PostgreSQL integration and generated API contract passed in `50959383425`; C05 private asset processing and SVG sanitation passed complete Verify `50972009123`; C06 landing/auth/workspace/account flows passed hosted Verify `50999346195`; C07 save/reopen persistence passed hosted Verify `51002532506`; and C08 account/profile/password/deletion, access disable and deferred purge passed hosted Verify `51006543241`. C09 is active.
-
-Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestones 1A, 1B and 1C are accepted with their task and gate evidence recorded in the milestone files and reports. The managed local Docker storage limitation is recorded in ISS-0002 and did not block 1A; renderer benchmark host/API endpoint limits and disabled optional renderer benchmark/golden checks are recorded with 1B/1C. The 1C account and private-resource limitations are in [its gate report](tracking/gates/1C.md). Milestone 1D is now active under the standing authorization; D01 is the first task.
 
 ## Start and resume
 
@@ -40,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- Finish 1C/C08 browser account evidence: stale orphan cleanup passed in `51009793706`; added browser coverage for profile update, password change and account deletion plus CSRF refresh after account authentication transitions. Local web checks passed in [S0015-C11](tracking/sessions/S0015.md#s0015-c11). Run full hosted Verify, then reconcile all 1C gate criteria.
+- Read the [frontend brief](plans/Docresa_Phase_1_Frontend_Brief.md), [approved editor design handoff](ui_design/README.md) and [editor HTML](ui_design/editor.html); then begin D01 typed editor/session state and transaction history.
 
 ## Phase 1 final acceptance
 
