@@ -48,8 +48,9 @@ public sealed class RasterNormalizationService(
                 var diagnostic = await stderrTask;
                 if (process.ExitCode != 0)
                 {
-                    logger.LogWarning("Isolated raster importer rejected an image: {Diagnostic}", SafeDiagnostic(diagnostic));
-                    throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.", diagnostic: SafeDiagnostic(diagnostic));
+                    var safeDiagnostic = SafeDiagnostic(diagnostic, process.ExitCode);
+                    logger.LogWarning("Isolated raster importer rejected an image: {Diagnostic}", safeDiagnostic);
+                    throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_image", "تصویر معتبر یا پشتیبانی‌شده نیست.", diagnostic: safeDiagnostic);
                 }
                 using var metadata = JsonDocument.Parse(diagnostic);
                 var root = metadata.RootElement;
@@ -111,20 +112,22 @@ public sealed class RasterNormalizationService(
         catch (System.ComponentModel.Win32Exception) { }
     }
 
-    private static string SafeDiagnostic(string diagnostic)
+    private static string SafeDiagnostic(string diagnostic, int exitCode)
     {
+        var value = diagnostic;
         try
         {
             using var json = JsonDocument.Parse(diagnostic);
-            if (!json.RootElement.TryGetProperty("error", out var error) || error.ValueKind != JsonValueKind.String)
-                return "invalid_importer_diagnostic";
-            var value = error.GetString() ?? "decode_failed";
-            return new string(value.Where(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-').Take(80).ToArray());
+            if (json.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String)
+                value = error.GetString() ?? "decode_failed";
         }
-        catch (JsonException)
+        catch (JsonException) { }
+        var safeValue = new string(value.Where(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-').Take(80).ToArray());
+        if (safeValue.Length == 0)
         {
-            return "invalid_importer_diagnostic";
+            safeValue = "no_diagnostic";
         }
+        return $"exit_{exitCode}_{safeValue}";
     }
 
     private static string FindScript(string contentRoot)
