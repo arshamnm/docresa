@@ -141,7 +141,8 @@ export function AccountPage() {
     const data = new FormData(form);
     const body = path === "/password" ? { currentPassword: data.get("currentPassword"), newPassword: data.get("newPassword") } : path === "" ? { displayName: data.get("displayName") } : { password: data.get("deletePassword") };
     try {
-      const response = await csrfFetch(`/api/v1/account${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const route = path === "/delete" ? "" : path;
+      const response = await csrfFetch(`/api/v1/account${route}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (response.status === 401) { window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; }
       if (!response.ok) throw new Error(path === "" ? "تغییر نام حساب ذخیره نشد." : path === "/password" ? "گذرواژهٔ فعلی معتبر نیست یا گذرواژهٔ تازه شرایط لازم را ندارد." : "درخواست حذف انجام نشد. گذرواژه را بررسی کنید.");
       if (path === "/password") { form.reset(); setNotice("گذرواژه با موفقیت تغییر کرد."); }
