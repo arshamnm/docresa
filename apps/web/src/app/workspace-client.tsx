@@ -412,7 +412,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   function renderLayerRows(elements: Element[], depth = 0): ReactNode[] {
     return [...elements].reverse().flatMap(element => [
       <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}>
-        <button className={editorStyles.layerSelect} type="button" aria-pressed={editorState?.session.selectedElementIds.includes(element.id) ?? false} onClick={event => selectElement(element.id, event.shiftKey || event.ctrlKey || event.metaKey)}>{element.name || element.kind}</button>
+        <button className={editorStyles.layerSelect} data-layer-select type="button" aria-pressed={editorState?.session.selectedElementIds.includes(element.id) ?? false} onClick={event => selectElement(element.id, event.shiftKey || event.ctrlKey || event.metaKey)}>{element.name || element.kind}</button>
         <button className="button" type="button" aria-label={`${element.visible ? "پنهان‌کردن" : "نمایش"} ${element.name}`} aria-pressed={!element.visible} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, visible: !item.visible })))}>{element.visible ? "◉" : "○"}</button>
         <button className="button" type="button" aria-label={`${element.locked ? "بازکردن قفل" : "قفل‌کردن"} ${element.name}`} aria-pressed={element.locked} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, locked: !item.locked })))}>{element.locked ? "🔒" : "🔓"}</button>
       </div>,

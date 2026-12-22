@@ -104,7 +104,7 @@ public sealed class WorkspaceFlowTests
         var rectangleAfterDrag = await topLevelElements.Nth(1).GetAttributeAsync("transform");
         Assert.NotEqual(rectangleBeforeDrag, rectangleAfterDrag);
         var layerPanel = page.Locator("[aria-label='لایه‌ها']");
-        var layerRows = layerPanel.Locator(".layerSelect");
+        var layerRows = layerPanel.Locator("[data-layer-select]");
         var textLayerName = await layerRows.Nth(2).InnerTextAsync();
         await layerRows.Nth(2).ClickAsync();
         var visibilityToggle = layerPanel.GetByRole(AriaRole.Button, new() { Name = $"پنهان‌کردن {textLayerName}" });
