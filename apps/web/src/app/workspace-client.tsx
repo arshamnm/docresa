@@ -353,6 +353,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
 
   const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
   const selected = design?.elements.find(element => element.id === selectedId) ?? null;
+  const selectedTextHasTokens = selected?.kind === "text" && selected.segments.some(segment => segment.kind === "variable");
   const statusLabel = {
     loading: "در حال بارگیری سند…",
     clean: savedAt ? `ذخیره شد · ${new Intl.DateTimeFormat("fa-IR", { timeStyle: "short" }).format(new Date(savedAt))}` : "همهٔ تغییرها ذخیره شده‌اند",
@@ -396,7 +397,8 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           </div>
           <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
           {selected.kind === "text" && <>
-            <label className={editorStyles.propertyField}>متن<textarea aria-label="متن" key={`${selected.id}-text`} defaultValue={selected.segments.map(segment => segment.kind === "literal" ? segment.text : "{{متغیر}}").join("")} rows={3} onBlur={event => updateSelectedElement(element => element.kind === "text" ? { ...element, segments: [{ kind: "literal", text: event.currentTarget.value }] } : element)} /></label>
+            <label className={editorStyles.propertyField}>متن<textarea aria-label="متن" key={`${selected.id}-text`} disabled={selectedTextHasTokens} defaultValue={selected.segments.map(segment => segment.kind === "literal" ? segment.text : "{{متغیر}}").join("")} rows={3} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, segments: [{ kind: "literal", text: value }] } : element); }} /></label>
+            {selectedTextHasTokens && <p className="muted">این متن شامل متغیر است؛ تغییر ساختاریافتهٔ متغیرها در بخش متغیرهای ویرایشگر انجام می‌شود.</p>}
             <div className={editorStyles.propertyGrid}>
               <label className={editorStyles.propertyField}>اندازهٔ قلم<input aria-label="اندازهٔ قلم" type="number" min="1" max="1000" key={`${selected.id}-font-size`} defaultValue={selected.fontSize} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => element.kind === "text" ? { ...element, fontSize: value } : element); }} /></label>
               <label className={editorStyles.propertyField}>رنگ متن<input aria-label="رنگ متن" type="text" key={`${selected.id}-text-color`} defaultValue={selected.color} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, color: value } : element); }} /></label>
