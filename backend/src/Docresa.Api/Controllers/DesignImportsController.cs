@@ -7,6 +7,7 @@ using Docresa.Api.Services;
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Documents;
 using Docresa.Infrastructure.Persistence;
+using Docresa.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,8 @@ namespace Docresa.Api.Controllers;
 [Authorize]
 [Route("api/v1/design-imports")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class DesignImportsController(DocresaDbContext database, DocumentV1Validator validator, DocresaOptions options) : ControllerBase
+public sealed class DesignImportsController(DocresaDbContext database, DocumentV1Validator validator, DocresaOptions options,
+    IPrivateFileStore files) : ControllerBase
 {
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(24);
 
@@ -36,6 +38,87 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         await database.SaveChangesAsync(HttpContext.RequestAborted);
         SetEtag(row);
         return CreatedAtAction(nameof(Get), new { id = row.Id }, ToResponse(row));
+    }
+
+    [HttpPost("upload")]
+    [Consumes("application/octet-stream")]
+    [RequestSizeLimit(52L * 1024 * 1024)]
+    [ProducesResponseType<DesignImportResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status413PayloadTooLarge, "application/problem+json")]
+    [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")]
+    public async Task<ActionResult<DesignImportResponse>> Upload([FromQuery] string format)
+    {
+        if (format is not ("psd" or "ora" or "svg" or "png" or "jpeg"))
+            throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_import", "نوع فایل واردسازی معتبر نیست.");
+        var owner = CurrentOwnerId();
+        var maximumBytes = checked((long)options.Limits.DesignUploadMiB * 1024 * 1024);
+        if (Request.ContentLength is > 0 && Request.ContentLength > maximumBytes) throw ImportTooLarge();
+        var assetId = Guid.NewGuid();
+        var importId = Guid.NewGuid();
+        var quota = new DocumentQuotaService(database, options);
+        await quota.ReserveAsync(owner, maximumBytes, HttpContext.RequestAborted);
+        PrivateFileKey? sourceKey = null;
+        var reservationCommitted = false;
+        try
+        {
+            try
+            {
+                sourceKey = await files.StageAsync(Request.Body, PrivateStorageArea.Staging, owner, assetId,
+                    maximumBytes, HttpContext.RequestAborted);
+            }
+            catch (InvalidDataException)
+            {
+                throw ImportTooLarge();
+            }
+            var size = await files.GetSizeAsync(sourceKey.Value, HttpContext.RequestAborted);
+            if (size == 0) throw new DocresaApiException(StatusCodes.Status400BadRequest, "empty_import", "فایل واردسازی خالی است.");
+            byte[] prefix;
+            await using (var input = await files.OpenReadAsync(sourceKey.Value, HttpContext.RequestAborted))
+            {
+                var buffer = new byte[checked((int)Math.Min(size, 512))];
+                var read = await input.ReadAsync(buffer, HttpContext.RequestAborted);
+                prefix = buffer.AsSpan(0, read).ToArray();
+            }
+            if (!HasImportSignature(format, prefix))
+                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "import_signature_mismatch", "ساختار فایل با نوع انتخاب‌شده سازگار نیست.");
+            var now = DateTimeOffset.UtcNow;
+            var asset = new Asset
+            {
+                Id = assetId,
+                OwnerId = owner,
+                StorageKey = sourceKey.Value.Value,
+                MediaType = SourceMediaType(format),
+                ByteSize = size,
+                Checksum = await ChecksumAsync(sourceKey.Value, HttpContext.RequestAborted),
+                State = "staging",
+                CreatedAt = now
+            };
+            var row = new DesignImport
+            {
+                Id = importId, OwnerId = owner, SourceAssetId = assetId, DetectedFormat = format,
+                State = "queued", ReportJson = "{}", Version = 1, CreatedAt = now, UpdatedAt = now,
+                ExpiresAt = now + SessionLifetime
+            };
+            await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+            database.Assets.Add(asset);
+            database.DesignImports.Add(row);
+            await quota.CommitReservationInTransactionAsync(owner, maximumBytes, size, HttpContext.RequestAborted);
+            await database.SaveChangesAsync(HttpContext.RequestAborted);
+            await transaction.CommitAsync(HttpContext.RequestAborted);
+            reservationCommitted = true;
+            sourceKey = null;
+            SetEtag(row);
+            return AcceptedAtAction(nameof(Get), new { id = row.Id }, ToResponse(row));
+        }
+        finally
+        {
+            if (sourceKey is not null) await files.RemoveAsync(sourceKey.Value, CancellationToken.None);
+            if (!reservationCommitted)
+            {
+                database.ChangeTracker.Clear();
+                await quota.ReleaseReservationAsync(owner, maximumBytes, CancellationToken.None);
+            }
+        }
     }
 
     [HttpGet("{id:guid}")]
@@ -122,6 +205,32 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
     private static HashSet<Guid> GetAssetIds(string json) { using var doc = JsonDocument.Parse(json); var ids = new HashSet<Guid>(); Visit(doc.RootElement, ids); return ids; }
     private static void Visit(JsonElement value, ISet<Guid> ids) { if (value.ValueKind == JsonValueKind.Object) foreach (var p in value.EnumerateObject()) { if (p.NameEquals("assetId") && p.Value.ValueKind == JsonValueKind.String) ids.Add(p.Value.GetGuid()); else Visit(p.Value, ids); } else if (value.ValueKind == JsonValueKind.Array) foreach (var item in value.EnumerateArray()) Visit(item, ids); }
     private static DesignImportResponse ToResponse(DesignImport row) => new(row.Id, row.DetectedFormat, row.State, row.Version, row.ExpiresAt, row.ReportJson, row.ErrorCode, row.ResultingDocumentId);
+    private async Task<string> ChecksumAsync(PrivateFileKey key, CancellationToken cancellationToken)
+    {
+        await using var stream = await files.OpenReadAsync(key, cancellationToken);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, cancellationToken));
+    }
+    private static bool HasImportSignature(string format, byte[] prefix) => format switch
+    {
+        "psd" => prefix.Length >= 6 && prefix.AsSpan(0, 4).SequenceEqual("8BPS"u8) && prefix[5] == 1,
+        "ora" => prefix.Length >= 4 && prefix.AsSpan(0, 2).SequenceEqual("PK"u8),
+        "png" => prefix.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+        "jpeg" => prefix.Length >= 3 && prefix[0] == 0xff && prefix[1] == 0xd8 && prefix[2] == 0xff,
+        "svg" => LooksLikeSvg(prefix),
+        _ => false
+    };
+    private static bool LooksLikeSvg(byte[] bytes)
+    {
+        var value = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        return value.StartsWith("<svg", StringComparison.OrdinalIgnoreCase) || value.StartsWith("<?xml", StringComparison.OrdinalIgnoreCase);
+    }
+    private static string SourceMediaType(string format) => format switch
+    {
+        "psd" => "application/vnd.adobe.photoshop", "ora" => "image/openraster", "svg" => "image/svg+xml",
+        "png" => "image/png", "jpeg" => "image/jpeg", _ => "application/octet-stream"
+    };
+    private static DocresaApiException ImportTooLarge() => new(StatusCodes.Status413PayloadTooLarge,
+        "import_too_large", "حجم فایل واردسازی از حد مجاز بیشتر است.");
 }
 
 public sealed record CreateDesignImportRequest(Guid SourceAssetId, string Format);

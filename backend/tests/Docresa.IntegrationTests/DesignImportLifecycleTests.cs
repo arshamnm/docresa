@@ -78,6 +78,25 @@ public sealed class DesignImportLifecycleTests
         Assert.Equal(HttpStatusCode.OK, document.StatusCode);
         using var parsed = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
         Assert.Equal(0, parsed.RootElement.GetProperty("design").GetProperty("elements").GetArrayLength());
+
+        var psdSource = new byte[] { (byte)'8', (byte)'B', (byte)'P', (byte)'S', 0, 1, 0, 0, 0, 0 };
+        using var sourceUpload = new HttpRequestMessage(HttpMethod.Post, "/api/v1/design-imports/upload?format=psd")
+        {
+            Content = new ByteArrayContent(psdSource)
+        };
+        sourceUpload.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AddSecurity(sourceUpload, csrf);
+        using var queuedResponse = await client.SendAsync(sourceUpload);
+        Assert.Equal(HttpStatusCode.Accepted, queuedResponse.StatusCode);
+        var queued = await queuedResponse.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(queued);
+        Assert.Equal("queued", queued.State);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var sourceAssetId = await database.DesignImports.Where(item => item.Id == queued.Id).Select(item => item.SourceAssetId).SingleAsync();
+            Assert.Equal("staging", await database.Assets.Where(asset => asset.Id == sourceAssetId).Select(asset => asset.State).SingleAsync());
+        }
     }
 
     [Fact]
