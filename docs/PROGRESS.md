@@ -1,13 +1,13 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1B
+- Active milestone: 1C
 - Next milestone: none
-- Last session: [S0013](tracking/sessions/S0013.md)
+- Last session: [S0014](tracking/sessions/S0014.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is authorized and active. B01–B04, B06 and B07 are verified. Run `50938126882` passed the candidate-export workflow with variable-aware independent reference capture. S0013-C09 records native-resolution review and freezes the direction/variable and font-weight full-page/text-crop references with hashes. B05 remains open until the export-disabled hosted run passes all immutable golden comparisons. B08's ADR records the selected path and evidence; its gate report remains open.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 authentication/CSRF/configuration inspection is the current task.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Run hosted Verify on the committed frozen references with `export_renderer_goldens=false` and benchmarks disabled. If the full suite and static full/text golden comparisons pass, complete the 1B gate report and acceptance under the standing authorization, then continue into 1C. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Begin 1C/C01 by reading implementation-specification section 7 and inspecting existing Identity, cookie, CSRF, rate-limit, returnTo and private/public configuration code. Preserve the accepted 1B gate report and evidence. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 

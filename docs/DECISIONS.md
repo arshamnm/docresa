@@ -54,12 +54,12 @@ Read fixed product/technical choices in the [implementation specification](plans
 ## DEC-0007 — Keep one shared inline SVG and foreignObject renderer
 
 - Date: 2026-12-22
-- Status: proposed for 1B gate review
+- Status: active
 - Source: 1B/B05–B08 experiments and [S0013](tracking/sessions/S0013.md).
 - Decision: Retain the schema-v1 TypeScript renderer that builds inline SVG with trusted foreignObject XHTML text. Use it for browser preview and worker PNG/JPEG/PDF capture, with exact local font manifests and fail-closed cmap coverage. Keep Moveable/Selecto as the isolated interaction experiment with document matrices as authority.
 - Reason: Current hosted Chromium tests pass the bilingual output, exact dimensions, selectable PDF text, raster comparison, owned assets, nested transforms, missing-glyph rejection, and interaction matrix/selection behavior. The measured 1/100/500 output stays within the existing 2-GiB process-tree RSS limit on the tested 16-GiB runner.
-- Consequences: No second renderer, host font fallback or external font/assets are introduced. Limits and known deviations are recorded in [ADR-001](rendering/ADR-001-renderer.md). This decision remains proposed until the complete 1B gate, including visual review of all required bidi/shaping fixture images and the approved memory-host limitation, is ready for user review.
-- Evidence: [S0013-C04](tracking/sessions/S0013.md#s0013-c04); remaining visual evidence is tracked by [S0013-C05](tracking/sessions/S0013.md#s0013-c05).
+- Consequences: No second renderer, host font fallback or external font/assets are introduced. Limits and known deviations are recorded in [ADR-001](rendering/ADR-001-renderer.md). The 1B gate accepted this decision with the measured 16-GiB-host and API endpoint limitations recorded in ADR-001; no claim is made that an 8-GiB host or future document/job endpoints were measured.
+- Evidence: [S0013-C04](tracking/sessions/S0013.md#s0013-c04); final review and gate evidence are recorded in [S0013-C09](tracking/sessions/S0013.md#s0013-c09), [S0013-C12](tracking/sessions/S0013.md#s0013-c12), and [S0013-C13](tracking/sessions/S0013.md#s0013-c13).
 
 ## New decision format
 

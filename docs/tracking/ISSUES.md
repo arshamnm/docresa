@@ -28,16 +28,16 @@
 
 ## ISS-0003 — Current local browser review is unavailable
 
-- State: open
+- State: resolved
 - Severity: medium
-- Blocks gate: yes
+- Blocks gate: no
 - Milestone/task: 1B/B05, B06
 - First observed: [S0012-C71](sessions/S0012.md#s0012-c71), [S0012-C75](sessions/S0012.md#s0012-c75)
-- Symptom and reproduction: Local Chromium headless capture in the managed container timed out after profile and TLS errors and produced no PNG. The shared Cloud Browser initially loaded the local renderer and sandbox routes, then rejected the refreshed `http://127.0.0.1:3000/interaction-sandbox` URL under its URL policy and prohibited alternate browser surfaces.
-- Expected behavior: B05 needs immutable human-reviewed raster references and B06 needs final browser verification of select/group/ungroup/drag/zoom behavior.
-- Impact: Current hosted B05 assertions compare runtime captures without frozen approved artifacts; final B06 pointer behavior after the last fixes and zoom interaction have not been reviewed. B05 and B06 remain in progress.
-- Next action: Generate candidate reference artifacts through the pinned hosted Chromium job and retain them for human inspection; complete B06 interaction review in a browser context allowed to access the local preview.
-- Resolution: none.
+- Symptom and reproduction: Local Chromium headless capture in the managed container timed out after profile and TLS errors and produced no PNG. The shared Cloud Browser rejected the refreshed local interaction route under its URL policy and prohibited alternate browser surfaces.
+- Expected behavior: B05 needs immutable human-reviewed raster references and B06 needs final rendered verification of select/group/ungroup/drag/zoom behavior.
+- Impact: Local-browser visual review was unavailable.
+- Next action: none.
+- Resolution: Hosted pinned Chromium generated the final sandbox screenshot in run `50940334558`; S0013-C12 inspected it at native resolution after the automated drag, zoom, multi-select, nested grouping and ungroup assertions. The full/text renderer candidates were reviewed in S0013-C09 and immutable comparisons passed in S0013-C10.
 
 Append issues using this format and the next unused ID. Link the issue from its milestone/session; preserve resolved history.
 

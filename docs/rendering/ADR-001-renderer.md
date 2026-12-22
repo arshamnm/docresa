@@ -1,6 +1,6 @@
 # ADR-001 — Phase 1 document rendering and interaction baseline
 
-- Status: proposed for 1B gate review
+- Status: accepted for 1B
 - Date: 2026-12-22
 - Decision owners: Docresa Phase 1 implementation
 - Evidence: [S0012](../tracking/sessions/S0012.md), [S0013](../tracking/sessions/S0013.md)
@@ -46,11 +46,11 @@ Run `50923641784` measured the renderer benchmark on GitHub Actions Ubuntu `26.0
 
 The 500-row output totals were 9,973,381 bytes PNG, 10,558,188 bytes JPEG and 13,592,583 bytes PDF. Peak testhost-plus-Chromium process-tree RSS was 2,021,640 KiB against the 2,097,152 KiB limit; peak scratch usage was 7,534,990 bytes. A 25-megapixel PNG was accepted and the 25.5-megapixel case rejected. The API p95 was 3.05 ms over 6,483 requests at a nominal 5 requests/second.
 
-The reference plan proposed an 8-GiB host. The measured runner reported 16 GiB, so these measurements do not establish performance on the proposed 8-GiB reference machine. RSS starts at the renderer testhost/Chromium tree, not a production Worker/API process pair. The concurrent API probe covered `/health/live` and `/api/v1/capabilities`, not document list or job-status endpoints. The listed values are observed results, not replacement budgets approved for a smaller host. Re-run the benchmark on an 8-GiB reference host before claiming that target.
+The reference plan proposed an 8-GiB host; this hosted runner reported 16 GiB. The 100/500-row times, renderer process-tree RSS and measured API p95 were within their recorded numeric limits, but this run does not establish behavior under total 8-GiB host pressure. RSS starts at the renderer testhost/Chromium tree, not a production Worker/API process pair. At this milestone the concurrent API probe covered `/health/live` and `/api/v1/capabilities`; document list and job-status endpoints are not yet implemented. Keep these as explicit limits when applying the figures to a smaller host or later API surface.
 
 ## Interaction experiment
 
-The `/interaction-sandbox` route uses Moveable and Selecto with the schema affine matrix tree as authority. The hosted C80 browser regression checks an RTL shell with an explicitly LTR stage, drag matrix updates, zoom, multi-selection, nested grouping, and matrix-preserving ungroup. The matrix test suite also covers parent/local composition and nested transforms. No document-coordinate RTL mirroring is applied. These checks establish the experiment only; the route is not the production editor and final manual screenshot review remains outstanding.
+The `/interaction-sandbox` route uses Moveable and Selecto with the schema affine matrix tree as authority. The hosted C80 browser regression checks an RTL shell with an explicitly LTR stage, drag matrix updates, zoom, multi-selection, nested grouping, and matrix-preserving ungroup. The matrix test suite also covers parent/local composition and nested transforms. No document-coordinate RTL mirroring is applied. These checks establish the experiment only; the route is not the production editor and the hosted final-state screenshot was reviewed in S0013-C12.
 
 ## Retained artifacts and unresolved scope
 
