@@ -144,7 +144,7 @@ jobs:
       - name: Build and smoke-test the API importer image
         run: |
           docker build --file backend/src/Docresa.Api/Dockerfile --tag docresa-api:c05 .
-          docker run --rm --entrypoint node docresa-api:c05 --input-type=module -e "import { createCanvas } from 'canvas'; const image = createCanvas(2, 2).toBuffer('image/png'); if (!image.length) process.exit(1); console.log('node-canvas runtime loaded');"
+          docker run --rm --workdir /app/packages/design-importer --entrypoint node docresa-api:c05 --input-type=module -e "import { createCanvas } from 'canvas'; const image = createCanvas(2, 2).toBuffer('image/png'); if (!image.length) process.exit(1); console.log('node-canvas runtime loaded');"
           docker run --rm --interactive --entrypoint prlimit docresa-api:c05 --as=8589934592 --cpu=15 -- node --max-old-space-size=128 /app/packages/design-importer/src/normalize-raster.mjs 25000000 26214400 < packages/renderer/fixtures/goldens/bidi-mixed-line.full.png > "$RUNNER_TEMP/docresa-normalized.png"
           test -s "$RUNNER_TEMP/docresa-normalized.png"
           docker run --rm --entrypoint dpkg-query docresa-api:c05 -W libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libjpeg62-turbo libgif7 librsvg2-2 util-linux
