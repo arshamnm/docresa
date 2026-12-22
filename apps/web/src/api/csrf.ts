@@ -30,3 +30,22 @@ export async function csrfFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
   return response;
 }
+
+export async function csrfUpload(input: string, body: Blob, onProgress: (percentage: number) => void): Promise<Response> {
+  const token = requestToken ?? await refreshCsrfToken();
+  return await new Promise<Response>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", input);
+    request.withCredentials = true;
+    request.setRequestHeader("X-CSRF-TOKEN", token);
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = event => {
+      if (event.lengthComputable) onProgress(Math.max(0, Math.min(100, Math.round(event.loaded / event.total * 100))));
+    };
+    request.onload = () => resolve(new Response(request.responseText, { status: request.status, statusText: request.statusText,
+      headers: { "Content-Type": request.getResponseHeader("content-type") ?? "application/json" } }));
+    request.onerror = () => reject(new Error("upload_network_error"));
+    request.onabort = () => reject(new Error("upload_canceled"));
+    request.send(body);
+  });
+}

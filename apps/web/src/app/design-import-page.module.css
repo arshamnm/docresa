@@ -1,0 +1,15 @@
+.form, .session { width: min(100%, 720px); display: flex; flex-direction: column; gap: 18px; padding: clamp(18px, 4vw, 28px); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.field { display: flex; flex-direction: column; gap: 7px; color: var(--ink); font-weight: 600; }
+.field input { min-height: 42px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.field input[type="file"] { padding: 8px; }
+.progress { display: grid; gap: 8px; color: var(--muted); font-size: 13px; }
+.progress progress { width: 100%; accent-color: var(--accent); }
+.reportEntry { padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fbfcfd; line-height: 1.8; }
+.reportEntry p { margin: 0 0 6px; }
+.reportEntry label, .ack { display: inline-flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
+.reportEntry input, .ack input { margin-top: 6px; accent-color: var(--accent); }
+.blocking { color: var(--danger); font-weight: 600; }
+
+@media (max-width: 620px) {
+  .form, .session { padding: 16px; }
+}
