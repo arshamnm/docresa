@@ -227,9 +227,9 @@ public sealed class WorkerRenderCaptureTests
           "elements": [
             { "kind": "group", "id": "30000000-0000-4000-a000-000000000011", "name": "Outer", "visible": true, "locked": false, "opacity": 1, "width": 150, "height": 100, "transform": [1,0,0,1,12,10], "children": [
               { "kind": "image", "id": "30000000-0000-4000-a000-000000000012", "name": "Embedded PNG", "visible": true, "locked": false, "opacity": 1, "width": 28, "height": 28, "transform": [0,1,-1,0,42,22], "assetId": "30000000-0000-4000-a000-000000000001", "fit": "stretch" },
-              { "kind": "group", "id": "30000000-0000-4000-a000-000000000013", "name": "Nested SVG and text", "visible": true, "locked": false, "opacity": 0.8, "width": 112, "height": 62, "transform": [1,0,0,1,26,34], "children": [
+              { "kind": "group", "id": "30000000-0000-4000-a000-000000000013", "name": "Nested SVG and text", "visible": true, "locked": false, "opacity": 0.8, "width": 150, "height": 62, "transform": [1,0,0,1,26,34], "children": [
                 { "kind": "svg", "id": "30000000-0000-4000-a000-000000000014", "name": "Owned SVG", "visible": true, "locked": false, "opacity": 1, "width": 30, "height": 30, "transform": [1,0,0,1,0,0], "assetId": "30000000-0000-4000-a000-000000000002", "fit": "contain" },
-                { "kind": "text", "id": "30000000-0000-4000-a000-000000000015", "name": "Rotated text", "visible": true, "locked": false, "opacity": 1, "width": 82, "height": 28, "transform": [0.866,0.5,-0.5,0.866,28,10], "segments": [{ "kind": "literal", "text": "ROTATED-ID-007" }], "fontId": "noto-sans", "fontSize": 15, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" }
+                { "kind": "text", "id": "30000000-0000-4000-a000-000000000015", "name": "Rotated text", "visible": true, "locked": false, "opacity": 1, "width": 120, "height": 28, "transform": [0.866,0.5,-0.5,0.866,28,10], "segments": [{ "kind": "literal", "text": "ROTATED-ID-007" }], "fontId": "noto-sans", "fontSize": 15, "fontWeight": 700, "color": "#173c43", "alignment": "start", "direction": "ltr", "lineHeight": 1.2, "wrap": "none", "overflow": "clip" }
               ] }
             ] }
           ],
