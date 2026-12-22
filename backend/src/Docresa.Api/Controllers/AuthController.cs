@@ -243,22 +243,22 @@ public sealed class AuthController(
 
 public sealed record CsrfBootstrapResponse(string RequestToken);
 public sealed record LoginRequest(
-    [property: Required, EmailAddress, MaxLength(320)] string Email,
-    [property: Required, StringLength(128, MinimumLength = 12)] string Password,
+    [param: Required, EmailAddress, MaxLength(320)] string Email,
+    [param: Required, StringLength(128, MinimumLength = 12)] string Password,
     string? ReturnTo);
 public sealed record LoginResponse(string ReturnTo);
 public sealed record RegisterRequest(
-    [property: Required, EmailAddress, MaxLength(320)] string Email,
-    [property: Required, StringLength(128, MinimumLength = 12)] string Password,
-    [property: MaxLength(100)] string? DisplayName,
+    [param: Required, EmailAddress, MaxLength(320)] string Email,
+    [param: Required, StringLength(128, MinimumLength = 12)] string Password,
+    [param: MaxLength(100)] string? DisplayName,
     string? ReturnTo);
 public sealed record RegisterResponse(string Message, string ReturnTo, bool ConfirmationRequired);
-public sealed record EmailRequest([property: Required, EmailAddress, MaxLength(320)] string Email);
+public sealed record EmailRequest([param: Required, EmailAddress, MaxLength(320)] string Email);
 public sealed record ConfirmationRequest(
-    [property: Required, EmailAddress, MaxLength(320)] string Email,
-    [property: Required, MaxLength(4096)] string Token);
+    [param: Required, EmailAddress, MaxLength(320)] string Email,
+    [param: Required, MaxLength(4096)] string Token);
 public sealed record ResetPasswordRequest(
-    [property: Required, EmailAddress, MaxLength(320)] string Email,
-    [property: Required, MaxLength(4096)] string Token,
-    [property: Required, StringLength(128, MinimumLength = 12)] string NewPassword);
+    [param: Required, EmailAddress, MaxLength(320)] string Email,
+    [param: Required, MaxLength(4096)] string Token,
+    [param: Required, StringLength(128, MinimumLength = 12)] string NewPassword);
 public sealed record AccountActionResponse(string Message);
