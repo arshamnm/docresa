@@ -29,7 +29,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("نام نمایشی").FillAsync("کاربر آزمایشی");
         var email = $"workspace-{Guid.NewGuid():N}@example.test";
         await page.GetByLabel("ایمیل").FillAsync(email);
-        await page.GetByLabel("گذرواژه", new() { Exact = true }).FillAsync("WorkspacePassword123!");
+        await page.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
         await page.GetByLabel("تکرار گذرواژه").FillAsync("WorkspacePassword123!");
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت حساب" }).ClickAsync();
         await page.WaitForURLAsync("**/workspace");
@@ -49,7 +49,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
         await page.WaitForURLAsync("**/login");
         await page.GetByLabel("ایمیل").FillAsync(email);
-        await page.GetByLabel("گذرواژه", new() { Exact = true }).FillAsync("WorkspacePassword123!");
+        await page.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
         await page.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
         await page.WaitForURLAsync("**/workspace");
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();

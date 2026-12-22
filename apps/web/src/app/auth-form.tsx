@@ -39,14 +39,22 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [token, setToken] = useState("");
   const [capabilities, setCapabilities] = useState<Capabilities>({ registrationEnabled: true, recoveryEnabled: true });
   const [resendBusy, setResendBusy] = useState(false);
+  const [authChecked, setAuthChecked] = useState(mode !== "login" && mode !== "signup");
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    setReturnTo(safeDestination(query.get("returnTo")));
+    const destination = safeDestination(query.get("returnTo"));
+    setReturnTo(destination);
     setEmail(query.get("email") ?? "");
     setToken(query.get("token") ?? "");
     void fetch("/api/v1/capabilities", { cache: "no-store" }).then(response => response.ok ? response.json() as Promise<Capabilities> : null).then(value => { if (value) setCapabilities(value); }).catch(() => undefined);
-  }, []);
+    if (mode === "login" || mode === "signup") {
+      void fetch("/api/v1/documents?limit=1", { credentials: "include", cache: "no-store" }).then(response => {
+        if (response.ok) router.replace(destination);
+        else setAuthChecked(true);
+      }).catch(() => { setAuthChecked(true); setError("بررسی نشست کامل نشد؛ در صورت اختلال، ورود را دوباره امتحان کنید."); });
+    }
+  }, [mode, router]);
 
   const config: Record<Mode, { title: string; description?: string }> = {
     login: { title: "ورود به حساب", description: "برای ادامه به فضای شخصی خود وارد شوید." },
@@ -95,10 +103,11 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const disabled = (mode === "signup" && !capabilities.registrationEnabled) || ((mode === "forgot" || mode === "reset") && !capabilities.recoveryEnabled);
 
   return <PublicFrame><div className="auth-card"><Heading title={config[mode].title} description={config[mode].description} />
+    {!authChecked && <p className="muted" role="status">در حال بررسی نشست…</p>}
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     {disabled && <Notice>این امکان در پیکربندی فعلی فعال نیست. برای ادامه با مسیر ورود اقدام کنید.</Notice>}
     {mode === "confirm" && (!email || !token) && <><Notice error>پیوند تأیید ناقص یا نامعتبر است. برای دریافت راهنمای تازه، نشانی ایمیل را وارد کنید.</Notice><form className="stack-form" onSubmit={event => { event.preventDefault(); void resendConfirmation(); }}><label>ایمیل<input type="email" required maxLength={320} value={email} onChange={event => setEmail(event.target.value)} /></label><PrimaryButton disabled={resendBusy}>{resendBusy ? "در حال ارسال…" : "ارسال راهنمای تازه"}</PrimaryButton></form></>}
-    {!disabled && (mode !== "confirm" || (email && token)) && <form className="stack-form" onSubmit={submit}>
+    {authChecked && !disabled && (mode !== "confirm" || (email && token)) && <form className="stack-form" onSubmit={submit}>
       {mode === "signup" && <label>نام نمایشی <input name="displayName" maxLength={100} autoComplete="name" /></label>}
       {mode !== "reset" && mode !== "confirm" && <label>ایمیل <input name="email" type="email" required maxLength={320} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>}
       {(mode === "reset" || mode === "confirm") && <label>ایمیل <input name="email" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>}
