@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D03 are verified. D04 layer operations and local checks pass; hosted browser/API verification is active. See [S0016-C13](tracking/sessions/S0016.md#s0016-c13).
+- D01–D04 are verified. D04 passed the authenticated browser and persistence journey; D05 alignment, guides and snapping is active. See [S0016-C16](tracking/sessions/S0016.md#s0016-c16).
 
 ## Phase 1 final acceptance
 
