@@ -166,6 +166,7 @@ public sealed class WorkspaceFlowTests
         Assert.NotNull(renderedTextBounds);
         var textTransformBeforeSnap = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").GetAttributeAsync("transform");
         var snapDx = guideScreenBounds!.X - textScreenBounds!.X;
+        await page.EvaluateAsync("() => { window.__docresaSnapPointerEvents = []; const svg = document.querySelector('[aria-label=\"بوم طراحی\"] > svg'); for (const type of ['pointerdown', 'pointermove', 'pointerup']) svg.addEventListener(type, event => { const target = event.target instanceof Element ? event.target.closest('[data-element-id]') : null; window.__docresaSnapPointerEvents.push({ type, targetId: target?.getAttribute('data-element-id') ?? null, x: event.clientX, y: event.clientY, button: event.button }); }, true); }");
         await page.Mouse.MoveAsync(renderedTextBounds!.X + renderedTextBounds.Width / 2, renderedTextBounds.Y + renderedTextBounds.Height / 2);
         await page.Mouse.DownAsync();
         await page.Mouse.MoveAsync(renderedTextBounds.X + renderedTextBounds.Width / 2 + snapDx, renderedTextBounds.Y + renderedTextBounds.Height / 2, new MouseMoveOptions { Steps = 4 });
@@ -173,8 +174,9 @@ public sealed class WorkspaceFlowTests
         var snappedText = page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']");
         var snappedTextBounds = await snappedText.BoundingBoxAsync();
         var textTransformAfterSnap = await snappedText.GetAttributeAsync("transform");
+        var snapPointerEvents = await page.EvaluateAsync<string>("() => JSON.stringify(window.__docresaSnapPointerEvents)");
         Assert.NotNull(snappedTextBounds);
-        Assert.True(Math.Abs(snappedTextBounds!.X - guideScreenBounds.X) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}");
+        Assert.True(Math.Abs(snappedTextBounds!.X - guideScreenBounds.X) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}; pointer events={snapPointerEvents}");
         var canvasSvg = page.Locator("[aria-label='بوم طراحی'] > svg");
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
