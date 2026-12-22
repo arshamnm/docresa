@@ -86,7 +86,8 @@ public sealed class AssetsController(
                     }
                     catch (Exception exception) when (exception is InvalidDataException or System.Xml.XmlException)
                     {
-                        throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_svg", "ساختار SVG امن یا پشتیبانی‌شده نیست.");
+                        throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_svg",
+                            "ساختار SVG امن یا پشتیبانی‌شده نیست.", diagnostic: exception.Message);
                     }
                 }
                 normalizedKey = await files.StageAsync(new MemoryStream(sanitized.Bytes, writable: false), PrivateStorageArea.Staging,
