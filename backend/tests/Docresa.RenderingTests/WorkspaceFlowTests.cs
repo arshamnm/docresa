@@ -22,7 +22,11 @@ public sealed class WorkspaceFlowTests
             ServiceWorkers = ServiceWorkerPolicy.Block,
         });
         var page = await context.NewPageAsync();
+        page.SetDefaultTimeout(10_000);
+        page.SetDefaultNavigationTimeout(10_000);
+        Console.WriteLine("[WorkspaceFlow] landing");
         await page.GotoAsync("http://127.0.0.1:3000/", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        Console.WriteLine("[WorkspaceFlow] login and signup form");
         await page.GetByRole(AriaRole.Link, new() { Name = "شروع طراحی" }).ClickAsync();
         await page.WaitForURLAsync("**/login?returnTo=%2Fworkspace");
         await page.GetByRole(AriaRole.Link, new() { Name = "ساخت حساب" }).ClickAsync();
@@ -34,10 +38,12 @@ public sealed class WorkspaceFlowTests
         var registrationResponseTask = page.WaitForResponseAsync(response => response.Url.EndsWith("/auth/register", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت حساب" }).ClickAsync();
         var registrationResponse = await registrationResponseTask;
+        Console.WriteLine("[WorkspaceFlow] registration response received");
         var registrationBody = await registrationResponse.TextAsync();
         Assert.True(registrationResponse.Ok, $"Registration returned {(int)registrationResponse.Status}: {registrationBody}");
         await page.WaitForURLAsync("**/workspace", new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = "سندهای من" }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] workspace loaded");
         await page.GetByRole(AriaRole.Link, new() { Name = "سند جدید" }).ClickAsync();
 
         const string title = "سند آزمون فضای کار";
@@ -53,15 +59,18 @@ public sealed class WorkspaceFlowTests
         await page.EvaluateAsync("() => { window.__docresaSubmitSeen = false; document.addEventListener('submit', () => { window.__docresaSubmitSeen = true; }, true); }");
         var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
+        Console.WriteLine("[WorkspaceFlow] document submit clicked");
         await page.WaitForTimeoutAsync(1500);
         var pageText = await page.Locator("body").InnerTextAsync();
         var submitSeen = await page.EvaluateAsync<bool>("() => window.__docresaSubmitSeen");
         Assert.True(createResponseTask.IsCompleted, $"Document create did not send a request. Submit event: {submitSeen}; form: {formState}; browser errors: {string.Join(" | ", clientErrors)}; page: {pageText}");
         var createResponse = await createResponseTask;
+        Console.WriteLine("[WorkspaceFlow] document response received");
         var createBody = await createResponse.TextAsync();
         Assert.True((int)createResponse.Status == 201, $"Document create returned {(int)createResponse.Status}: {createBody}");
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] editor loaded");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
@@ -72,6 +81,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
         await page.WaitForURLAsync("**/workspace");
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] logged back in");
 
         page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
         var renameResponses = new List<IResponse>();
@@ -81,14 +91,17 @@ public sealed class WorkspaceFlowTests
                 renameResponses.Add(response);
         };
         await page.GetByRole(AriaRole.Button, new() { Name = "تغییر نام" }).ClickAsync();
+        Console.WriteLine("[WorkspaceFlow] rename clicked");
         await page.WaitForTimeoutAsync(1_500);
         Assert.NotEmpty(renameResponses);
         var renameResponse = renameResponses[0];
         var renameBody = await renameResponse.TextAsync();
         Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}: {renameBody}");
         await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
+        Console.WriteLine("[WorkspaceFlow] renamed");
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
         await page.GetByText("هنوز سندی ندارید.", new() { Exact = false }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] deleted");
     }
 }
