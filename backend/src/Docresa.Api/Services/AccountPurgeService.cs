@@ -57,6 +57,11 @@ public sealed class AccountPurgeService(
             logger.LogInformation("Purged account {OwnerId} after its configured retention period.", ownerId);
         }
 
+        await new DesignImportLeaseService(database).ExpireAsync(cancellationToken);
+        await database.DesignImports
+            .Where(row => row.ExpiresAt <= now && (row.State == "failed" || row.State == "canceled"))
+            .ExecuteDeleteAsync(cancellationToken);
+
         if (files is null) return;
         var staleAssets = await database.Assets.AsNoTracking()
             .Where(asset => asset.State == "staging" && asset.CreatedAt <= now.AddHours(-configuration.Retention.UnreferencedAssetGraceHours)

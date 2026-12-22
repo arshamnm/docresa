@@ -19,6 +19,51 @@ namespace Docresa.IntegrationTests;
 public sealed class AccountManagementTests
 {
     [Fact]
+    public async Task Expired_design_import_releases_its_staging_source_after_retention()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var user = new AppUser
+        {
+            Id = Guid.NewGuid(), UserName = $"import-cleanup-{Guid.NewGuid():N}@example.test",
+            Email = $"import-cleanup-{Guid.NewGuid():N}@example.test", DisplayName = "آزمایش", CreatedAt = DateTimeOffset.UtcNow
+        };
+        Assert.True((await services.GetRequiredService<UserManager<AppUser>>().CreateAsync(user, "CleanupPassword123")).Succeeded);
+        var files = services.GetRequiredService<IPrivateFileStore>();
+        var assetId = Guid.NewGuid();
+        var sourceBytes = new byte[] { (byte)'8', (byte)'B', (byte)'P', (byte)'S', 0, 1 };
+        using var source = new MemoryStream(sourceBytes);
+        var sourceKey = await files.StageAsync(source, PrivateStorageArea.Staging, user.Id, assetId, 100);
+        var created = DateTimeOffset.UtcNow.AddHours(-49);
+        var database = services.GetRequiredService<DocresaDbContext>();
+        database.Assets.Add(new Asset
+        {
+            Id = assetId, OwnerId = user.Id, StorageKey = sourceKey.Value, MediaType = "application/vnd.adobe.photoshop",
+            ByteSize = sourceBytes.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(sourceBytes)),
+            State = "staging", CreatedAt = created
+        });
+        var importId = Guid.NewGuid();
+        database.DesignImports.Add(new DesignImport
+        {
+            Id = importId, OwnerId = user.Id, SourceAssetId = assetId, DetectedFormat = "psd", State = "needs_review",
+            ReportJson = "{\"entries\":[]}", Version = 2, CreatedAt = created, UpdatedAt = created,
+            ExpiresAt = DateTimeOffset.UtcNow.AddHours(-25)
+        });
+        await database.SaveChangesAsync();
+
+        var cleanup = new Docresa.Api.Services.AccountPurgeService(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            services.GetRequiredService<DocresaOptions>(),
+            services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Docresa.Api.Services.AccountPurgeService>>());
+        await cleanup.RunOnceAsync(CancellationToken.None);
+
+        Assert.False(await database.DesignImports.AnyAsync(row => row.Id == importId));
+        Assert.False(await database.Assets.AnyAsync(asset => asset.Id == assetId));
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await files.OpenReadAsync(sourceKey, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Profile_password_and_confirmed_deletion_disable_access_then_purge_data()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
