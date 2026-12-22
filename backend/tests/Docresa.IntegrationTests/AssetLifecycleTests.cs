@@ -52,7 +52,7 @@ public sealed class AssetLifecycleTests
         const string safeSvg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 40 20\"><g transform=\"translate(2 3)\"><path d=\"M0 0 L10 10 Z\" fill=\"#1a7f84\"/></g></svg>";
         using var svgRequest = CreateUploadRequest(Encoding.UTF8.GetBytes(safeSvg), "image/svg+xml", csrf);
         using var svg = await client.SendAsync(svgRequest);
-        Assert.Equal(HttpStatusCode.Created, svg.StatusCode);
+        Assert.True(svg.StatusCode == HttpStatusCode.Created, await svg.Content.ReadAsStringAsync());
         var svgAsset = await svg.Content.ReadFromJsonAsync<AssetResponse>();
         Assert.NotNull(svgAsset);
         Assert.Equal("image/svg+xml", svgAsset.MediaType);
