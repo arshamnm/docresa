@@ -84,6 +84,11 @@ public sealed class AssetsController(
                     {
                         sanitized = svgSanitizer.Sanitize(memory.ToArray(), options.Limits.MaxElements, options.Limits.MaxGroupDepth);
                     }
+                    catch (SvgTextRequiresOutlineException)
+                    {
+                        throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "svg_text_requires_outline",
+                            "متن زنده SVG در این نسخه پشتیبانی نمی‌شود. متن را در فایل مبدأ به مسیر تبدیل کنید و دوباره بارگذاری کنید.");
+                    }
                     catch (Exception exception) when (exception is InvalidDataException or System.Xml.XmlException)
                     {
                         throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_svg",

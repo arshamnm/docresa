@@ -69,6 +69,7 @@ public sealed class OraArchiveReader
         var width = ReadDimension(root, "w", maximumDimension);
         var height = ReadDimension(root, "h", maximumDimension);
         var stack = root.Element("stack") ?? throw new InvalidDataException("ORA stack element is missing.");
+        RequireAttributes(stack, "name", "opacity", "visibility", "composite-op", "x", "y", "isolation", "mask");
         if (root.Elements().Any(element => element.Name != "stack")) throw new InvalidDataException("ORA image contains unsupported elements.");
         var layerCount = 0;
         var layers = ReadStack(stack, entries, ref layerCount, maximumLayers, maximumDepth, width, height);
@@ -179,7 +180,13 @@ public sealed class OraArchiveReader
         return value switch { "visible" => true, "hidden" => false, _ => throw new InvalidDataException("ORA layer visibility is invalid.") };
     }
 
-    private static string ReadComposite(XElement element) => (string?)element.Attribute("composite-op") ?? "svg:src-over";
+    private static string ReadComposite(XElement element)
+    {
+        var operation = (string?)element.Attribute("composite-op") ?? "svg:src-over";
+        if (operation.Length > 64 || operation.Any(character => !char.IsAsciiLetterOrDigit(character) && character is not (':' or '-' or '_')))
+            throw new InvalidDataException("ORA composite operation is invalid.");
+        return operation;
+    }
     private static void RequireAttributes(XElement element, params string[] allowed)
     {
         var allow = new HashSet<string>(allowed, StringComparer.Ordinal);

@@ -8,6 +8,11 @@ namespace Docresa.Infrastructure.Storage;
 
 public sealed record SanitizedSvg(byte[] Bytes, int Width, int Height);
 
+public sealed class SvgTextRequiresOutlineException : Exception
+{
+    public SvgTextRequiresOutlineException() : base("SVG live text is unsupported unless converted by the native design importer.") { }
+}
+
 /// <summary>Rebuilds a deliberately small SVG shape language and rejects everything outside it.</summary>
 public sealed partial class SvgAssetSanitizer
 {
@@ -70,6 +75,7 @@ public sealed partial class SvgAssetSanitizer
         if (depth > maximumDepth || ++count > maximumElements) throw new InvalidDataException("SVG shape limits were exceeded.");
         if (source.Name.Namespace != Svg) throw new InvalidDataException("SVG namespaces are not supported.");
         var name = source.Name.LocalName;
+        if (name is "text" or "tspan") throw new SvgTextRequiresOutlineException();
         if (name == "g")
         {
             RejectUnknownAttributes(source, new HashSet<string>(["id", "opacity", "transform"], StringComparer.Ordinal));

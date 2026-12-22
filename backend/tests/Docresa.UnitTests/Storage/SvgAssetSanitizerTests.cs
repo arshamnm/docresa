@@ -44,6 +44,13 @@ public sealed class SvgAssetSanitizerTests
     }
 
     [Fact]
+    public void Gives_live_text_an_explicit_outline_policy()
+    {
+        const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><text x=\"1\" y=\"8\">Hello</text></svg>";
+        Assert.Throws<SvgTextRequiresOutlineException>(() => _sanitizer.Sanitize(Encoding.UTF8.GetBytes(svg), 100, 8));
+    }
+
+    [Fact]
     public void Applies_depth_and_element_bounds()
     {
         const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><g><g><rect width=\"2\" height=\"2\"/></g></g></svg>";
