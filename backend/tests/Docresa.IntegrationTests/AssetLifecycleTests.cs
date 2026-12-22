@@ -31,8 +31,10 @@ public sealed class AssetLifecycleTests
         var email = $"assets-{Guid.NewGuid():N}@example.test";
         using (var register = await SendJsonAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
             Assert.True(register.IsSuccessStatusCode, await register.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
         using (var login = await SendJsonAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
 
         var pngPath = Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png");
         using var rasterRequest = CreateUploadRequest(await File.ReadAllBytesAsync(pngPath), "image/png", csrf);
