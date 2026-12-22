@@ -163,7 +163,6 @@ var app = builder.Build();
 app.UseMiddleware<ApiContractMiddleware>();
 app.UseMiddleware<BrowserOriginValidationMiddleware>();
 app.UseExceptionHandler();
-app.UseMiddleware<AntiforgeryValidationMiddleware>();
 app.UseStatusCodePages(async (StatusCodeContext statusContext) =>
 {
     var response = statusContext.HttpContext.Response;
@@ -200,6 +199,7 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<AntiforgeryValidationMiddleware>();
 app.UseAuthorization();
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy" }));
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

@@ -17,13 +17,13 @@ export async function csrfFetch(input: RequestInfo | URL, init: RequestInit = {}
     return fetch(input, { ...init, credentials: "include", cache: "no-store" });
   }
 
-  const token = await refreshCsrfToken();
+  const token = requestToken ?? await refreshCsrfToken();
   const headers = new Headers(input instanceof Request ? input.headers : undefined);
   new Headers(init.headers).forEach((value, name) => headers.set(name, value));
   headers.set("X-CSRF-TOKEN", token);
   const response = await fetch(input, { ...init, headers, credentials: "include", cache: "no-store" });
   const path = input instanceof Request ? new URL(input.url).pathname : new URL(input.toString(), "http://docresa.local").pathname;
-  if (response.status === 403 || (response.ok && method === "POST" && ["/auth/login", "/auth/logout"].includes(path))) {
+  if (response.status === 403 || (response.ok && method === "POST" && ["/auth/login", "/auth/logout", "/auth/register"].includes(path))) {
     await refreshCsrfToken().catch(() => undefined);
   }
   return response;
