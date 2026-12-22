@@ -43,6 +43,7 @@ public sealed class AccountOptions
     public bool RegistrationEnabled { get; set; }
     public bool RequireConfirmedEmail { get; set; }
     public bool RecoveryEnabled { get; set; }
+    public bool PublicBeta { get; set; }
 }
 
 public sealed class ProcessingOptions
@@ -132,6 +133,8 @@ public sealed class StorageSecrets
 public sealed class IdentitySecrets
 {
     public string KeyRingPath { get; set; } = string.Empty;
+    public string KeyEncryptionCertificatePath { get; set; } = string.Empty;
+    public string KeyEncryptionCertificatePassword { get; set; } = string.Empty;
 }
 
 public sealed class SmtpSecrets

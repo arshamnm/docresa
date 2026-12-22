@@ -93,6 +93,18 @@ public sealed class DocresaConfigurationTests
         Assert.Contains(failures, error => error.Contains("Identity.KeyRingPath", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void Rejects_public_beta_without_confirmation_and_recovery()
+    {
+        using var files = new TemporaryConfigFiles();
+        var overrideFile = files.Write("public-beta.json", """{"Accounts":{"PublicBeta":true}}""");
+        var options = DocresaConfigurationLoader.Load(DefaultConfigPath, overrideFile);
+        var result = new DocresaOptionsValidator(new TestHostEnvironment(Environments.Production)).Validate(Options.DefaultName, options);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains(result.Failures ?? Array.Empty<string>(), error => error.Contains("Accounts.PublicBeta", StringComparison.Ordinal));
+    }
+
     private sealed class TemporaryConfigFiles : IDisposable
     {
         private readonly string _path = Path.Combine(Path.GetTempPath(), $"docresa-config-tests-{Guid.NewGuid():N}");

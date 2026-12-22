@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 authentication/CSRF/configuration inspection is the current task.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 now has the authentication/CSRF/configuration implementation and local web tests; hosted .NET/API/contract verification is the next check.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Begin 1C/C01 by reading implementation-specification section 7 and inspecting existing Identity, cookie, CSRF, rate-limit, returnTo and private/public configuration code. Preserve the accepted 1B gate report and evidence. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Dispatch hosted Verify on the C01 commit to compile and exercise Identity, CSRF/Origin, rate-limit, configuration and generated OpenAPI changes. Fix any hosted failures before verifying C01 or moving to C02. Earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 

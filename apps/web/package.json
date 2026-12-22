@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test:interaction": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test src/app/interaction-sandbox/matrix-tree.test.mjs",
+    "test:interaction": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types --test src/app/interaction-sandbox/matrix-tree.test.mjs src/api/csrf.test.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "contract:types": "openapi-typescript ../../docs/contracts/openapi.v1.json -o src/api/generated.ts"

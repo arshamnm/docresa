@@ -16,7 +16,8 @@ public sealed partial class ApiContractMiddleware(RequestDelegate next)
         context.Response.OnStarting(() =>
         {
             context.Response.Headers[CorrelationHeader] = correlationId;
-            if (context.Request.Path.StartsWithSegments("/api/v1"))
+            if (context.Request.Path.StartsWithSegments("/api/v1")
+                || context.Request.Path.StartsWithSegments("/auth"))
             {
                 context.Response.Headers.CacheControl = "no-store";
                 context.Response.Headers.Pragma = "no-cache";

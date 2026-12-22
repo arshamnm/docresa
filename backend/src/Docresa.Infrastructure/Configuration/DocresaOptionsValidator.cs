@@ -32,7 +32,7 @@ public sealed partial class DocresaOptionsValidator(IHostEnvironment environment
         {
             errors.Add("Site.PublicOrigin must be an absolute HTTP(S) origin without credentials, path, query, or fragment.");
         }
-        else if (environment.IsProduction() && origin.Scheme != Uri.UriSchemeHttps)
+        else if (!environment.IsDevelopment() && origin.Scheme != Uri.UriSchemeHttps)
         {
             errors.Add("Site.PublicOrigin must use HTTPS in Production.");
         }
@@ -78,8 +78,16 @@ public sealed partial class DocresaOptionsValidator(IHostEnvironment environment
             errors.Add("Output JPEG quality must be 1–100 and background must be a six-digit hex color.");
         }
 
-        if (environment.IsProduction())
+        if (!environment.IsDevelopment())
         {
+            if (options.Accounts.PublicBeta
+                && (!options.Accounts.RegistrationEnabled
+                    || !options.Accounts.RequireConfirmedEmail
+                    || !options.Accounts.RecoveryEnabled))
+            {
+                errors.Add("Accounts.PublicBeta requires registration, confirmed email, and recovery to be enabled outside Development.");
+            }
+
             if (string.IsNullOrWhiteSpace(options.Database.ConnectionString))
             {
                 errors.Add("Database.ConnectionString is required in Production.");
@@ -121,8 +129,22 @@ public sealed partial class DocresaOptionsValidator(IHostEnvironment environment
             {
                 errors.Add("Identity.KeyRingPath is required in Production.");
             }
+            else if (!Path.IsPathFullyQualified(options.Identity.KeyRingPath))
+            {
+                errors.Add("Identity.KeyRingPath must be absolute in Production.");
+            }
 
-            if (options.Accounts.RequireConfirmedEmail || options.Accounts.RecoveryEnabled)
+            if (string.IsNullOrWhiteSpace(options.Identity.KeyEncryptionCertificatePath)
+                || string.IsNullOrWhiteSpace(options.Identity.KeyEncryptionCertificatePassword))
+            {
+                errors.Add("Identity key encryption certificate path and password are required in Production.");
+            }
+            else if (!Path.IsPathFullyQualified(options.Identity.KeyEncryptionCertificatePath))
+            {
+                errors.Add("Identity.KeyEncryptionCertificatePath must be absolute in Production.");
+            }
+
+            if (options.Accounts.PublicBeta || options.Accounts.RequireConfirmedEmail || options.Accounts.RecoveryEnabled)
             {
                 if (string.IsNullOrWhiteSpace(options.Smtp.Host)
                     || options.Smtp.Port is < 1 or > 65535

@@ -1,7 +1,7 @@
 {
   "ConfigVersion": "phase1-v1",
   "Site": { "PublicOrigin": "https://docresa.example", "DisplayTimeZone": "Asia/Tehran" },
-  "Accounts": { "RegistrationEnabled": true, "RequireConfirmedEmail": false, "RecoveryEnabled": false },
+  "Accounts": { "RegistrationEnabled": true, "RequireConfirmedEmail": false, "RecoveryEnabled": false, "PublicBeta": false },
   "Processing": { "BatchAdmissionEnabled": true, "DesignImportAdmissionEnabled": true },
   "Limits": {
     "DesignUploadMiB": 50, "ImageUploadMiB": 25, "SvgUploadMiB": 2,
