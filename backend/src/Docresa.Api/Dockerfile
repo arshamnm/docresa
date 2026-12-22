@@ -12,7 +12,7 @@ COPY packages/renderer/package.json packages/renderer/package.json
 RUN pnpm install --prod --frozen-lockfile --filter @docresa/design-importer
 COPY packages/design-importer/src packages/design-importer/src
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405-bookworm-slim AS api-build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS api-build
 WORKDIR /src
 COPY . .
 RUN dotnet publish backend/src/Docresa.Api/Docresa.Api.csproj --configuration Release --output /out
