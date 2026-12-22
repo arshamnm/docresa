@@ -138,6 +138,7 @@ export function AccountPage() {
 export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [document, setDocument] = useState<{ title: string } | null>(null);
   const [design, setDesign] = useState<DocumentDesign | null>(null);
+  const [backgroundDraft, setBackgroundDraft] = useState("#ffffff");
   const [saveState, setSaveState] = useState<"loading" | "clean" | "dirty" | "saving" | "error" | "conflict" | "reauthentication_required">("loading");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -155,6 +156,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       etagRef.current = current.eTag;
       designRef.current = current.design;
       setDesign(current.design);
+      setBackgroundDraft(current.design.page.background.kind === "color" ? current.design.page.background.color : "#ffffff");
       pendingSaveRef.current = null;
       setSaveState("clean");
     } catch (reason) {
@@ -234,6 +236,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     if (!current) return;
     const next: DocumentDesign = { ...current, page: { ...current.page, background: { kind: "color", color } } };
     designRef.current = next;
+    setBackgroundDraft(color);
     setDesign(next);
     setSaveState("dirty"); setError("");
   }
@@ -257,6 +260,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><span>تغییرهای محلی تا انتخاب شما در همین برگه نگه داشته می‌شوند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
-    {design && <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" style={{ backgroundColor }} /><div><h2>تنظیم صفحه</h2><p>{design.page.width} × {design.page.height} {design.page.unit}</p><label className="form-field"><span>رنگ پس‌زمینه</span><input aria-label="رنگ پس‌زمینه" type="color" value={backgroundColor} onChange={event => changeBackground(event.target.value)} /></label><p className="muted">ذخیرهٔ هر تغییر با نسخهٔ سند انجام می‌شود. ابزارهای ویرایش محتوا در مرحلهٔ ویرایشگر فعال می‌شوند.</p></div></div>}
+    {design && <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" style={{ backgroundColor }} /><div><h2>تنظیم صفحه</h2><p>{design.page.width} × {design.page.height} {design.page.unit}</p><label className="form-field"><span>رنگ پس‌زمینه</span><input aria-label="رنگ پس‌زمینه" type="text" inputMode="text" maxLength={7} pattern="^#[0-9A-Fa-f]{6}$" value={backgroundDraft} onChange={event => { const color = event.target.value; setBackgroundDraft(color); if (/^#[0-9A-Fa-f]{6}$/.test(color)) changeBackground(color); }} /></label><p className="muted">رنگ را با قالب #RRGGBB وارد کنید. هر تغییر معتبر با نسخهٔ سند ذخیره می‌شود.</p></div></div>}
   </WorkspaceFrame>;
 }

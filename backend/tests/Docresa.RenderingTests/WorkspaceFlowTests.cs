@@ -74,7 +74,10 @@ public sealed class WorkspaceFlowTests
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
-        await page.GetByLabel("رنگ پس‌زمینه").EvaluateAsync("input => { input.value = '#abcdef'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); }");
+        var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
+        await page.GetByLabel("رنگ پس‌زمینه").FillAsync("#abcdef");
+        var revisionSaveResponse = await revisionSaveTask;
+        Assert.True(revisionSaveResponse.Ok, $"Document revision save returned {(int)revisionSaveResponse.Status}");
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
         Console.WriteLine("[WorkspaceFlow] document revision saved");
 
