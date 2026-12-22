@@ -35,12 +35,11 @@ public sealed class RasterNormalizationService(IPrivateFileStore files, DocresaO
             try
             {
                 var stderrTask = process.StandardError.ReadToEndAsync(timeout.Token);
-                var inputTask = source.CopyToAsync(process.StandardInput.BaseStream, timeout.Token);
+                await source.CopyToAsync(process.StandardInput.BaseStream, timeout.Token);
                 await process.StandardInput.BaseStream.FlushAsync(timeout.Token);
                 process.StandardInput.Close();
                 staged = await files.StageAsync(process.StandardOutput.BaseStream, PrivateStorageArea.Staging,
                     ownerId, assetId, maximumBytes, timeout.Token);
-                await inputTask;
                 await process.WaitForExitAsync(timeout.Token);
                 var diagnostic = await stderrTask;
                 if (process.ExitCode != 0)
