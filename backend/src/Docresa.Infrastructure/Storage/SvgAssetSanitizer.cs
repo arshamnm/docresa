@@ -207,6 +207,6 @@ public sealed partial class SvgAssetSanitizer
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_.-]{0,127}$", RegexOptions.CultureInvariant)] private static partial Regex IdRegex();
     [GeneratedRegex("^(?:[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?|[,\\s]+)+$", RegexOptions.CultureInvariant)] private static partial Regex PathDataRegex();
     [GeneratedRegex("[-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?", RegexOptions.CultureInvariant)] private static partial Regex PathNumberRegex();
-    [GeneratedRegex("(?:matrix|translate|scale|rotate)\\s*\\([^)]*\\)", RegexOptions.CultureInvariant)] private static partial Regex TransformRegex();
+    [GeneratedRegex("(matrix|translate|scale|rotate)\\s*\\(([^)]*)\\)", RegexOptions.CultureInvariant)] private static partial Regex TransformRegex();
     [GeneratedRegex("[-+]?(?:\\d*\\.)?\\d+(?:[eE][-+]?\\d+)?", RegexOptions.CultureInvariant)] private static partial Regex NumberRegex();
 }
