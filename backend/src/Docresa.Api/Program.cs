@@ -1,5 +1,6 @@
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
+using Docresa.Api.Services;
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Documents;
 using Docresa.Infrastructure.Persistence;
@@ -67,6 +68,7 @@ if (!string.IsNullOrWhiteSpace(configuration.Database.ConnectionString))
         })
         .AddEntityFrameworkStores<DocresaDbContext>()
         .AddDefaultTokenProviders();
+    builder.Services.AddHostedService<AccountPurgeService>();
     builder.Services.ConfigureApplicationCookie(options =>
     {
         var isDevelopment = builder.Environment.IsDevelopment();
@@ -199,6 +201,8 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+if (!string.IsNullOrWhiteSpace(configuration.Database.ConnectionString))
+    app.UseMiddleware<ActiveAccountMiddleware>();
 app.UseMiddleware<AntiforgeryValidationMiddleware>();
 app.UseAuthorization();
 app.MapGet("/health/live", () => Results.Ok(new { status = "healthy" }));

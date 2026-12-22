@@ -1,0 +1,93 @@
+using System.Net;
+using System.Net.Http.Json;
+using Docresa.Api.Controllers;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Docresa.Infrastructure.Configuration;
+using Docresa.Infrastructure.Persistence;
+using Xunit;
+
+namespace Docresa.IntegrationTests;
+
+public sealed class AccountManagementTests
+{
+    [Fact]
+    public async Task Profile_password_and_confirmed_deletion_disable_access_then_purge_data()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<Microsoft.AspNetCore.Diagnostics.IExceptionHandler>();
+                services.AddSingleton<Microsoft.AspNetCore.Diagnostics.IExceptionHandler, TestExceptionHandler>();
+                var configuration = DocresaConfigurationLoader.Load(Path.Combine(AppContext.BaseDirectory, "config", "docresa.example.json"));
+                configuration.Retention.AccountPurgeHours = 1;
+                configuration.Retention.UnreferencedAssetGraceHours = 24;
+                services.RemoveAll<DocresaOptions>();
+                services.AddSingleton(configuration);
+            }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"account-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایشی", "/workspace"), csrf))
+            Assert.True(registration.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.OK, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        using (var profile = await client.GetAsync("/api/v1/account"))
+        {
+            Assert.Equal(HttpStatusCode.OK, profile.StatusCode);
+            Assert.Equal(email, (await profile.Content.ReadFromJsonAsync<AccountProfileResponse>())?.Email);
+        }
+        using (var update = await SendAsync(client, "/api/v1/account", new AccountProfileRequest { DisplayName = "نام تازه" }, csrf, HttpMethod.Put))
+            Assert.Equal("نام تازه", (await update.Content.ReadFromJsonAsync<AccountProfileResponse>())?.DisplayName);
+        csrf = await BootstrapAsync(client);
+        using (var password = await SendAsync(client, "/api/v1/account/password", new ChangePasswordRequest { CurrentPassword = "InitialPassword123", NewPassword = "ChangedPassword456" }, csrf))
+            Assert.Equal(HttpStatusCode.NoContent, password.StatusCode);
+        csrf = await BootstrapAsync(client);
+        using (var wrongPassword = await SendAsync(client, "/api/v1/account", new DeleteAccountRequest { Password = "InitialPassword123" }, csrf, HttpMethod.Delete))
+            Assert.Equal(HttpStatusCode.BadRequest, wrongPassword.StatusCode);
+        using (var deletion = await SendAsync(client, "/api/v1/account", new DeleteAccountRequest { Password = "ChangedPassword456" }, csrf, HttpMethod.Delete))
+            Assert.Equal(HttpStatusCode.Accepted, deletion.StatusCode);
+        using (var denied = await client.GetAsync("/api/v1/account"))
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "ChangedPassword456", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var userId = await services.GetRequiredService<UserManager<AppUser>>().FindByEmailAsync(email);
+        Assert.NotNull(userId);
+        var database = services.GetRequiredService<DocresaDbContext>();
+        userId!.DeletionRequestedAt = DateTimeOffset.UtcNow.AddHours(-2);
+        await services.GetRequiredService<UserManager<AppUser>>().UpdateAsync(userId);
+        var cleanup = new Docresa.Api.Services.AccountPurgeService(
+            services.GetRequiredService<IServiceScopeFactory>(),
+            services.GetRequiredService<DocresaOptions>(),
+            services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Docresa.Api.Services.AccountPurgeService>>());
+        await cleanup.RunOnceAsync(CancellationToken.None);
+        Assert.False(await database.Users.AnyAsync(user => user.Id == userId.Id));
+    }
+
+    private static async Task<string> BootstrapAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/auth/csrf");
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<Docresa.Api.Infrastructure.CsrfBootstrapResponse>())!.RequestToken;
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T body, string csrf, HttpMethod? method = null)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Origin", "https://docresa.example");
+        request.Headers.Add("X-CSRF-TOKEN", csrf);
+        return await client.SendAsync(request);
+    }
+}

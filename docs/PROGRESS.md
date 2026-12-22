@@ -3,11 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1C
 - Next milestone: none
-- Last session: [S0014](tracking/sessions/S0014.md)
+- Last session: [S0015](tracking/sessions/S0015.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 passed hosted Verify run `50947484813`; C02 confirmation/recovery passed in `50952418623`; C03 ownership-scoped persistence/migration passed in `50955030786`; C04 lifecycle endpoints, concurrency behavior, PostgreSQL integration and generated API contract passed in `50959383425`; C05 private asset processing and SVG sanitation passed complete Verify `50972009123`; and C06 landing/auth/workspace/account flows passed hosted Verify `50999346195`. C07 is active.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H and requested commits/pushes at properly evidenced states. Milestone 1A is accepted: A01–A12 are verified and all six gate checks passed. The managed local Docker storage limitation is recorded in ISS-0002 and did not block that gate. Milestone 1B is accepted with B01–B08 verified and all six gate checks passed. Its final hosted interaction screenshot and reviewed renderer fixtures are recorded in S0013; benchmark host and API endpoint limits remain documented. Milestone 1C is authorized and active. C01 passed hosted Verify run `50947484813`; C02 confirmation/recovery passed in `50952418623`; C03 ownership-scoped persistence/migration passed in `50955030786`; C04 lifecycle endpoints, concurrency behavior, PostgreSQL integration and generated API contract passed in `50959383425`; C05 private asset processing and SVG sanitation passed complete Verify `50972009123`; C06 landing/auth/workspace/account flows passed hosted Verify `50999346195`; and C07 save/reopen persistence passed hosted Verify `51002532506`. C08 is active.
 
 Tracking preparation created this file and the decision log in advance of A01. That does not complete A01, which also requires the application's README, scope reconciliation and implementation-session evidence. Preserve these documents when implementing A01.
 
@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement 1C/C07: inspect current editor routes, document API wiring and the full C07 plan contract, then add serialized persistence, save states, recoverable errors/conflicts and unload protection. C06 is verified in [S0014-C64](tracking/sessions/S0014.md#s0014-c64); preserve the full 1C gate evidence while working through C07–C09.
+Implement and host-verify 1C/C08: account/profile/password/deletion API, access disable, deferred purge and stale staging cleanup are coded with integration coverage; local web/tracker checks passed in [S0015-C02](tracking/sessions/S0015.md#s0015-c02). Next dispatch full Verify, reconcile generated OpenAPI/TypeScript, then fix any hosted compiler or PostgreSQL failures before C08 can be verified.
 
 ## Phase 1 final acceptance
 

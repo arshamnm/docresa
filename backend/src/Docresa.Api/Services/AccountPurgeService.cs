@@ -1,0 +1,73 @@
+using Docresa.Infrastructure.Configuration;
+using Docresa.Infrastructure.Persistence;
+using Docresa.Infrastructure.Storage;
+using Microsoft.EntityFrameworkCore;
+
+namespace Docresa.Api.Services;
+
+/// <summary>Retries due account purges and stale, unreferenced staging asset cleanup.</summary>
+public sealed class AccountPurgeService(
+    IServiceScopeFactory scopeFactory,
+    DocresaOptions configuration,
+    ILogger<AccountPurgeService> logger) : BackgroundService
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(PollInterval);
+        do
+        {
+            try { await RunOnceAsync(stoppingToken); }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception exception) { logger.LogError(exception, "Account and orphan cleanup pass failed; it will retry."); }
+        } while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    public async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+        var files = scope.ServiceProvider.GetService<IPrivateFileStore>();
+        var now = DateTimeOffset.UtcNow;
+        var dueBefore = now.AddHours(-configuration.Retention.AccountPurgeHours);
+        var ownerIds = await database.Users.AsNoTracking()
+            .Where(user => user.AccountState == "deletion_pending" && user.DeletionRequestedAt <= dueBefore)
+            .OrderBy(user => user.DeletionRequestedAt).Select(user => user.Id).Take(50).ToListAsync(cancellationToken);
+
+        foreach (var ownerId in ownerIds)
+        {
+            var keys = await database.Assets.AsNoTracking().Where(asset => asset.OwnerId == ownerId)
+                .Select(asset => asset.StorageKey).ToListAsync(cancellationToken);
+            if (files is not null)
+            {
+                foreach (var key in keys)
+                    await files.RemoveAsync(new PrivateFileKey(key), cancellationToken);
+            }
+
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            await database.Database.ExecuteSqlRawAsync("SET CONSTRAINTS \"FK_Document_CurrentRevision\" DEFERRED", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DocumentRevisionAsset\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DocumentRevision\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Document\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Asset\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"AspNetUsers\" WHERE \"Id\" = {ownerId}", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            logger.LogInformation("Purged account {OwnerId} after its configured retention period.", ownerId);
+        }
+
+        if (files is null) return;
+        var staleAssets = await database.Assets.AsNoTracking()
+            .Where(asset => asset.State == "staging" && asset.CreatedAt <= now.AddHours(-configuration.Retention.UnreferencedAssetGraceHours)
+                && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id))
+            .OrderBy(asset => asset.CreatedAt).Take(100).Select(asset => new { asset.Id, asset.OwnerId, asset.StorageKey }).ToListAsync(cancellationToken);
+        foreach (var asset in staleAssets)
+        {
+            await files.RemoveAsync(new PrivateFileKey(asset.StorageKey), cancellationToken);
+            await database.Assets.Where(row => row.Id == asset.Id && row.OwnerId == asset.OwnerId && row.State == "staging")
+                .ExecuteDeleteAsync(cancellationToken);
+            logger.LogInformation("Removed stale unreferenced staging asset {AssetId}.", asset.Id);
+        }
+    }
+}

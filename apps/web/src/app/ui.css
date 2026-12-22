@@ -100,6 +100,11 @@ button:disabled { cursor: wait; opacity: .65; }
 .empty-icon { color: var(--accent); font-size: 38px; }
 .load-more { display: flex; justify-content: center; padding: 18px; }
 .setup-card { width: min(100%, 680px); padding: clamp(18px, 4vw, 28px); border: 1px solid var(--line); border-radius: 9px; background: #fbfcfd; }
+.account-settings { max-width: 760px; }
+.account-settings .setup-card { width: 100%; }
+.account-settings h2 { margin: 0 0 8px; font-size: 18px; }
+.account-settings p { margin: 0 0 14px; color: var(--muted); }
+.account-settings .danger-zone { border-color: #d9aca1; }
 .dimension-grid { display: grid; grid-template-columns: 1fr 1fr 150px; gap: 10px; }
 .color-field { grid-template-columns: minmax(120px, 1fr) 64px auto; align-items: center; }
 .color-field span { direction: ltr; color: var(--muted); font-size: 12px; }

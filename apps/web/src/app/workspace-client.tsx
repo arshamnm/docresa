@@ -131,8 +131,26 @@ export function NewDocumentPage() {
 export function AccountPage() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { fetch("/api/v1/documents?limit=1", { credentials: "include", cache: "no-store" }).then(response => { if (response.status === 401 || response.status === 403) window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); else if (!response.ok) setError("وضعیت حساب دریافت نشد."); else setReady(true); }).catch(() => setError("اتصال به حساب برقرار نشد.")); }, []);
-  return <WorkspaceFrame active="account"><Heading title="حساب کاربری" description="مدیریت نشست و دسترسی حساب شخصی" />{error && <Notice error>{error}</Notice>}{!ready && !error && <p role="status">در حال بررسی حساب…</p>}{ready && <div className="account-panel"><div className="account-mark">د</div><div><h2>حساب شخصی داک‌رسا</h2><p className="muted">برای پایان‌دادن به نشست، از گزینهٔ خروج بالای صفحه استفاده کنید. مدیریت نام و گذرواژه در بخش حساب تکمیل می‌شود.</p></div><Link className="button" href="/forgot-password">بازیابی گذرواژه</Link><Link className="text-button" href="/workspace">بازگشت به سندها</Link></div>}</WorkspaceFrame>;
+  const [profile, setProfile] = useState<{ email: string; displayName: string; emailConfirmed: boolean } | null>(null);
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetch("/api/v1/account", { credentials: "include", cache: "no-store" }).then(async response => { if (response.status === 401 || response.status === 403) window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); else if (!response.ok) setError("وضعیت حساب دریافت نشد."); else { setProfile(await response.json()); setReady(true); } }).catch(() => setError("اتصال به سرویس حساب برقرار نشد.")); }, []);
+  async function submit(event: FormEvent<HTMLFormElement>, path = "", method = "PUT") {
+    event.preventDefault(); setBusy(true); setError(""); setNotice("");
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const body = path === "/password" ? { currentPassword: data.get("currentPassword"), newPassword: data.get("newPassword") } : path === "" ? { displayName: data.get("displayName") } : { password: data.get("deletePassword") };
+    try {
+      const response = await csrfFetch(`/api/v1/account${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (response.status === 401) { window.location.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; }
+      if (!response.ok) throw new Error(path === "" ? "تغییر نام حساب ذخیره نشد." : path === "/password" ? "گذرواژهٔ فعلی معتبر نیست یا گذرواژهٔ تازه شرایط لازم را ندارد." : "درخواست حذف انجام نشد. گذرواژه را بررسی کنید.");
+      if (path === "/password") { form.reset(); setNotice("گذرواژه با موفقیت تغییر کرد."); }
+      else if (path === "/delete") { setNotice("درخواست حذف ثبت شد و دسترسی حساب غیرفعال شد. پاک‌سازی پس از دورهٔ نگهداری انجام می‌شود."); setTimeout(() => window.location.replace("/login"), 1800); }
+      else { setProfile(await response.json()); setNotice("نام نمایشی ذخیره شد."); }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "درخواست انجام نشد."); }
+    finally { setBusy(false); }
+  }
+  return <WorkspaceFrame active="account"><Heading title="حساب کاربری" description="اطلاعات ورود و نگهداری حساب شخصی" />{error && <Notice error>{error}</Notice>}{notice && <p role="status">{notice}</p>}{!ready && !error && <p role="status">در حال بررسی حساب…</p>}{ready && profile && <div className="account-settings stack-form"><section className="setup-card"><h2>اطلاعات حساب</h2><p>{profile.email} · {profile.emailConfirmed ? "ایمیل تأیید شده" : "ایمیل تأیید نشده"}</p><form className="stack-form" onSubmit={event => void submit(event)}><label>نام نمایشی<input name="displayName" required maxLength={100} defaultValue={profile.displayName} /></label><PrimaryButton disabled={busy}>{busy ? "در حال ذخیره…" : "ذخیرهٔ نام"}</PrimaryButton></form></section><section className="setup-card"><h2>تغییر گذرواژه</h2><form className="stack-form" onSubmit={event => void submit(event, "/password", "POST")}><label>گذرواژهٔ فعلی<input name="currentPassword" type="password" required minLength={12} maxLength={128} autoComplete="current-password" /></label><label>گذرواژهٔ تازه<input name="newPassword" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label><PrimaryButton disabled={busy}>{busy ? "در حال ذخیره…" : "تغییر گذرواژه"}</PrimaryButton></form></section><section className="setup-card danger-zone"><h2>حذف حساب</h2><p>برای ثبت درخواست حذف، گذرواژه را دوباره وارد کنید. دسترسی حساب فوراً غیرفعال و پاک‌سازی پس از دورهٔ نگهداری اجرا می‌شود.</p><form className="stack-form" onSubmit={event => { if (window.confirm("پس از ثبت، دسترسی حساب فوراً غیرفعال می‌شود. حساب حذف شود؟")) void submit(event, "/delete", "DELETE"); else event.preventDefault(); }}><label>گذرواژه<input name="deletePassword" type="password" required minLength={12} maxLength={128} autoComplete="current-password" /></label><button className="button danger" disabled={busy}>{busy ? "در حال ثبت…" : "درخواست حذف حساب"}</button></form></section><Link className="text-button" href="/forgot-password">بازیابی گذرواژه</Link><Link className="text-button" href="/workspace">بازگشت به سندها</Link></div>}</WorkspaceFrame>;
 }
 
 export function CreatedDocumentPage({ documentId }: { documentId: string }) {

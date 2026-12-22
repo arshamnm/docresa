@@ -45,6 +45,8 @@ public sealed class AuthController(
 
         var email = request.Email.Trim();
         var user = await userManager.FindByEmailAsync(email);
+        if (user is { AccountState: not "active" })
+            return ProblemResponse("ایمیل یا گذرواژه معتبر نیست.", "invalid_credentials", StatusCodes.Status401Unauthorized);
         var result = user is null
             ? Microsoft.AspNetCore.Identity.SignInResult.Failed
             : await signInManager.PasswordSignInAsync(user, request.Password, isPersistent: false, lockoutOnFailure: true);
