@@ -5,6 +5,7 @@ using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
 using Docresa.Infrastructure.Configuration;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -29,7 +30,7 @@ public sealed class AccountLifecycleTests
 
         var email = $"lifecycle-{Guid.NewGuid():N}@example.test";
         using var registration = await SendJsonAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), bootstrap.RequestToken);
-        Assert.Equal(HttpStatusCode.Accepted, registration.StatusCode);
+        Assert.True(registration.StatusCode == HttpStatusCode.Accepted, await registration.Content.ReadAsStringAsync());
         var confirmationLink = Assert.Single(mail.Messages).Body;
         var confirmationToken = QueryValue(confirmationLink, "token");
 
@@ -92,6 +93,8 @@ public sealed class AccountLifecycleTests
                 services.Configure<IdentityOptions>(options => options.SignIn.RequireConfirmedEmail = true);
                 services.RemoveAll<IAccountEmailSender>();
                 services.AddSingleton<IAccountEmailSender>(mail);
+                services.RemoveAll<IExceptionHandler>();
+                services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
             });
         }
     }

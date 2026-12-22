@@ -3,6 +3,11 @@ using System.Net.Http.Json;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
 namespace Docresa.IntegrationTests;
@@ -68,7 +73,12 @@ public sealed class AuthSecurityTests
     [Fact]
     public async Task Disabled_confirmation_and_recovery_return_capability_errors()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IExceptionHandler>();
+                services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+            }));
         using var client = factory.CreateClient();
         using var bootstrapResponse = await client.GetAsync("/auth/csrf");
         var bootstrap = await bootstrapResponse.Content.ReadFromJsonAsync<CsrfBootstrapResponse>();
@@ -81,7 +91,7 @@ public sealed class AuthSecurityTests
         confirmation.Headers.Add("Origin", "https://docresa.example");
         confirmation.Headers.Add("X-CSRF-TOKEN", bootstrap.RequestToken);
         using var confirmationResponse = await client.SendAsync(confirmation);
-        Assert.Equal(HttpStatusCode.Forbidden, confirmationResponse.StatusCode);
+        Assert.True(confirmationResponse.StatusCode == HttpStatusCode.Forbidden, await confirmationResponse.Content.ReadAsStringAsync());
         var confirmationProblem = await confirmationResponse.Content.ReadFromJsonAsync<DocresaProblemDetails>();
         Assert.Equal("confirmation_disabled", confirmationProblem?.Code);
 
