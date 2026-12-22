@@ -949,6 +949,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/design-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDesignImportRequest"];
+                    "text/json": components["schemas"]["CreateDesignImportRequest"];
+                    "application/*+json": components["schemas"]["CreateDesignImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DesignImportResponse"];
+                        "application/json": components["schemas"]["DesignImportResponse"];
+                        "text/json": components["schemas"]["DesignImportResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DesignImportResponse"];
+                        "application/json": components["schemas"]["DesignImportResponse"];
+                        "text/json": components["schemas"]["DesignImportResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-imports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VersionRequest"];
+                    "text/json": components["schemas"]["VersionRequest"];
+                    "application/*+json": components["schemas"]["VersionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DesignImportResponse"];
+                        "application/json": components["schemas"]["DesignImportResponse"];
+                        "text/json": components["schemas"]["DesignImportResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/design-imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CommitDesignImportRequest"];
+                    "text/json": components["schemas"]["CommitDesignImportRequest"];
+                    "application/*+json": components["schemas"]["CommitDesignImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DesignImportCommitResponse"];
+                        "application/json": components["schemas"]["DesignImportCommitResponse"];
+                        "text/json": components["schemas"]["DesignImportCommitResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents": {
         parameters: {
             query?: never;
@@ -1487,9 +1659,22 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        CommitDesignImportRequest: {
+            /** Format: int64 */
+            expectedVersion: number | string;
+            /** Format: uuid */
+            clientCommitId: string;
+            title: string;
+            acknowledgeDegradation: boolean;
+        };
         ConfirmationRequest: {
             email: string;
             token: string;
+        };
+        CreateDesignImportRequest: {
+            /** Format: uuid */
+            sourceAssetId: string;
+            format: string;
         };
         CreateDocumentRequest: {
             title: string;
@@ -1505,6 +1690,26 @@ export interface components {
         };
         DeleteAccountRequest: {
             password: string;
+        };
+        DesignImportCommitResponse: {
+            /** Format: uuid */
+            documentId: string;
+            /** Format: int64 */
+            importVersion: number | string;
+        };
+        DesignImportResponse: {
+            /** Format: uuid */
+            id: string;
+            format: string;
+            state: string;
+            /** Format: int64 */
+            version: number | string;
+            /** Format: date-time */
+            expiresAt: string;
+            reportJson: string;
+            errorCode: null | string;
+            /** Format: uuid */
+            documentId: null | string;
         };
         DocresaProblemDetails: {
             type?: null | string;
@@ -1642,6 +1847,10 @@ export interface components {
             /** Format: uuid */
             clientSaveId: string;
             design: components["schemas"]["JsonElement"];
+        };
+        VersionRequest: {
+            /** Format: int64 */
+            expectedVersion: number | string;
         };
     };
     responses: never;

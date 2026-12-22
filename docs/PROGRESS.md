@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H, requested checkpoints, and explicitly deferred reviews until after phase implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified; its gate is `review_deferred`, not accepted, and G05 remains blocked for the approved HTML comparison. Milestone 1E is active under the explicit review-deferral continuation authorization; E01 implementation is underway and awaits hosted verification. Known renderer benchmark and local database limitations remain in the earlier gate and issue records.
+The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H, requested checkpoints, and explicitly deferred reviews until after phase implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified; its gate is `review_deferred`, not accepted, and G05 remains blocked for the approved HTML comparison. Milestone 1E is active under the explicit review-deferral continuation authorization; E01 is verified by hosted migration/API lifecycle evidence; E02 is active. Its two-pass PSD CLI and isolated fixture tests are in the working tree. Generated OpenAPI/client contract candidates have been retrieved from hosted Verify and applied; a full verification run remains pending. Known renderer benchmark and local database limitations remain in the earlier gate and issue records.
 
 ## Start and resume
 
@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- E01 now includes durable import session/report records, owner-scoped create/read/cancel/versioned-commit endpoints, atomic lease claim/renew/complete fencing, and expiry handling. Hosted build/database verification is next; then continue E02–E08 and 1F–1H. Deferred gate reviews remain after Phase 1 implementation.
+- E01 passed hosted build, migration and authenticated lifecycle checks in [S0017-C44](tracking/sessions/S0017.md#s0017-c44). E02 now has a safe two-pass PSD CLI and Linux resource-isolated fixture tests; run hosted importer verification, then continue E03–E08 and 1F–1H. Deferred gate reviews remain after Phase 1 implementation.
 
 ## Phase 1 final acceptance
 

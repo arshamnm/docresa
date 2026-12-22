@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "normalize:raster": "node src/normalize-raster.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "import:psd": "node src/import-psd.mjs"
   },
   "dependencies": {
     "ag-psd": "34.2.8",
