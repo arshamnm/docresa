@@ -117,6 +117,7 @@ public sealed class WorkspaceFlowTests
         await layerRows.Nth(1).ClickAsync(new LocatorClickOptions { Modifiers = [KeyboardModifier.Shift] });
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "گروه‌بندی" }).ClickAsync();
         Assert.Equal(4, await layerRows.CountAsync());
+        await layerPanel.GetByRole(AriaRole.Button, new() { Name = "گروه تازه", Exact = true }).ClickAsync();
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "بازکردن گروه" }).ClickAsync();
         Assert.Equal(3, await layerRows.CountAsync());
         await layerRows.Nth(2).ClickAsync();
