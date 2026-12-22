@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement and host-verify 1C/C08: account/profile/password/deletion API, access disable, deferred purge and stale staging cleanup are coded with integration coverage; local web/tracker checks passed in [S0015-C02](tracking/sessions/S0015.md#s0015-c02). Hosted run `51005326140` compiled the API but found a response-type namespace error in the integration test, fixed in the working tree; commit/push this and rerun full Verify, then reconcile generated OpenAPI/TypeScript and PostgreSQL results before C08 can be verified.
+Implement and host-verify 1C/C08: account/profile/password/deletion API, immediate access disable, deferred purge and stale staging cleanup are coded with integration coverage. All 16 PostgreSQL integration tests, 33 unit tests and rendering checks passed in `51005703229`; its full Verify stopped only because the generated account API contract was stale. The workflow-generated OpenAPI and TypeScript files are now updated and local web typing/lint passed. Commit/push the contract update, rerun full Verify, then mark C08 verified and proceed to C09.
 
 ## Phase 1 final acceptance
 
