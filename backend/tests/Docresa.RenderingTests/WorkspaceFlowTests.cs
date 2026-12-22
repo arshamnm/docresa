@@ -74,12 +74,19 @@ public sealed class WorkspaceFlowTests
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ متن" }).ClickAsync();
+        await page.GetByLabel("متن").FillAsync("سلام World");
+        await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
+        await page.GetByLabel("عرض", new() { Exact = true }).FillAsync("180");
+        await page.GetByLabel("عرض", new() { Exact = true }).PressAsync("Tab");
+        await page.Locator("svg [data-element-id]").Nth(1).WaitForAsync();
+        Assert.Equal(2, await page.Locator("svg [data-element-id]").CountAsync());
         var revisionSaveTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/revisions", StringComparison.Ordinal));
-        await page.GetByLabel("رنگ پس‌زمینه").FillAsync("#abcdef");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
         var revisionSaveResponse = await revisionSaveTask;
         Assert.True(revisionSaveResponse.Ok, $"Document revision save returned {(int)revisionSaveResponse.Status}");
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
-        Console.WriteLine("[WorkspaceFlow] document revision saved");
+        Console.WriteLine("[WorkspaceFlow] typed elements rendered and document revision saved");
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
@@ -92,8 +99,9 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] logged back in");
         await page.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
-        await page.GetByLabel("رنگ پس‌زمینه").WaitForAsync();
-        Assert.Equal("#abcdef", await page.GetByLabel("رنگ پس‌زمینه").InputValueAsync());
+        await page.Locator("svg [data-element-id]").Nth(1).WaitForAsync();
+        Assert.Equal(2, await page.Locator("svg [data-element-id]").CountAsync());
+        Assert.Contains("سلام World", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] reopened saved document");

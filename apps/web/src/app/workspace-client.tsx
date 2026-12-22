@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { type FormEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csrfFetch } from "../api/csrf";
 import { DocumentApiError, loadDocument, saveDocumentRevision, type DocumentDesign } from "../api/documents";
-import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, type EditorState } from "./editor/editor-state";
+import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, updateEditorSession, type EditorState } from "./editor/editor-state";
+import { createAssetElement, createElement } from "./editor/element-factory";
+import { EditorCanvas } from "./editor/editor-canvas";
+import { validateEditorDocument } from "./editor/editor-validation";
+import type { Element } from "../../../../packages/document-schema/src/generated/document-v1";
+import editorStyles from "./editor/editor.module.css";
 import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
 
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
@@ -163,6 +168,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [saveState, setSaveState] = useState<"loading" | "clean" | "dirty" | "saving" | "error" | "conflict" | "reauthentication_required">("loading");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [assetBusy, setAssetBusy] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
   const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
@@ -286,11 +292,67 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }
 
+  const selectElement = useCallback((id: string | null) => {
+    setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, selectedElementIds: id ? [id] : [] })) : previous);
+  }, []);
+
+  function addElement(element: Element) {
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const next = transactDocument(previous, draft => { draft.elements.push(element); });
+      designRef.current = next.document;
+      return updateEditorSession(next, session => ({ ...session, selectedElementIds: [element.id] }));
+    });
+    setSaveState("dirty"); setError("");
+  }
+
+  function updateSelectedElement(update: (element: Element) => Element) {
+    const selectedId = editorState?.session.selectedElementIds.at(-1);
+    const current = designRef.current;
+    if (!selectedId || !current) return;
+    const selectedIndex = current.elements.findIndex(element => element.id === selectedId);
+    if (selectedIndex < 0) return;
+    const updatedElement = update(current.elements[selectedIndex]!);
+    const candidate = { ...current, elements: current.elements.map((element, index) => index === selectedIndex ? updatedElement : element) };
+    const validationError = validateEditorDocument(candidate);
+    if (validationError) {
+      setError("این مقدار با ساختار سند سازگار نیست؛ مقدار پیشین نگه داشته شد.");
+      return;
+    }
+    setEditorState(previous => {
+      if (!previous) return previous;
+      const next = transactDocument(previous, draft => {
+        const index = draft.elements.findIndex(item => item.id === selectedId);
+        if (index < 0) return;
+        draft.elements[index] = updatedElement;
+      });
+      if (next !== previous) designRef.current = next.document;
+      return next;
+    });
+    setSaveState("dirty"); setError("");
+  }
+
+  async function uploadEditorAsset(file: File | undefined) {
+    if (!file) return;
+    setAssetBusy(true); setError("");
+    try {
+      const response = await csrfFetch("/api/v1/assets", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+      if (!response.ok) throw new Error("بارگذاری تصویر انجام نشد؛ نوع و اندازهٔ فایل را بررسی کنید.");
+      const asset = await response.json() as { id: string };
+      addElement(createAssetElement(asset.id, file.type === "image/svg+xml" ? "svg" : "image"));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "بارگذاری تصویر انجام نشد.");
+    } finally {
+      setAssetBusy(false);
+    }
+  }
+
   function leaveWorkspace(event: MouseEvent<HTMLAnchorElement>) {
     if (hasUnsavedChanges && !window.confirm("تغییرهای ذخیره‌نشده را ترک می‌کنید؟")) event.preventDefault();
   }
 
-  const backgroundColor = design?.page.background.kind === "color" ? design.page.background.color : "#ffffff";
+  const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
+  const selected = design?.elements.find(element => element.id === selectedId) ?? null;
   const statusLabel = {
     loading: "در حال بارگیری سند…",
     clean: savedAt ? `ذخیره شد · ${new Intl.DateTimeFormat("fa-IR", { timeStyle: "short" }).format(new Date(savedAt))}` : "همهٔ تغییرها ذخیره شده‌اند",
@@ -305,6 +367,46 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><span>تغییرهای محلی تا انتخاب شما در همین برگه نگه داشته می‌شوند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
-    {design && <div className="editor-start"><div className="paper-preview" aria-label="پیش‌نمایش صفحهٔ خالی" style={{ backgroundColor }} /><div><h2>تنظیم صفحه</h2><p>{design.page.width} × {design.page.height} {design.page.unit}</p><label className="form-field"><span>رنگ پس‌زمینه</span><input aria-label="رنگ پس‌زمینه" type="text" inputMode="text" maxLength={7} pattern="^#[0-9A-Fa-f]{6}$" value={backgroundDraft} onChange={event => { const color = event.target.value; setBackgroundDraft(color); if (/^#[0-9A-Fa-f]{6}$/.test(color)) changeBackground(color); }} /></label><p className="muted">رنگ را با قالب #RRGGBB وارد کنید. هر تغییر معتبر با نسخهٔ سند ذخیره می‌شود.</p></div></div>}
+    {design && <div className={editorStyles.editorLayout}>
+      <section className={editorStyles.editorMain} aria-label="ویرایش سند">
+        <div className={editorStyles.toolBar} aria-label="ابزارهای افزودن عنصر">
+          <button className="button" type="button" onClick={() => addElement(createElement("text"))}>＋ متن</button>
+          <button className="button" type="button" onClick={() => addElement(createElement("rectangle"))}>＋ مستطیل</button>
+          <button className="button" type="button" onClick={() => addElement(createElement("ellipse"))}>＋ بیضی</button>
+          <button className="button" type="button" onClick={() => addElement(createElement("line"))}>＋ خط</button>
+          <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
+          <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
+        </div>
+        <EditorCanvas design={design} selectedElementId={selectedId} onSelect={selectElement} />
+      </section>
+      <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
+        <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
+        {!selected && <>
+          <p>{design.page.width} × {design.page.height} {design.page.unit}</p>
+          <label className={editorStyles.propertyField}>رنگ پس‌زمینه<input aria-label="رنگ پس‌زمینه" type="text" maxLength={7} pattern="^#[0-9A-Fa-f]{6}$" value={backgroundDraft} onChange={event => { const color = event.target.value; setBackgroundDraft(color); if (/^#[0-9A-Fa-f]{6}$/.test(color)) changeBackground(color); }} /></label>
+          <p className="muted">رنگ را با قالب #RRGGBB وارد کنید.</p>
+        </>}
+        {selected && <>
+          <label className={editorStyles.propertyField}>نام لایه<input aria-label="نام لایه" key={`${selected.id}-name`} defaultValue={selected.name} maxLength={120} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => ({ ...element, name: value })); }} /></label>
+          <div className={editorStyles.propertyGrid}>
+            <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x`} type="number" defaultValue={selected.transform[4]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>مکان عمودی<input aria-label="مکان عمودی" key={`${selected.id}-y`} type="number" defaultValue={selected.transform[5]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[5] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width`} type="number" min="0" max="100000" defaultValue={selected.width} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
+            <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height`} type="number" min="0" max="100000" defaultValue={selected.height} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
+          </div>
+          <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
+          {selected.kind === "text" && <>
+            <label className={editorStyles.propertyField}>متن<textarea aria-label="متن" key={`${selected.id}-text`} defaultValue={selected.segments.map(segment => segment.kind === "literal" ? segment.text : "{{متغیر}}").join("")} rows={3} onBlur={event => updateSelectedElement(element => element.kind === "text" ? { ...element, segments: [{ kind: "literal", text: event.currentTarget.value }] } : element)} /></label>
+            <div className={editorStyles.propertyGrid}>
+              <label className={editorStyles.propertyField}>اندازهٔ قلم<input aria-label="اندازهٔ قلم" type="number" min="1" max="1000" key={`${selected.id}-font-size`} defaultValue={selected.fontSize} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => element.kind === "text" ? { ...element, fontSize: value } : element); }} /></label>
+              <label className={editorStyles.propertyField}>رنگ متن<input aria-label="رنگ متن" type="text" key={`${selected.id}-text-color`} defaultValue={selected.color} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, color: value } : element); }} /></label>
+            </div>
+          </>}
+          {(selected.kind === "rectangle" || selected.kind === "ellipse") && <label className={editorStyles.propertyField}>رنگ درون‌مایه<input aria-label="رنگ درون‌مایه" type="text" key={`${selected.id}-fill`} defaultValue={selected.fill || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, fill: value || null } : element); }} /></label>}
+          {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <label className={editorStyles.propertyField}>رنگ خط<input aria-label="رنگ خط" type="text" key={`${selected.id}-stroke`} defaultValue={selected.stroke || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "line" ? { ...element, stroke: value } : element); }} /></label>}
+          {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}
+        </>}
+      </aside>
+    </div>}
   </WorkspaceFrame>;
 }
