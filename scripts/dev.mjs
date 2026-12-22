@@ -2,7 +2,11 @@ import { spawn } from "node:child_process";
 
 const dotnet = process.env.DOTNET ?? "dotnet";
 const pnpm = process.env.PNPM ?? "pnpm";
-const commonEnvironment = { ...process.env, ASPNETCORE_ENVIRONMENT: "Development" };
+const commonEnvironment = {
+  ...process.env,
+  ASPNETCORE_ENVIRONMENT: "Development",
+  DOTNET_ENVIRONMENT: "Development",
+};
 const children = [
   spawn(dotnet, ["run", "--project", "backend/src/Docresa.Api/Docresa.Api.csproj", "--configuration", "Release", "--no-launch-profile"], {
     env: { ...commonEnvironment, ASPNETCORE_URLS: "http://127.0.0.1:5080" }, stdio: "inherit", shell: false,
