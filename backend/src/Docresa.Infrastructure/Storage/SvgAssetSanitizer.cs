@@ -36,7 +36,7 @@ public sealed partial class SvgAssetSanitizer
         var document = XDocument.Load(reader, LoadOptions.None);
         var root = document.Root;
         if (root is null || root.Name != Svg + "svg") throw new InvalidDataException("SVG root element is invalid.");
-        RejectUnknownAttributes(root, ["viewBox", "width", "height", "preserveAspectRatio"]);
+        RejectUnknownAttributes(root, new HashSet<string>(["viewBox", "width", "height", "preserveAspectRatio"], StringComparer.Ordinal));
         var viewBox = root.Attribute("viewBox")?.Value ?? throw new InvalidDataException("SVG viewBox is required.");
         var bounds = ParseNumbers(viewBox, exactly: 4);
         var width = bounds[2];
@@ -72,7 +72,7 @@ public sealed partial class SvgAssetSanitizer
         var name = source.Name.LocalName;
         if (name == "g")
         {
-            RejectUnknownAttributes(source, ["id", "opacity", "transform"]);
+            RejectUnknownAttributes(source, new HashSet<string>(["id", "opacity", "transform"], StringComparer.Ordinal));
             var group = new XElement(Svg + "g", CopyAttributes(source));
             foreach (var node in source.Nodes())
             {
