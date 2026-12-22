@@ -235,6 +235,9 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DocumentId")
                         .HasColumnType("uuid");
 
+                    b.Property<long>("DocumentVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
@@ -263,6 +266,8 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_DocumentRevision_Bytes", "\"SerializedBytes\" > 0");
 
                             t.HasCheckConstraint("CK_DocumentRevision_Checksum", "\"ContentChecksum\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_DocumentRevision_DocumentVersion", "\"DocumentVersion\" > 0");
 
                             t.HasCheckConstraint("CK_DocumentRevision_Number", "\"RevisionNumber\" > 0");
                         });

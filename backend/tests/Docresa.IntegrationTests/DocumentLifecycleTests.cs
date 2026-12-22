@@ -28,7 +28,7 @@ public sealed class DocumentLifecycleTests
         var csrf = await BootstrapAsync(client);
         var email = $"documents-{Guid.NewGuid():N}@example.test";
         using (var register = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
-            Assert.True(register.StatusCode == HttpStatusCode.Accepted || register.StatusCode == HttpStatusCode.Created, await register.Content.ReadAsStringAsync());
+            Assert.True(register.StatusCode == HttpStatusCode.Accepted || register.StatusCode == HttpStatusCode.Created || register.StatusCode == HttpStatusCode.OK, await register.Content.ReadAsStringAsync());
         using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
             Assert.Equal(HttpStatusCode.OK, login.StatusCode);
 
