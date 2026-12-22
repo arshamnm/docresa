@@ -13,6 +13,7 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
     public DbSet<DocumentRevision> DocumentRevisions => Set<DocumentRevision>();
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<DocumentRevisionAsset> DocumentRevisionAssets => Set<DocumentRevisionAsset>();
+    public DbSet<DesignImport> DesignImports => Set<DesignImport>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -99,6 +100,29 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             entity.HasIndex(row => row.StorageKey).IsUnique();
             entity.HasIndex(row => new { row.OwnerId, row.CreatedAt });
             entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DesignImport>(entity =>
+        {
+            entity.ToTable("DesignImport", table =>
+            {
+                table.HasCheckConstraint("CK_DesignImport_State", "\"State\" IN ('queued', 'running', 'needs_review', 'failed', 'committed', 'canceled')");
+                table.HasCheckConstraint("CK_DesignImport_Version", "\"Version\" > 0 AND \"AcquisitionCount\" >= 0");
+                table.HasCheckConstraint("CK_DesignImport_Lease", "(\"State\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"State\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.Version).IsConcurrencyToken();
+            entity.Property(row => row.DetectedFormat).HasMaxLength(16).IsRequired();
+            entity.Property(row => row.State).HasMaxLength(24).IsRequired();
+            entity.Property(row => row.NormalizedDraftJson).HasColumnType("jsonb");
+            entity.Property(row => row.ReportJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.ErrorCode).HasMaxLength(64);
+            entity.Property(row => row.LeaseOwner).HasMaxLength(128);
+            entity.HasIndex(row => new { row.OwnerId, row.UpdatedAt }).IsDescending(false, true);
+            entity.HasIndex(row => new { row.State, row.LeaseExpiresAt, row.CreatedAt });
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany().HasForeignKey(row => new { row.OwnerId, row.SourceAssetId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<DocumentRevisionAsset>(entity =>
         {
