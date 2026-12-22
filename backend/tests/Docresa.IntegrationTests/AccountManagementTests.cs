@@ -10,6 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Persistence;
+using Docresa.Infrastructure.Storage;
+using System.Security.Cryptography;
 using Xunit;
 
 namespace Docresa.IntegrationTests;
@@ -74,6 +76,30 @@ public sealed class AccountManagementTests
             services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Docresa.Api.Services.AccountPurgeService>>());
         await cleanup.RunOnceAsync(CancellationToken.None);
         Assert.False(await database.Users.AnyAsync(user => user.Id == userId.Id));
+
+        database.ChangeTracker.Clear();
+        var orphanOwner = new AppUser
+        {
+            Id = Guid.NewGuid(), UserName = $"orphan-{Guid.NewGuid():N}@example.test",
+            Email = $"orphan-{Guid.NewGuid():N}@example.test", DisplayName = "آزمایش", CreatedAt = DateTimeOffset.UtcNow
+        };
+        var userManager = services.GetRequiredService<UserManager<AppUser>>();
+        Assert.True((await userManager.CreateAsync(orphanOwner, "OrphanPassword123")).Succeeded);
+        var fileStore = services.GetRequiredService<IPrivateFileStore>();
+        var content = new byte[] { 1, 2, 3, 4 };
+        var orphanId = Guid.NewGuid();
+        using var input = new MemoryStream(content);
+        var stagedKey = await fileStore.StageAsync(input, PrivateStorageArea.Staging, orphanOwner.Id, orphanId, 100);
+        database.Assets.Add(new Asset
+        {
+            Id = orphanId, OwnerId = orphanOwner.Id, StorageKey = stagedKey.Value, MediaType = "application/octet-stream",
+            ByteSize = content.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(content)), State = "staging",
+            CreatedAt = DateTimeOffset.UtcNow.AddHours(-25)
+        });
+        await database.SaveChangesAsync();
+        await cleanup.RunOnceAsync(CancellationToken.None);
+        Assert.False(await database.Assets.AnyAsync(asset => asset.Id == orphanId));
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await fileStore.OpenReadAsync(stagedKey, CancellationToken.None));
     }
 
     private static async Task<string> BootstrapAsync(HttpClient client)

@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement and host-verify 1C/C09: the two-account route, logout and restart journey is in `OwnershipIsolationTests.cs`; C08 passed in [S0015-C06](tracking/sessions/S0015.md#s0015-c06). First hosted attempt `51007983009` found a missing test-only DI namespace import, now fixed in the working tree. Commit/push and rerun full Verify, then review ownership/recovery/lifecycle coverage against the 1C gate.
+- Finish 1C/C08's explicit stale-orphan cleanup evidence: added a PostgreSQL/storage integration case that writes a real staged asset older than its configured grace period, invokes the purge pass, and asserts both file and metadata removal. C09 route isolation/restart passed in [S0015-C09](tracking/sessions/S0015.md#s0015-c09). Run hosted Verify on this coverage, then reconcile all 1C gate criteria.
 
 ## Phase 1 final acceptance
 
