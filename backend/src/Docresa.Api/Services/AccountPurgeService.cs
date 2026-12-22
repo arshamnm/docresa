@@ -66,13 +66,16 @@ public sealed class AccountPurgeService(
             .Select(row => new { row.OwnerId, row.SourceAssetId }).Take(100).ToListAsync(cancellationToken);
         foreach (var source in sourceCleanups)
         {
-            var asset = await database.Assets.SingleOrDefaultAsync(row => row.OwnerId == source.OwnerId && row.Id == source.SourceAssetId, cancellationToken);
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            var asset = await database.Assets.FromSqlInterpolated($"""SELECT * FROM "Asset" WHERE "OwnerId" = {source.OwnerId} AND "Id" = {source.SourceAssetId} FOR UPDATE""")
+                .SingleOrDefaultAsync(cancellationToken);
             if (asset is null || asset.State != "staging") continue;
             if (await database.DocumentRevisionAssets.AnyAsync(row => row.OwnerId == asset.OwnerId && row.AssetId == asset.Id, cancellationToken)) continue;
             if (files is not null) await files.RemoveAsync(new PrivateFileKey(asset.StorageKey), cancellationToken);
             asset.State = "deletion_pending";
             await new DocumentQuotaService(database, configuration).RemoveBytesAsync(asset.OwnerId, asset.ByteSize, cancellationToken);
             await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
         }
 
         if (files is null) return;
