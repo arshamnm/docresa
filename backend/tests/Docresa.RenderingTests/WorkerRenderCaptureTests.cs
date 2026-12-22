@@ -208,7 +208,9 @@ public sealed class WorkerRenderCaptureTests
         var text = await ExtractPdfTextAsync(result.Bytes);
         var raster = await capture.CaptureAsync(new RenderCaptureRequest(design.RootElement, values,
             new Dictionary<string, OwnedRenderAsset>(), RenderOutputFormat.Png, 96));
-        await SaveGoldenCandidateAsync("section-6-3-directions-variables.png", raster.Bytes);
+        await AssertRasterMatchesReference(raster.Bytes,
+            design.RootElement, 500, 260, 10, 10, 480, 240,
+            "section-6-3-directions-variables.full.png", "section-6-3-directions-variables.text.png");
 
         Assert.Equal(1, result.PdfPageCount);
         Assert.Contains("DOCRESA-CERTIFICATE-2026-UNBROKEN-IDENTIFIER-001", text, StringComparison.Ordinal);
@@ -245,7 +247,9 @@ public sealed class WorkerRenderCaptureTests
         Assert.Contains("Noto Sans Bold 700", extracted, StringComparison.Ordinal);
 
         var raster = await capture.CaptureAsync(request with { Format = RenderOutputFormat.Png });
-        await SaveGoldenCandidateAsync("section-6-3-font-weights.png", raster.Bytes);
+        await AssertRasterMatchesReference(raster.Bytes,
+            design.RootElement, 500, 148, 10, 5, 480, 132,
+            "section-6-3-font-weights.full.png", "section-6-3-font-weights.text.png");
     }
 
     [RendererBrowserFact]
@@ -362,6 +366,44 @@ public sealed class WorkerRenderCaptureTests
         if (string.IsNullOrWhiteSpace(directory)) return;
         Directory.CreateDirectory(directory);
         await File.WriteAllBytesAsync(Path.Combine(directory, fileName), bytes);
+    }
+
+    private static async Task AssertRasterMatchesReference(byte[] actualBytes, JsonElement design,
+        int width, int height, int textX, int textY, int textWidth, int textHeight,
+        string fullFileName, string textFileName)
+    {
+        var actual = DecodeRgbaPng(actualBytes);
+        var referenceBytes = await CaptureBrowserReferenceAsync(design, width, height);
+        var reference = DecodeRgbaPng(referenceBytes);
+        var textReferenceBytes = await CaptureBrowserReferenceAsync(design, width, height,
+            clipX: textX, clipY: textY, clipWidth: textWidth, clipHeight: textHeight);
+        var textReference = DecodeRgbaPng(textReferenceBytes);
+        Assert.Equal((width, height), (actual.Width, actual.Height));
+        Assert.Equal((width, height), (reference.Width, reference.Height));
+        Assert.Equal((textWidth, textHeight), (textReference.Width, textReference.Height));
+        Assert.True(ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, 0, 0, width, height) <= 0.005,
+            "Full-page worker raster differs from the separate pinned Chromium context beyond the 0.5% tolerance.");
+        Assert.True(ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, textX, textY, textWidth, textHeight) <= 0.005,
+            "Text-region worker raster differs from the separate pinned Chromium context beyond the 0.5% tolerance.");
+
+        var outputDirectory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
+        if (!string.IsNullOrWhiteSpace(outputDirectory))
+        {
+            await SaveGoldenCandidateAsync(fullFileName, referenceBytes);
+            await SaveGoldenCandidateAsync(textFileName, textReferenceBytes);
+            return;
+        }
+
+        var approvedDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../packages/renderer/fixtures/goldens"));
+        var approvedFull = DecodeRgbaPng(await File.ReadAllBytesAsync(Path.Combine(approvedDirectory, fullFileName)));
+        var approvedText = DecodeRgbaPng(await File.ReadAllBytesAsync(Path.Combine(approvedDirectory, textFileName)));
+        Assert.Equal((width, height), (approvedFull.Width, approvedFull.Height));
+        Assert.Equal((textWidth, textHeight), (approvedText.Width, approvedText.Height));
+        Assert.True(ChangedPixelRatio(actual.Pixels, approvedFull.Pixels, width, height, 0, 0, width, height) <= 0.005,
+            "Worker raster differs from approved immutable full-page golden beyond 0.5% pixels with channel delta above 16/255.");
+        Assert.True(ChangedPixelRatio(CropRgba(actual.Pixels, width, textX, textY, textWidth, textHeight),
+                approvedText.Pixels, textWidth, textHeight, 0, 0, textWidth, textHeight) <= 0.005,
+            "Worker raster differs from approved immutable text-region golden beyond 0.5% pixels with channel delta above 16/255.");
     }
 
     private static double ChangedPixelRatio(byte[] left, byte[] right, int imageWidth, int imageHeight,

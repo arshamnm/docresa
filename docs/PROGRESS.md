@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1B with hosted Verify and candidate export enabled, then inspect the direction/variable and four font-weight PNGs at native resolution. Complete the final ADR, create the 1B gate report, and run the tracker checker before accepting the gate. Exact earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
+Continue 1B by running Verify with export enabled for the new full-page/text-region comparisons, inspect the four candidate PNGs, and freeze approved image references. Then finish the ADR, gate checks/report and tracking validation before accepting 1B. Exact earlier raster/PDF/JPEG results are in S0012-C70; B07 metrics are in [S0012-C83](tracking/sessions/S0012.md#s0012-c83).
 
 ## Phase 1 final acceptance
 
