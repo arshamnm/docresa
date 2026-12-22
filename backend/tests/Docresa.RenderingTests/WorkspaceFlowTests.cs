@@ -44,8 +44,12 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("عنوان سند").FillAsync(title);
         await page.GetByLabel("اندازهٔ صفحه").SelectOptionAsync("a5-landscape");
         await page.GetByLabel("پس‌زمینهٔ صفحه").FillAsync("#123456");
+        var createResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "POST" && response.Url.EndsWith("/api/v1/documents", StringComparison.Ordinal));
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت و ورود به ویرایشگر" }).ClickAsync();
-        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"));
+        var createResponse = await createResponseTask;
+        var createBody = await createResponse.TextAsync();
+        Assert.Equal(201, (int)createResponse.Status, $"Document create returned {(int)createResponse.Status}: {createBody}");
+        await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
 
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
