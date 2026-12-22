@@ -378,21 +378,23 @@ public sealed class WorkerRenderCaptureTests
         var textReferenceBytes = await CaptureBrowserReferenceAsync(design, width, height,
             clipX: textX, clipY: textY, clipWidth: textWidth, clipHeight: textHeight);
         var textReference = DecodeRgbaPng(textReferenceBytes);
-        Assert.Equal((width, height), (actual.Width, actual.Height));
-        Assert.Equal((width, height), (reference.Width, reference.Height));
-        Assert.Equal((textWidth, textHeight), (textReference.Width, textReference.Height));
-        Assert.True(ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, 0, 0, width, height) <= 0.005,
-            "Full-page worker raster differs from the separate pinned Chromium context beyond the 0.5% tolerance.");
-        Assert.True(ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, textX, textY, textWidth, textHeight) <= 0.005,
-            "Text-region worker raster differs from the separate pinned Chromium context beyond the 0.5% tolerance.");
-
         var outputDirectory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
         if (!string.IsNullOrWhiteSpace(outputDirectory))
         {
+            var workerFileName = fullFileName.Replace(".full.png", ".worker.png", StringComparison.Ordinal);
+            await SaveGoldenCandidateAsync(workerFileName, actualBytes);
             await SaveGoldenCandidateAsync(fullFileName, referenceBytes);
             await SaveGoldenCandidateAsync(textFileName, textReferenceBytes);
-            return;
         }
+        Assert.Equal((width, height), (actual.Width, actual.Height));
+        Assert.Equal((width, height), (reference.Width, reference.Height));
+        Assert.Equal((textWidth, textHeight), (textReference.Width, textReference.Height));
+        var fullDiff = ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, 0, 0, width, height);
+        var textDiff = ChangedPixelRatio(actual.Pixels, reference.Pixels, width, height, textX, textY, textWidth, textHeight);
+        Assert.True(fullDiff <= 0.005,
+            $"Full-page worker raster differs from the separate pinned Chromium context: {fullDiff:P4} changed pixels; maximum 0.50%.");
+        Assert.True(textDiff <= 0.005,
+            $"Text-region worker raster differs from the separate pinned Chromium context: {textDiff:P4} changed pixels; maximum 0.50%.");
 
         var approvedDirectory = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../../packages/renderer/fixtures/goldens"));
         var approvedFull = DecodeRgbaPng(await File.ReadAllBytesAsync(Path.Combine(approvedDirectory, fullFileName)));
