@@ -82,9 +82,10 @@ public sealed class WorkspaceFlowTests
         Assert.DoesNotContain("ترکیب فارسی", await page.Locator("svg foreignObject div").InnerTextAsync());
         await textEditor.DispatchEventAsync("compositionend", new { data = "ترکیب فارسی" });
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'ترکیب فارسی')");
-        var caretBeforeArrow = await textEditor.EvaluateAsync<int>("element => element.selectionStart ?? 0");
+        var transformBeforeTextArrow = await page.Locator("svg [data-element-id]").First.GetAttributeAsync("transform");
         await textEditor.PressAsync("ArrowLeft");
-        Assert.Equal(caretBeforeArrow - 1, await textEditor.EvaluateAsync<int>("element => element.selectionStart ?? 0"));
+        Assert.True(await textEditor.EvaluateAsync<bool>("element => document.activeElement === element"));
+        Assert.Equal(transformBeforeTextArrow, await page.Locator("svg [data-element-id]").First.GetAttributeAsync("transform"));
         await textEditor.PressAsync("ArrowRight");
         var keyboardCanvas = page.GetByRole(AriaRole.Region, new() { Name = "بوم طراحی" });
         await keyboardCanvas.FocusAsync();
