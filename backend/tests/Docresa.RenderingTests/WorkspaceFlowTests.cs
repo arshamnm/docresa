@@ -153,6 +153,9 @@ public sealed class WorkspaceFlowTests
         var rootTransformsAfterDistribution = await page.Locator("svg > g[data-element-id]").EvaluateAllAsync<string>("elements => JSON.stringify(elements.map(element => element.getAttribute('transform')))");
         Assert.NotEqual(rootTransformsBeforeDistribution, rootTransformsAfterDistribution);
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "چسباندن هنگام جابه‌جایی" }).ClickAsync();
+        var snappingToggle = alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "چسباندن هنگام جابه‌جایی" });
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.textContent?.includes('چسباندن هنگام جابه‌جایی') && button.getAttribute('aria-pressed') === 'false')");
+        await snappingToggle.ClickAsync();
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.textContent?.includes('چسباندن هنگام جابه‌جایی') && button.getAttribute('aria-pressed') === 'true')");
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "متن تازه", Exact = true }).ClickAsync();
         var guideScreenBounds = await visibleGuideLines.Nth(0).BoundingBoxAsync();
