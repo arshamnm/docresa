@@ -47,6 +47,7 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = "سند جدید" }).ClickAsync();
 
         const string title = "سند آزمون فضای کار";
+        var persistedTitle = title;
         await page.Locator("input[name='title']").FillAsync(title);
         await page.GetByLabel("اندازهٔ صفحه").SelectOptionAsync("a5-landscape");
         await page.GetByLabel("عرض").FillAsync("210");
@@ -258,20 +259,53 @@ public sealed class WorkspaceFlowTests
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
         Console.WriteLine("[WorkspaceFlow] typed elements rendered and document revision saved");
 
+        var competingPage = await context.NewPageAsync();
+        await competingPage.GotoAsync(page.Url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await competingPage.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
+        await competingPage.GetByLabel("موقعیت راهنما").FillAsync("600");
+        await competingPage.Locator("[aria-label='تراز و راهنماها']").GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
+        await competingPage.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
+        await page.GetByLabel("موقعیت راهنما").FillAsync("500");
+        await page.Locator("[aria-label='تراز و راهنماها']").GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "ساخت سند از تغییرهای محلی" }).WaitForAsync();
+        var conflictedUrl = page.Url;
+        await page.GetByRole(AriaRole.Button, new() { Name = "ساخت سند از تغییرهای محلی" }).ClickAsync();
+        await page.WaitForFunctionAsync("url => location.href !== url && location.pathname.includes('/workspace/documents/') && location.pathname.endsWith('/edit')", conflictedUrl);
+        persistedTitle = $"{title} ـ نسخهٔ تغییرهای محلی";
+        await page.GetByRole(AriaRole.Heading, new() { Name = persistedTitle }).WaitForAsync();
+        await competingPage.CloseAsync();
+
+        var expiryPage = await context.NewPageAsync();
+        await expiryPage.GotoAsync("http://127.0.0.1:3000/workspace", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await expiryPage.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
+        await expiryPage.WaitForURLAsync("**/login");
+        await page.GetByLabel("موقعیت راهنما").FillAsync("700");
+        await page.Locator("[aria-label='تراز و راهنماها']").GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" }).ClickAsync();
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ورود دوباره لازم است'))");
+        await expiryPage.GetByLabel("ایمیل").FillAsync(email);
+        await expiryPage.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
+        await expiryPage.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
+        await expiryPage.WaitForURLAsync("**/workspace");
+        await page.GetByRole(AriaRole.Button, new() { Name = "پس از ورود، ذخیره را دوباره امتحان کنید" }).ClickAsync();
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('[role=status]')].some(status => status.textContent?.startsWith('ذخیره شد'))");
+        await expiryPage.CloseAsync();
+
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = persistedTitle }).WaitForAsync();
         await page.GetByRole(AriaRole.Button, new() { Name = "خروج" }).ClickAsync();
         await page.WaitForURLAsync("**/login");
         await page.GetByLabel("ایمیل").FillAsync(email);
         await page.Locator("input[name='password']").FillAsync("WorkspacePassword123!");
         await page.GetByRole(AriaRole.Button, new() { Name = "ورود" }).ClickAsync();
         await page.WaitForURLAsync("**/workspace");
-        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = persistedTitle }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] logged back in");
-        await page.GetByRole(AriaRole.Link, new() { Name = title }).ClickAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = persistedTitle }).ClickAsync();
         await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 3");
+        await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 5");
         Assert.Contains("سلام {{field_1}} و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
