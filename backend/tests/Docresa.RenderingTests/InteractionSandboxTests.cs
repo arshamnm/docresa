@@ -67,5 +67,16 @@ public sealed class InteractionSandboxTests
         await page.GetByTestId("ungroup-elements").ClickAsync();
         Assert.Equal(0, await page.Locator(".interaction-item[data-element-id^='sandbox-group-']").CountAsync());
         Assert.Equal(3, await page.Locator(".sandbox-stage > .interaction-item").CountAsync());
+
+        var artifactDirectory = Environment.GetEnvironmentVariable("DOCRESA_RENDER_GOLDEN_OUTPUT_DIR");
+        if (!string.IsNullOrWhiteSpace(artifactDirectory))
+        {
+            Directory.CreateDirectory(artifactDirectory);
+            await page.ScreenshotAsync(new PageScreenshotOptions
+            {
+                Path = Path.Combine(artifactDirectory, "interaction-sandbox-final.png"),
+                FullPage = true,
+            });
+        }
     }
 }
