@@ -112,6 +112,7 @@ public sealed class WorkspaceFlowTests
         var firstLayerButton = page.Locator("[data-layer-select]").First;
         await firstLayerButton.FocusAsync();
         Assert.True(await firstLayerButton.EvaluateAsync<bool>("element => document.activeElement === element"));
+        await firstLayerButton.PressAsync("Enter");
         await page.GetByLabel("مکان افقی").FocusAsync();
         Assert.True(await page.GetByLabel("مکان افقی").EvaluateAsync<bool>("element => document.activeElement === element"));
         await page.GetByRole(AriaRole.Button, new() { Name = "راهنمای میان‌برها" }).ClickAsync();
