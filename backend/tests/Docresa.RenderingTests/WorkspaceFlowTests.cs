@@ -325,7 +325,7 @@ public sealed class WorkspaceFlowTests
         await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 5");
         Assert.Contains("سلام {{field_1}} و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
         await page.GetByRole(AriaRole.Link, new() { Name = "بازگشت به سندها" }).ClickAsync();
-        await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
+        await page.GetByRole(AriaRole.Link, new() { Name = title, Exact = true }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] reopened saved document");
 
         var renameResponses = new List<IResponse>();
