@@ -3,7 +3,7 @@
 - Workflow state: in_progress
 - Active milestone: 1D
 - Next milestone: none
-- Last session: [S0016](tracking/sessions/S0016.md)
+- Last session: [S0017](tracking/sessions/S0017.md)
 
 ## Current reality
 
@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- D01–D05 are verified. D05 passed hosted alignment, distribution, guide visibility, pointer snapping, zoom after SVG rerender, explicit save and guide persistence after reopen. Begin D06 text/IME/font/variable-token editing under the standing authorization; see [S0016-C33](tracking/sessions/S0016.md#s0016-c33).
+- D01–D05 are verified. D06 text/IME/font/variable-token editing is active; local helper, typecheck and lint evidence is recorded in [S0017](tracking/sessions/S0017.md). Hosted browser and persistence verification is next.
 
 ## Phase 1 final acceptance
 

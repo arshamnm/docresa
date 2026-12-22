@@ -8,6 +8,7 @@ import { DocumentApiError, loadDocument, saveDocumentRevision, type DocumentDesi
 import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, updateEditorSession, type EditorState } from "./editor/editor-state";
 import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
+import { TextProperties } from "./editor/text-properties";
 import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
 import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
@@ -447,7 +448,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
 
   const selectedId = editorState?.session.selectedElementIds.at(-1) ?? null;
   const selected = design && selectedId ? findElement(design.elements, selectedId) : null;
-  const selectedTextHasTokens = selected?.kind === "text" && selected.segments.some(segment => segment.kind === "variable");
   const rotationDegrees = selected ? Number((Math.atan2(selected.transform[1], selected.transform[0]) * 180 / Math.PI).toFixed(2)) : 0;
   const statusLabel = {
     loading: "در حال بارگیری سند…",
@@ -553,14 +553,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           </div>
           <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
           <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
-          {selected.kind === "text" && <>
-            <label className={editorStyles.propertyField}>متن<textarea aria-label="متن" key={`${selected.id}-text`} disabled={selectedTextHasTokens} defaultValue={selected.segments.map(segment => segment.kind === "literal" ? segment.text : "{{متغیر}}").join("")} rows={3} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, segments: [{ kind: "literal", text: value }] } : element); }} /></label>
-            {selectedTextHasTokens && <p className="muted">این متن شامل متغیر است؛ تغییر ساختاریافتهٔ متغیرها در بخش متغیرهای ویرایشگر انجام می‌شود.</p>}
-            <div className={editorStyles.propertyGrid}>
-              <label className={editorStyles.propertyField}>اندازهٔ قلم<input aria-label="اندازهٔ قلم" type="number" min="1" max="1000" key={`${selected.id}-font-size`} defaultValue={selected.fontSize} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => element.kind === "text" ? { ...element, fontSize: value } : element); }} /></label>
-              <label className={editorStyles.propertyField}>رنگ متن<input aria-label="رنگ متن" type="text" key={`${selected.id}-text-color`} defaultValue={selected.color} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "text" ? { ...element, color: value } : element); }} /></label>
-            </div>
-          </>}
+          {selected.kind === "text" && <TextProperties key={selected.id} text={selected} update={next => updateSelectedElement(element => element.kind === "text" ? next : element)} />}
           {(selected.kind === "rectangle" || selected.kind === "ellipse") && <label className={editorStyles.propertyField}>رنگ درون‌مایه<input aria-label="رنگ درون‌مایه" type="text" key={`${selected.id}-fill`} defaultValue={selected.fill || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, fill: value || null } : element); }} /></label>}
           {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <label className={editorStyles.propertyField}>رنگ خط<input aria-label="رنگ خط" type="text" key={`${selected.id}-stroke`} defaultValue={selected.stroke || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "line" ? { ...element, stroke: value } : element); }} /></label>}
           {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}
