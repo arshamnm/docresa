@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { csrfFetch, refreshCsrfToken } from "./csrf.ts";
 
-test("mutation requests attach the in-memory CSRF token and refresh without replay on 403", async () => {
+test("mutation requests bootstrap a fresh CSRF token and refresh without replay on 403", async () => {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (input, init = {}) => {
@@ -21,10 +21,10 @@ test("mutation requests attach the in-memory CSRF token and refresh without repl
     assert.equal(await refreshCsrfToken(), "token-1");
     const response = await csrfFetch("/api/v1/documents", { method: "POST", body: "{}" });
     assert.equal(response.status, 403);
-    assert.deepEqual(calls.map(call => call.path), ["/auth/csrf", "/api/v1/documents", "/auth/csrf"]);
-    assert.equal(calls[1].init.headers.get("X-CSRF-TOKEN"), "token-1");
-    assert.equal(calls[1].init.credentials, "include");
-    assert.equal(calls[1].init.cache, "no-store");
+    assert.deepEqual(calls.map(call => call.path), ["/auth/csrf", "/auth/csrf", "/api/v1/documents", "/auth/csrf"]);
+    assert.equal(calls[2].init.headers.get("X-CSRF-TOKEN"), "token-2");
+    assert.equal(calls[2].init.credentials, "include");
+    assert.equal(calls[2].init.cache, "no-store");
   } finally {
     globalThis.fetch = originalFetch;
   }

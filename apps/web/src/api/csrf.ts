@@ -17,7 +17,7 @@ export async function csrfFetch(input: RequestInfo | URL, init: RequestInit = {}
     return fetch(input, { ...init, credentials: "include", cache: "no-store" });
   }
 
-  const token = requestToken ?? await refreshCsrfToken();
+  const token = await refreshCsrfToken();
   const headers = new Headers(input instanceof Request ? input.headers : undefined);
   new Headers(init.headers).forEach((value, name) => headers.set(name, value));
   headers.set("X-CSRF-TOKEN", token);
