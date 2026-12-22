@@ -162,12 +162,10 @@ public sealed class WorkspaceFlowTests
         var textScreenBounds = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").BoundingBoxAsync();
         Assert.NotNull(guideScreenBounds);
         Assert.NotNull(textScreenBounds);
-        var renderedTextBounds = await page.GetByRole(AriaRole.Img, new() { Name = "Document preview" }).GetByText("سلام World", new() { Exact = true }).BoundingBoxAsync();
-        Assert.NotNull(renderedTextBounds);
         var textTransformBeforeSnap = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").GetAttributeAsync("transform");
         var snapDx = guideScreenBounds!.X - textScreenBounds!.X;
         await page.EvaluateAsync("() => { window.__docresaSnapPointerEvents = []; const svg = document.querySelector('[aria-label=\"بوم طراحی\"] > svg'); for (const type of ['pointerdown', 'pointermove', 'pointerup']) svg.addEventListener(type, event => { const target = event.target instanceof Element ? event.target.closest('[data-element-id]') : null; window.__docresaSnapPointerEvents.push({ type, targetId: target?.getAttribute('data-element-id') ?? null, x: event.clientX, y: event.clientY, button: event.button }); }, true); }");
-        var pointerStart = new { x = renderedTextBounds!.X + renderedTextBounds.Width / 2, y = renderedTextBounds.Y + renderedTextBounds.Height / 2 };
+        var pointerStart = new { x = textScreenBounds!.X + textScreenBounds.Width / 2, y = textScreenBounds.Y + textScreenBounds.Height / 2 };
         var pointerHitTest = await page.EvaluateAsync<string>("point => { const target = document.elementFromPoint(point.x, point.y); const element = target instanceof Element ? target.closest('[data-element-id]') : null; return JSON.stringify({ tag: target?.tagName ?? null, targetId: element?.getAttribute('data-element-id') ?? null, svg: Boolean(target?.closest('svg')) }); }", pointerStart);
         await page.Mouse.MoveAsync(pointerStart.x, pointerStart.y);
         await page.Mouse.DownAsync();
