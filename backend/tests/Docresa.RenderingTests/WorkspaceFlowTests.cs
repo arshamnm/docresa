@@ -95,8 +95,7 @@ public sealed class WorkspaceFlowTests
         await page.WaitForTimeoutAsync(1_500);
         Assert.NotEmpty(renameResponses);
         var renameResponse = renameResponses[0];
-        var renameBody = await renameResponse.TextAsync();
-        Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}: {renameBody}");
+        Assert.True(renameResponse.Ok, $"Document rename returned {(int)renameResponse.Status}");
         await page.GetByRole(AriaRole.Link, new() { Name = "عنوان تازهٔ آزمون" }).WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 });
         Console.WriteLine("[WorkspaceFlow] renamed");
         await page.GetByRole(AriaRole.Button, new() { Name = "حذف" }).ClickAsync();
