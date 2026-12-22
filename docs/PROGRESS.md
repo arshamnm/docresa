@@ -40,7 +40,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- Finish 1C/C08's explicit stale-orphan cleanup evidence: added a PostgreSQL/storage integration case that writes a real staged asset older than its configured grace period, invokes the purge pass, and asserts both file and metadata removal. C09 route isolation/restart passed in [S0015-C09](tracking/sessions/S0015.md#s0015-c09). Run hosted Verify on this coverage, then reconcile all 1C gate criteria.
+- Finish 1C/C08 browser account evidence: stale orphan cleanup passed in `51009793706`; added browser coverage for profile update, password change and account deletion plus CSRF refresh after account authentication transitions. Local web checks passed in [S0015-C11](tracking/sessions/S0015.md#s0015-c11). Run full hosted Verify, then reconcile all 1C gate criteria.
 
 ## Phase 1 final acceptance
 

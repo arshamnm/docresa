@@ -23,7 +23,9 @@ export async function csrfFetch(input: RequestInfo | URL, init: RequestInit = {}
   headers.set("X-CSRF-TOKEN", token);
   const response = await fetch(input, { ...init, headers, credentials: "include", cache: "no-store" });
   const path = input instanceof Request ? new URL(input.url).pathname : new URL(input.toString(), "http://docresa.local").pathname;
-  if (response.status === 403 || (response.ok && method === "POST" && ["/auth/login", "/auth/logout", "/auth/register"].includes(path))) {
+  const authStateTransition = (method === "POST" && ["/auth/login", "/auth/logout", "/auth/register", "/api/v1/account/password"].includes(path))
+    || (method === "DELETE" && path === "/api/v1/account");
+  if (response.status === 403 || (response.ok && authStateTransition)) {
     await refreshCsrfToken().catch(() => undefined);
   }
   return response;

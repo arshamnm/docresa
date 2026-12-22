@@ -98,7 +98,11 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] reopened saved document");
 
-        page.Dialog += async (_, dialog) => await dialog.AcceptAsync("عنوان تازهٔ آزمون");
+        page.Dialog += async (_, dialog) =>
+        {
+            if (dialog.Type == "prompt") await dialog.AcceptAsync("عنوان تازهٔ آزمون");
+            else await dialog.AcceptAsync();
+        };
         var renameResponses = new List<IResponse>();
         page.Response += (_, response) =>
         {
@@ -120,5 +124,21 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Button, new() { Name = "حذف سند" }).ClickAsync();
         await page.GetByText("هنوز سندی ندارید.", new() { Exact = false }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] deleted");
+
+        await page.GetByRole(AriaRole.Link, new() { Name = "حساب کاربری" }).First.ClickAsync();
+        await page.GetByLabel("نام نمایشی").FillAsync("نام تازه");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ نام" }).ClickAsync();
+        await page.GetByText("نام نمایشی ذخیره شد.").WaitForAsync();
+        await page.GetByLabel("گذرواژهٔ فعلی").FillAsync("WorkspacePassword123!");
+        await page.GetByLabel("گذرواژهٔ تازه").FillAsync("ChangedWorkspacePassword789");
+        await page.GetByRole(AriaRole.Button, new() { Name = "تغییر گذرواژه" }).ClickAsync();
+        await page.GetByText("گذرواژه با موفقیت تغییر کرد.").WaitForAsync();
+        await page.GetByLabel("گذرواژه", new() { Exact = true }).FillAsync("ChangedWorkspacePassword789");
+        var deletionResponseTask = page.WaitForResponseAsync(response => response.Request.Method == "DELETE" && response.Url.EndsWith("/api/v1/account", StringComparison.Ordinal));
+        await page.GetByRole(AriaRole.Button, new() { Name = "درخواست حذف حساب" }).ClickAsync();
+        var deletionResponse = await deletionResponseTask;
+        Assert.Equal(202, deletionResponse.Status);
+        await page.GetByText("درخواست حذف ثبت شد و دسترسی حساب غیرفعال شد.", new() { Exact = false }).WaitForAsync();
+        Console.WriteLine("[WorkspaceFlow] account profile, password and deletion passed");
     }
 }
