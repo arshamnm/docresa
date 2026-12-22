@@ -38,7 +38,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-- Read the [frontend brief](plans/Docresa_Phase_1_Frontend_Brief.md), [approved editor design handoff](ui_design/README.md) and [editor HTML](ui_design/editor.html); then begin D01 typed editor/session state and transaction history.
+- Read the [frontend brief](plans/Docresa_Phase_1_Frontend_Brief.md), [approved editor design handoff](ui_design/README.md) and [editor HTML](ui_design/editor.html); then continue D02 shared renderer element paths and contextual properties; D01 typed state/history is verified.
 
 ## Phase 1 final acceptance
 

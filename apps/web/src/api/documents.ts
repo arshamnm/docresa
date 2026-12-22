@@ -1,20 +1,7 @@
 import { csrfFetch } from "./csrf";
+import type { DocresaDocumentV1 } from "../../../../packages/document-schema/src/generated/document-v1";
 
-export type DocumentDesign = {
-  schemaVersion: 1;
-  page: {
-    width: number;
-    height: number;
-    unit: "mm" | "px";
-    background:
-      | { kind: "transparent" }
-      | { kind: "color"; color: string }
-      | { kind: "image"; assetId: string; fit: "contain" | "cover" };
-  };
-  elements: unknown[];
-  variables: unknown[];
-  guides: Array<{ axis: "x" | "y"; position: number }>;
-};
+export type DocumentDesign = DocresaDocumentV1;
 
 export type PersistedDocument = {
   id: string;
