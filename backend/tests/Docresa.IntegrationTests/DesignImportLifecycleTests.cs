@@ -67,7 +67,7 @@ public sealed class DesignImportLifecycleTests
         using var denied = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", false), csrf);
         Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
         using var committedResponse = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
-        Assert.Equal(HttpStatusCode.OK, committedResponse.StatusCode);
+        Assert.True(committedResponse.StatusCode == HttpStatusCode.OK, await committedResponse.Content.ReadAsStringAsync());
         var committed = await committedResponse.Content.ReadFromJsonAsync<DesignImportCommitResponse>();
         Assert.NotNull(committed);
         using var retry = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده", true), csrf);
