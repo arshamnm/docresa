@@ -257,11 +257,21 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DatasetNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<Guid>("DatasetRevisionId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("DocumentRevisionId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("DocumentTitleSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("FailedCount")
                         .HasColumnType("integer");
@@ -295,6 +305,9 @@ namespace Docresa.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("RequestedCount")
                         .HasColumnType("integer");
+
+                    b.Property<long>("ReservedBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<DateTimeOffset>("RetainUntil")
                         .HasColumnType("timestamp with time zone");
@@ -343,6 +356,8 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Batch_Counts", "\"RequestedCount\" >= 0 AND \"SucceededCount\" >= 0 AND \"FailedCount\" >= 0 AND \"CanceledCount\" >= 0 AND \"SucceededCount\" + \"FailedCount\" + \"CanceledCount\" <= \"RequestedCount\"");
 
                             t.HasCheckConstraint("CK_Batch_Lease", "(\"Status\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"Status\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Batch_Reservation", "\"ReservedBytes\" >= 0");
 
                             t.HasCheckConstraint("CK_Batch_State", "\"Status\" IN ('queued', 'running', 'completed', 'partially_completed', 'failed', 'canceled')");
 

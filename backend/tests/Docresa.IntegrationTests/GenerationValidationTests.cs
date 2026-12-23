@@ -133,9 +133,11 @@ public sealed class GenerationValidationTests
         var submitted = await Task.WhenAll(submissions.Select(response => response.Content.ReadFromJsonAsync<BatchSubmissionResponse>()));
         Assert.NotNull(submitted[0]);
         Assert.NotNull(submitted[1]);
-        var createdBatchId = submitted[0]!.Id;
-        Assert.Equal(createdBatchId, submitted[1]!.Id);
-        Assert.Equal(1, submitted[0].RequestedCount);
+        var submittedBatch = submitted[0]!;
+        var duplicateBatch = submitted[1]!;
+        var createdBatchId = submittedBatch.Id;
+        Assert.Equal(createdBatchId, duplicateBatch.Id);
+        Assert.Equal(1, submittedBatch.RequestedCount);
         foreach (var submissionResponse in submissions) submissionResponse.Dispose();
 
         using (var reused = await SendBatchAsync(client, new

@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1G/G02 by implementing atomic batch submission with authoritative validation, idempotency, admission limits, storage reservation and immutable document/dataset revision snapshots. Inspect existing generation validation, quota locking, idempotent save and transaction patterns before coding; add owner-isolation, duplicate-submit and concurrency integration coverage, then run hosted Verify.
+Continue 1G/G02 by running Full Verify against the checked-in additive migration and generated API contracts. Resolve any schema/API integration failures, record the successful evidence, then proceed directly to G03.
 
 ## Phase 1 final acceptance
 
