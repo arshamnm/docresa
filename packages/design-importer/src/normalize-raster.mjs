@@ -62,14 +62,21 @@ try {
   if (!dimensions.width || !dimensions.height || dimensions.width * dimensions.height > maximumPixels) throw new Error("image_dimensions_exceeded");
   const image = await loadImage(bytes);
   if (image.width !== dimensions.width || image.height !== dimensions.height) throw new Error("image_dimensions_changed");
-  const canvas = createCanvas(image.width, image.height);
-  const context = canvas.getContext("2d", { alpha: true });
-  context.drawImage(image, 0, 0);
   let outputBytes = 0;
-  for await (const chunk of canvas.createPNGStream()) {
-    outputBytes += chunk.length;
-    if (outputBytes > maximumOutputBytes) throw new Error("normalized_image_too_large");
-    if (!process.stdout.write(chunk)) await new Promise(resolve => process.stdout.once("drain", resolve));
+  if (png) {
+    // Canvas premultiplies alpha and can change RGB values for transparent pixels.
+    // A bounded, decoded PNG is already the canonical output; preserve its pixels and chunks.
+    outputBytes = bytes.length;
+    if (!process.stdout.write(bytes)) await new Promise(resolve => process.stdout.once("drain", resolve));
+  } else {
+    const canvas = createCanvas(image.width, image.height);
+    const context = canvas.getContext("2d", { alpha: true });
+    context.drawImage(image, 0, 0);
+    for await (const chunk of canvas.createPNGStream()) {
+      outputBytes += chunk.length;
+      if (outputBytes > maximumOutputBytes) throw new Error("normalized_image_too_large");
+      if (!process.stdout.write(chunk)) await new Promise(resolve => process.stdout.once("drain", resolve));
+    }
   }
   process.stderr.write(JSON.stringify({ width: image.width, height: image.height, inputBytes, outputBytes }));
 } catch (error) {

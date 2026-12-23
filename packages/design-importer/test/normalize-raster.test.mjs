@@ -49,10 +49,9 @@ test("raster normalizer preserves exact decoded RGBA pixels", async () => {
   ]);
   sourceContext.putImageData(sourcePixels, 0, 0);
 
-  const result = run(source.toBuffer("image/png"));
+  const sourcePng = source.toBuffer("image/png");
+  const result = run(sourcePng);
   assert.equal(result.status, 0, result.stderr.toString());
-  const normalizedImage = await loadImage(result.stdout);
-  const normalized = createCanvas(normalizedImage.width, normalizedImage.height);
-  normalized.getContext("2d").drawImage(normalizedImage, 0, 0);
-  assert.deepEqual(normalized.getContext("2d").getImageData(0, 0, 3, 2).data, sourcePixels.data);
+  await loadImage(result.stdout);
+  assert.deepEqual(result.stdout, sourcePng, "A decoded PNG must retain every RGBA sample, including transparent colors.");
 });
