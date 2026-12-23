@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1G/G05: surface artifact expiry in batch history and make rerun setup select the prior immutable document/dataset snapshots. Verify with hosted Full Verify and commit/push; keep gate checks `not_run`.
+Continue 1G/G05: run Full Verify on synchronized expiry and rerun-setup contracts, then commit/push the green checkpoint and proceed to G06. Keep gate checks `not_run`.
 
 ## Phase 1 final acceptance
 

@@ -924,6 +924,36 @@
         }
       }
     },
+    "/api/v1/batches/{id}/rerun-setup": {
+      "get": {
+        "tags": [
+          "BatchArtifacts"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchRerunSetupResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/batches/{id}/cancel": {
       "post": {
         "tags": [
@@ -2780,6 +2810,66 @@
           }
         }
       },
+      "BatchRerunSetupResponse": {
+        "required": [
+          "batchId",
+          "documentId",
+          "documentRevisionId",
+          "datasetId",
+          "datasetRevisionId",
+          "selectedRows",
+          "bindings",
+          "output",
+          "retainUntil"
+        ],
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "datasetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "datasetRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selectedRows": {
+            "type": "array",
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationBindingV1"
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/GenerationOutputV1"
+          },
+          "retainUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "BatchStatusResponse": {
         "required": [
           "id",
@@ -2874,6 +2964,13 @@
           },
           "retainUntil": {
             "type": "string",
+            "format": "date-time"
+          },
+          "artifactExpiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
             "format": "date-time"
           }
         }

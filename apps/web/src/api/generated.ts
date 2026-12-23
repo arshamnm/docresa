@@ -991,6 +991,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/batches/{id}/rerun-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchRerunSetupResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/batches/{id}/cancel": {
         parameters: {
             query?: never;
@@ -2586,6 +2623,23 @@ export interface components {
             attemptCount: number | string;
             errorCode: null | string;
         };
+        BatchRerunSetupResponse: {
+            /** Format: uuid */
+            batchId: string;
+            /** Format: uuid */
+            documentId: string;
+            /** Format: uuid */
+            documentRevisionId: string;
+            /** Format: uuid */
+            datasetId: string;
+            /** Format: uuid */
+            datasetRevisionId: string;
+            selectedRows: (number | string)[];
+            bindings: components["schemas"]["GenerationBindingV1"][];
+            output: components["schemas"]["GenerationOutputV1"];
+            /** Format: date-time */
+            retainUntil: string;
+        };
         BatchStatusResponse: {
             /** Format: uuid */
             id: string;
@@ -2611,6 +2665,8 @@ export interface components {
             cancellationRequested: boolean;
             /** Format: date-time */
             retainUntil: string;
+            /** Format: date-time */
+            artifactExpiresAt?: null | string;
         };
         BatchSubmissionResponse: {
             /** Format: uuid */
