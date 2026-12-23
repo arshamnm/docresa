@@ -549,7 +549,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 || name.StartsWith("xl/embeddings/", StringComparison.OrdinalIgnoreCase))
                 throw new DocresaApiException(422, "unsafe_xlsx", "فایل XLSX شامل بخش پشتیبانی‌نشده است.");
             expanded = checked(expanded + entry.Length);
-            if (expanded > 100L * 1024 * 1024 || entry.Length > 0 && entry.CompressedLength > 0 && entry.Length / entry.CompressedLength > 100)
+            if (expanded > 100L * 1024 * 1024 || entry.Length > 1024 * 1024 && entry.CompressedLength > 0 && entry.Length / entry.CompressedLength > 100)
                 throw TooLarge();
             if (name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
             {
