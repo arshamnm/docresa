@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
+using Docresa.Infrastructure.Documents;
 using Docresa.Infrastructure.Storage;
 using Xunit;
 
@@ -63,6 +65,39 @@ public sealed class OraArchiveReaderTests
         Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumLayers: 1));
         Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumArchiveBytes: source.Length - 1));
         Assert.Throws<InvalidDataException>(() => _reader.Read(source, maximumDecodedBytes: 1));
+    }
+
+    [Fact]
+    public void Builds_editable_layer_draft_with_order_and_acknowledgeable_fallback_report()
+    {
+        var source = BuildOra("""
+            <image version="0.0.1" w="8" h="6" name="fixture">
+              <stack>
+                <layer name="top" src="data/top.png" x="-1" y="2" composite-op="svg:multiply"/>
+                <stack name="group" opacity="0.75" visibility="hidden">
+                  <layer name="bottom" src="data/bottom.png" x="3" y="4"/>
+                </stack>
+              </stack>
+            </image>
+            """);
+        var parsed = _reader.Read(source);
+        var registered = new List<Guid>();
+
+        var result = OraDocumentDraftBuilder.Build(parsed, _ =>
+        {
+            var id = Guid.NewGuid(); registered.Add(id); return id;
+        });
+
+        using var draft = JsonDocument.Parse(result.DraftJson);
+        var elements = draft.RootElement.GetProperty("elements");
+        Assert.Equal("top", elements[0].GetProperty("name").GetString());
+        Assert.Equal(-1, elements[0].GetProperty("transform")[4].GetInt32());
+        Assert.Equal("group", elements[1].GetProperty("kind").GetString());
+        Assert.False(elements[1].GetProperty("visible").GetBoolean());
+        Assert.Equal("bottom", elements[1].GetProperty("children")[0].GetProperty("name").GetString());
+        Assert.Equal(2, registered.Count);
+        using var report = JsonDocument.Parse(result.ReportJson);
+        Assert.Equal("unsupported_blend_mode", report.RootElement.GetProperty("entries")[0].GetProperty("code").GetString());
     }
 
     private static byte[] BuildOra(string xml, bool includeMerged = false)
