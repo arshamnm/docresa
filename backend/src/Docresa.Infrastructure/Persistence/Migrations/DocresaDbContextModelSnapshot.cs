@@ -106,6 +106,70 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Artifact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ByteSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Checksum")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("OwnerId", "Id");
+
+                    b.HasIndex("BatchId")
+                        .IsUnique();
+
+                    b.HasIndex("StorageKey")
+                        .IsUnique();
+
+                    b.HasIndex("ExpiresAt", "DeletedAt");
+
+                    b.HasIndex("OwnerId", "BatchId")
+                        .IsUnique();
+
+                    b.ToTable("Artifact", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Artifact_ByteSize", "\"ByteSize\" > 0");
+
+                            t.HasCheckConstraint("CK_Artifact_Checksum", "\"Checksum\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_Artifact_MediaType", "\"MediaType\" = 'application/zip'");
+                        });
+                });
+
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.Asset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -168,6 +232,234 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("CK_Asset_Dimensions", "(\"Width\" IS NULL AND \"Height\" IS NULL) OR (\"Width\" > 0 AND \"Height\" > 0)");
 
                             t.HasCheckConstraint("CK_Asset_State", "\"State\" IN ('staging', 'ready', 'deletion_pending')");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Batch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AcquisitionCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("BindingsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset?>("CancelRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CanceledCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DatasetRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FontReleaseId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LeaseOwner")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid?>("LeaseToken")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OutputOptionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("RendererReleaseId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("RequestedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RetainUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SelectedRowsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("SucceededCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TerminalErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Batch_OneActivePerOwner")
+                        .HasFilter("\"Status\" IN ('queued', 'running')");
+
+                    b.HasIndex("OwnerId", "DatasetRevisionId");
+
+                    b.HasIndex("OwnerId", "DocumentRevisionId");
+
+                    b.HasIndex("OwnerId", "UpdatedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("Status", "LeaseExpiresAt", "CreatedAt");
+
+                    b.ToTable("Batch", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Batch_Counts", "\"RequestedCount\" >= 0 AND \"SucceededCount\" >= 0 AND \"FailedCount\" >= 0 AND \"CanceledCount\" >= 0 AND \"SucceededCount\" + \"FailedCount\" + \"CanceledCount\" <= \"RequestedCount\"");
+
+                            t.HasCheckConstraint("CK_Batch_Lease", "(\"Status\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"Status\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_Batch_State", "\"Status\" IN ('queued', 'running', 'completed', 'partially_completed', 'failed', 'canceled')");
+
+                            t.HasCheckConstraint("CK_Batch_Version", "\"Version\" > 0 AND \"AcquisitionCount\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.BatchItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("ByteSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Checksum")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("OutputName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RowIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("TemporaryOutputKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("OwnerId", "Id");
+
+                    b.HasIndex("BatchId", "OutputName")
+                        .IsUnique();
+
+                    b.HasIndex("BatchId", "RowIndex")
+                        .IsUnique();
+
+                    b.HasIndex("BatchId", "Status");
+
+                    b.HasIndex("OwnerId", "BatchId");
+
+                    b.ToTable("BatchItem", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BatchItem_Checksum", "\"Checksum\" IS NULL OR \"Checksum\" ~ '^[0-9a-f]{64}$'");
+
+                            t.HasCheckConstraint("CK_BatchItem_Counts", "\"RowIndex\" >= 0 AND \"AttemptCount\" >= 0 AND (\"ByteSize\" IS NULL OR \"ByteSize\" > 0)");
+
+                            t.HasCheckConstraint("CK_BatchItem_State", "\"Status\" IN ('pending', 'running', 'succeeded', 'failed', 'canceled')");
+                        });
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.BatchSubmission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayloadFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "BatchId")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("BatchSubmission", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BatchSubmission_Fingerprint", "\"PayloadFingerprint\" ~ '^[0-9a-f]{64}$'");
                         });
                 });
 
@@ -629,6 +921,13 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("GenerationHealthCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("not_started");
+
                     b.Property<string>("HealthCode")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -646,6 +945,8 @@ namespace Docresa.Infrastructure.Persistence.Migrations
 
                     b.ToTable("WorkerHeartbeat", null, t =>
                         {
+                            t.HasCheckConstraint("CK_WorkerHeartbeat_GenerationHealthCode", "length(\"GenerationHealthCode\") BETWEEN 1 AND 64");
+
                             t.HasCheckConstraint("CK_WorkerHeartbeat_HealthCode", "length(\"HealthCode\") BETWEEN 1 AND 64");
                         });
                 });
@@ -780,11 +1081,70 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Artifact", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.Batch", null)
+                        .WithOne()
+                        .HasForeignKey("Docresa.Infrastructure.Persistence.Artifact", "OwnerId", "BatchId")
+                        .HasPrincipalKey("Docresa.Infrastructure.Persistence.Batch", "OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Docresa.Infrastructure.Persistence.Asset", b =>
                 {
                     b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
                         .WithMany()
                         .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.Batch", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.DatasetRevision", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "DatasetRevisionId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.DocumentRevision", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "DocumentRevisionId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.BatchItem", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId", "BatchId")
+                        .HasPrincipalKey("OwnerId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Docresa.Infrastructure.Persistence.BatchSubmission", b =>
+                {
+                    b.HasOne("Docresa.Infrastructure.Persistence.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Docresa.Infrastructure.Persistence.Batch", null)
+                        .WithOne()
+                        .HasForeignKey("Docresa.Infrastructure.Persistence.BatchSubmission", "OwnerId", "BatchId")
+                        .HasPrincipalKey("Docresa.Infrastructure.Persistence.Batch", "OwnerId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
