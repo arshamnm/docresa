@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using CsvHelper;
 using Docresa.Api.Infrastructure;
 using Docresa.Api.Services;
@@ -59,8 +60,9 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             DatasetInspection inspection;
             try { inspection = Inspect(bytes, extension); }
             catch (DocresaApiException) { throw; }
-            catch (Exception exception) when (exception is DecoderFallbackException or FormatException or InvalidDataException or CsvFormatException)
-            { throw new DocresaApiException(422, "invalid_dataset_file", "ساختار فایل CSV معتبر نیست یا رمزگذاری آن پشتیبانی نمی‌شود."); }
+            catch (DecoderFallbackException) { throw new DocresaApiException(422, "invalid_utf8", "فایل CSV باید با UTF-8 ذخیره شده باشد."); }
+            catch (Exception exception) when (exception is FormatException or InvalidDataException or CsvFormatException or OpenXmlPackageException)
+            { throw new DocresaApiException(422, "invalid_dataset_file", "ساختار فایل واردسازی معتبر نیست."); }
             var now = DateTimeOffset.UtcNow;
             var checksum = Convert.ToHexStringLower(SHA256.HashData(bytes));
             var asset = new Asset
@@ -135,7 +137,10 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         {
             var worksheet = request.WorksheetName;
             if (string.IsNullOrWhiteSpace(worksheet)) throw new DocresaApiException(422, "worksheet_required", "کاربرگ را انتخاب کنید.");
-            parsed = ParseXlsx(bytes, worksheet);
+            try { parsed = ParseXlsx(bytes, worksheet); }
+            catch (DocresaApiException) { throw; }
+            catch (Exception exception) when (exception is InvalidDataException or FormatException or OpenXmlPackageException)
+            { throw new DocresaApiException(422, "invalid_xlsx", "ساختار فایل XLSX معتبر نیست."); }
             row.SelectedWorksheetName = worksheet;
         }
         var json = DatasetTableV1Policy.Serialize(parsed.Table);
@@ -301,8 +306,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 }
                 catch (Exception exception) when (exception is CsvFormatException or FormatException) { }
             }
-            (string Delimiter, int Count)[] best = candidates.Count == 0 ? [] : candidates.Where(item => item.Count == candidates.Max(candidate => candidate.Count)).ToArray();
-            var selected = best.Length == 1 && best[0].Count > 1 ? best[0].Delimiter : null;
+            var selected = candidates.Count == 1 && candidates[0].Count > 1 ? candidates[0].Delimiter : null;
             return new([], selected, selected is null ? [new DatasetImportDiagnostic("delimiter_ambiguous", "warning", null)] : []);
         }
         ValidateXlsxArchive(bytes);
@@ -392,38 +396,53 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         var worksheetPart = (WorksheetPart)workbook.GetPartById(sheet.Id!.Value);
         var sharedStrings = workbook.SharedStringTablePart?.SharedStringTable?.Elements<SharedStringItem>()
             .Select(item => item.InnerText).ToArray() ?? [];
+        var cellFormats = workbook.WorkbookStylesPart?.Stylesheet?.CellFormats?.Elements<CellFormat>().ToArray() ?? [];
+        var numberFormats = workbook.WorkbookStylesPart?.Stylesheet?.NumberingFormats?.Elements<NumberingFormat>()
+            .ToDictionary(format => (uint)format.NumberFormatId!.Value, format => format.FormatCode?.Value ?? string.Empty) ?? [];
         var rows = new List<(uint FileRow, SortedDictionary<int, string> Cells)>();
+        var diagnostics = new List<DatasetImportDiagnostic>();
         var scans = 0;
-        foreach (var row in worksheetPart.Worksheet.Descendants<Row>())
+        using (var reader = OpenXmlReader.Create(worksheetPart))
         {
-            var cells = new SortedDictionary<int, string>();
-            foreach (var cell in row.Elements<Cell>())
+            while (reader.Read())
             {
-                if (++scans > (MaxRows + 1) * MaxColumns) throw TooLarge();
-                var column = ColumnIndex(cell.CellReference?.Value);
-                if (column is < 0 or >= MaxColumns) throw TooLarge();
-                if (!string.IsNullOrEmpty(cell.CellFormula?.Text))
-                    throw new DocresaApiException(422, "formula_not_supported", "فرمول‌های صفحه‌گسترده پشتیبانی نمی‌شوند؛ مقدارها را جای‌گذاری کنید.");
-                var value = cell.DataType?.Value.ToString() switch
+                if (reader.ElementType == typeof(MergeCell))
+                    throw new DocresaApiException(422, "merged_cells_not_supported", "سلول‌های ادغام‌شده پشتیبانی نمی‌شوند؛ داده‌ها را در سلول‌های جداگانه قرار دهید.");
+                if (reader.ElementType != typeof(Row)) continue;
+                var row = (Row)reader.LoadCurrentElement();
+                var fileRow = row.RowIndex?.Value ?? (uint)(rows.Count + 1);
+                if (fileRow > MaxRows + 1 || rows.Count >= MaxRows + 1) throw TooLarge();
+                var cells = new SortedDictionary<int, string>();
+                foreach (var cell in row.Elements<Cell>())
                 {
-                    "SharedString" => SharedValue(cell.CellValue?.Text, sharedStrings),
-                    "InlineString" => cell.InlineString?.InnerText ?? string.Empty,
-                    "Boolean" => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
-                    "Error" => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
-                    _ => cell.CellValue?.Text ?? string.Empty
-                };
-                cells[column] = value;
+                    if (++scans > (MaxRows + 1) * MaxColumns) throw TooLarge();
+                    var column = ColumnIndex(cell.CellReference?.Value);
+                    if (column is < 0 or >= MaxColumns) throw TooLarge();
+                    if (!string.IsNullOrEmpty(cell.CellFormula?.Text))
+                        throw new DocresaApiException(422, "formula_not_supported", "فرمول‌های صفحه‌گسترده پشتیبانی نمی‌شوند؛ مقدارها را جای‌گذاری کنید.");
+                    var value = cell.DataType?.Value.ToString() switch
+                    {
+                        "SharedString" => SharedValue(cell.CellValue?.Text, sharedStrings),
+                        "InlineString" => cell.InlineString?.InnerText ?? string.Empty,
+                        "Boolean" => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
+                        "Error" => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
+                        _ => FormatNumericCell(cell, fileRow, cellFormats, numberFormats, diagnostics)
+                    };
+                    cells[column] = value;
+                }
+                rows.Add((fileRow, cells));
             }
-            rows.Add((row.RowIndex?.Value ?? (uint)(rows.Count + 1), cells));
-            if (rows.Count > MaxRows + 1) throw TooLarge();
         }
         var headerPosition = rows.FindIndex(row => row.Cells.Values.Any(value => value.Length > 0));
         if (headerPosition < 0) throw new DocresaApiException(422, "empty_worksheet", "کاربرگ داده‌ای ندارد.");
         var headerRow = rows[headerPosition];
         var width = headerRow.Cells.Count == 0 ? 0 : headerRow.Cells.Keys.Max() + 1;
         if (width is < 1 or > MaxColumns) throw TooLarge();
-        var headers = Enumerable.Range(0, width).Select(index => headerRow.Cells.GetValueOrDefault(index, string.Empty)).ToArray();
-        var diagnostics = new List<DatasetImportDiagnostic>();
+        var headerValues = Enumerable.Range(0, width).Select(index => headerRow.Cells.GetValueOrDefault(index, string.Empty)).ToList();
+        while (headerValues.Count > 0 && headerValues[^1].Length == 0) headerValues.RemoveAt(headerValues.Count - 1);
+        width = headerValues.Count;
+        if (width == 0) throw new DocresaApiException(422, "empty_header", "سرستون‌های خالی را اصلاح کنید.");
+        var headers = headerValues.ToArray();
         if (headerRow.FileRow > 1) diagnostics.Add(new("header_row_offset", "warning", (int)headerRow.FileRow));
         if (sheet.State is not null && sheet.State.Value != SheetStateValues.Visible) diagnostics.Add(new("hidden_worksheet", "warning", null));
         var keys = new HashSet<string>(StringComparer.Ordinal);
@@ -438,13 +457,39 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         for (var index = headerPosition + 1; index < rows.Count; index++)
         {
             var entry = rows[index];
-            if (entry.Cells.Keys.Any(column => column >= width))
+            if (entry.Cells.Any(pair => pair.Key >= width && pair.Value.Length > 0))
             { diagnostics.Add(new("row_has_extra_cells", "error", (int)entry.FileRow)); continue; }
-            resultRows.Add(Enumerable.Range(0, width).Select(column => entry.Cells.GetValueOrDefault(column, string.Empty)
-                .Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n')).ToArray());
+            var values = Enumerable.Range(0, width).Select(column => entry.Cells.GetValueOrDefault(column, string.Empty)
+                .Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n')).ToArray();
+            if (values.Any(value => value.Length > 1000)) diagnostics.Add(new("cell_too_long", "error", (int)entry.FileRow));
+            resultRows.Add(values);
         }
         while (resultRows.Count > 0 && resultRows[^1].All(string.IsNullOrEmpty)) resultRows.RemoveAt(resultRows.Count - 1);
         return new(new DatasetTableV1(1, columns, resultRows), diagnostics);
+    }
+
+    private static string FormatNumericCell(Cell cell, uint fileRow, CellFormat[] formats,
+        IReadOnlyDictionary<uint, string> customFormats, List<DatasetImportDiagnostic> diagnostics)
+    {
+        var raw = cell.CellValue?.Text ?? string.Empty;
+        if (!decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            return raw;
+        var formatId = cell.StyleIndex is { } styleIndex && styleIndex < (uint)formats.Length
+            ? (uint)(formats[styleIndex].NumberFormatId?.Value ?? 0) : 0;
+        var format = formatId switch
+        {
+            0 => "General", 1 => "0", 2 => "0.00", 3 => "#,##0", 4 => "#,##0.00",
+            _ => customFormats.GetValueOrDefault(formatId, string.Empty)
+        };
+        if (format.Length is > 1 and <= 30 && format.All(character => character == '0') && decimal.Truncate(value) == value)
+        {
+            var digits = decimal.Abs(value).ToString("0", CultureInfo.InvariantCulture).PadLeft(format.Length, '0');
+            return value < 0 ? $"-{digits}" : digits;
+        }
+        if (format == "General" || Regex.IsMatch(format, @"^(?:#,##0|0)(?:\.[0#]{1,15})?$", RegexOptions.CultureInvariant))
+            return value.ToString("0.#############################", CultureInfo.InvariantCulture);
+        diagnostics.Add(new("numeric_format_raw_value", "warning", (int)fileRow));
+        return raw;
     }
 
     private static void ValidateXlsxArchive(byte[] bytes)
