@@ -6,7 +6,7 @@ This page records the behavior implemented in the Phase 1 import foundation. A q
 
 `POST /api/v1/design-imports/upload?format=psd|ora|svg|png|jpeg` accepts a bounded raw source body, checks the selected format signature, reserves account storage quota, and stages the source privately. It returns a queued import session. Raw source assets are not readable through the ordinary asset endpoint. The web route `/workspace/imports/new` provides upload progress, status polling, report display, warning acknowledgement, cancellation, and commit controls. Commit becomes usable only after a parser produces a normalized draft and report.
 
-Current parser capability includes the internal PSD CLI and bounded OpenRaster archive reader. ORA uploads can complete the worker normalization and review-preview journey. PSD, SVG, PNG and JPEG uploads do not yet complete an end-to-end import.
+Current parser capability includes the internal PSD CLI and bounded OpenRaster archive reader. ORA uploads can complete the worker normalization and review-preview journey. PNG/JPEG worker support is implemented and awaits hosted verification. PSD and SVG uploads do not yet complete an end-to-end import.
 
 ## Implemented parser subset
 
@@ -14,7 +14,7 @@ The PSD CLI accepts PSD version 1, RGB, 8-bit files within configured source, ca
 
 The OpenRaster reader requires `mimetype` and `stack.xml`, disables XML DTDs and external resolution, rejects unsafe or duplicate archive paths, and bounds entry count, archive expansion, compression ratio, canvas, dimensions, nesting and aggregate decoded pixels. It preserves stack hierarchy/order, visibility, opacity and offsets in its parser result. The worker normalizes each ORA layer, promotes the result to private assets with quota accounting, and exposes the mapped document draft through an owner-scoped review endpoint. The hosted integration journey verifies upload, processing, preview and authenticated asset access. Save/reopen/render fidelity is not yet verified.
 
-The existing SVG asset sanitizer rebuilds a bounded supported-shape subset. Live SVG text fails with `svg_text_requires_outline`; native SVG text conversion is not implemented. The existing raster normalization CLI is available for ordinary asset uploads, but is not wired into the design-import session pipeline.
+The existing SVG asset sanitizer rebuilds a bounded supported-shape subset. Live SVG text fails with `svg_text_requires_outline`; native SVG text conversion is not implemented. PNG/JPEG design imports are wired to the existing isolated raster normalizer and are intended to produce a single editable image layer; hosted end-to-end verification is pending.
 
 ## Report example
 

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Docresa.Worker;
 
-/// <summary>Consumes OpenRaster sessions; all file normalization runs in the bounded Node child process.</summary>
+/// <summary>Consumes supported design-import sessions; all image normalization runs in the bounded Node child process.</summary>
 public sealed class DesignImportQueueService(IServiceScopeFactory scopes, WorkerIdentity identity, DocresaOptions options,
     IPrivateFileStore files, ILogger<DesignImportQueueService> logger) : BackgroundService
 {
@@ -22,7 +22,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 await using var scope = scopes.CreateAsyncScope();
                 var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
                 var leases = new DesignImportLeaseService(database);
-                var lease = await leases.ClaimNextAsync(identity.WorkerId, TimeSpan.FromMinutes(10), stoppingToken, "ora");
+                var lease = await ClaimNextSupportedAsync(leases, stoppingToken);
                 if (lease is null)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(Math.Clamp(options.Worker.PollSeconds, 1, 30)), stoppingToken);
@@ -33,7 +33,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception)
             {
-                logger.LogError(exception, "OpenRaster import worker pass failed.");
+                logger.LogError(exception, "Design import worker pass failed.");
                 await Task.Delay(TimeSpan.FromSeconds(2), stoppingToken);
             }
         }
@@ -48,17 +48,28 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
             await using var source = await files.OpenReadAsync(new PrivateFileKey((await database.Assets.AsNoTracking()
                 .Where(asset => asset.OwnerId == lease.OwnerId && asset.Id == lease.SourceAssetId)
                 .Select(asset => asset.StorageKey).SingleAsync(cancellationToken))), cancellationToken);
-            using var archive = new MemoryStream();
             var maximumArchiveBytes = checked(options.Limits.DesignUploadMiB * 1024 * 1024);
-            var buffer = new byte[64 * 1024];
-            while (true)
+            var sourceBytes = await ReadBoundedAsync(source, maximumArchiveBytes, cancellationToken);
+            if (lease.Format is "png" or "jpeg")
             {
-                var read = await source.ReadAsync(buffer, cancellationToken);
-                if (read == 0) break;
-                if (archive.Length + read > maximumArchiveBytes) throw new InvalidDataException("ora_source_too_large");
-                await archive.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                var assetId = Guid.NewGuid();
+                var normalized = await NormalizeAsync(sourceBytes, lease.OwnerId, assetId, cancellationToken);
+                try
+                {
+                    await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, cancellationToken);
+                    var result = RasterDocumentDraftBuilder.Build(normalized.Width, normalized.Height, assetId);
+                    if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, cancellationToken))
+                        await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
+                }
+                catch
+                {
+                    if (promoted.Count == 0) await files.RemoveAsync(normalized.Key, CancellationToken.None);
+                    throw;
+                }
+                return;
             }
-            var ora = new OraArchiveReader().Read(archive.ToArray(), maximumArchiveBytes,
+            if (lease.Format != "ora") throw new InvalidDataException("unsupported_import_format");
+            var ora = new OraArchiveReader().Read(sourceBytes, maximumArchiveBytes,
                 checked(options.Limits.MaxExpandedArchiveMiB * 1024 * 1024), options.Limits.MaxArchiveEntries,
                 maximumLayers: options.Limits.MaxElements, maximumDepth: options.Limits.MaxGroupDepth,
                 maximumDecodedBytes: checked((long)options.Limits.MaxDecodedImportMiB * 1024 * 1024));
@@ -70,29 +81,8 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                     throw new InvalidOperationException("Import lease was lost.");
                 var assetId = Guid.NewGuid();
                 var normalized = await NormalizeAsync(layer.PngBytes!, lease.OwnerId, assetId, cancellationToken);
-                PrivateFileKey? promotedKey = null;
-                try
-                {
-                    await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
-                    var usage = await database.UserStorageUsages.FromSqlInterpolated($"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {lease.OwnerId} FOR UPDATE").SingleAsync(cancellationToken);
-                    var maximumStored = checked((long)options.Limits.MaxStoredBytesPerUserMiB * 1024 * 1024);
-                    if (checked(usage.UsedBytes + usage.ReservedBytes + normalized.Bytes) > maximumStored)
-                        throw new InvalidDataException("import_storage_quota_exceeded");
-                    promotedKey = await files.PromoteAsync(normalized.Key, PrivateStorageArea.Assets, cancellationToken);
-                    database.Assets.Add(new Asset { Id = assetId, OwnerId = lease.OwnerId, StorageKey = promotedKey.Value.Value,
-                        MediaType = "image/png", ByteSize = normalized.Bytes, Checksum = await ChecksumAsync(promotedKey.Value, cancellationToken),
-                        Width = normalized.Width, Height = normalized.Height, State = "ready", CreatedAt = DateTimeOffset.UtcNow });
-                    usage.UsedBytes += normalized.Bytes; usage.Version++; usage.UpdatedAt = DateTimeOffset.UtcNow;
-                    await database.SaveChangesAsync(cancellationToken);
-                    await transaction.CommitAsync(cancellationToken);
-                    promoted.Add((assetId, promotedKey.Value, normalized.Bytes));
-                    assetIds[layer.PngBytes!] = assetId;
-                }
-                catch
-                {
-                    await files.RemoveAsync(promotedKey ?? normalized.Key, CancellationToken.None);
-                    throw;
-                }
+                await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, cancellationToken);
+                assetIds[layer.PngBytes!] = assetId;
             }
             var result = OraDocumentDraftBuilder.Build(ora, png => assetIds[ png ]);
             if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, cancellationToken))
@@ -106,11 +96,64 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
-            var code = exception.Message == "import_storage_quota_exceeded" ? "storage_quota_exceeded" : "invalid_ora";
+            var code = exception.Message == "import_storage_quota_exceeded" ? "storage_quota_exceeded"
+                : lease.Format == "ora" ? "invalid_ora" : "invalid_image";
+            var reportCode = lease.Format == "ora" ? "invalid_ora" : "invalid_image";
             await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, null,
-                "{\"entries\":[{\"id\":\"ora-import-blocked\",\"code\":\"invalid_ora\",\"severity\":\"blocking\",\"result\":\"rejected\",\"message\":\"OpenRaster could not be imported within the supported limits.\",\"sourcePath\":null,\"affectedElementIds\":[]}]}",
+                $"{{\"entries\":[{{\"id\":\"import-blocked\",\"code\":\"{reportCode}\",\"severity\":\"blocking\",\"result\":\"rejected\",\"message\":\"The source file could not be imported within the supported limits.\",\"sourcePath\":null,\"affectedElementIds\":[]}}]}}",
                 code, cancellationToken);
-            logger.LogWarning("OpenRaster import {ImportId} failed with {Code}.", lease.ImportId, code);
+            logger.LogWarning("Design import {ImportId} failed with {Code}.", lease.ImportId, code);
+        }
+    }
+
+    private async Task<DesignImportLease?> ClaimNextSupportedAsync(DesignImportLeaseService leases, CancellationToken cancellationToken)
+    {
+        foreach (var format in new[] { "ora", "png", "jpeg" })
+        {
+            var lease = await leases.ClaimNextAsync(identity.WorkerId, TimeSpan.FromMinutes(10), cancellationToken, format);
+            if (lease is not null) return lease;
+        }
+        return null;
+    }
+
+    private static async Task<byte[]> ReadBoundedAsync(Stream source, int maximumBytes, CancellationToken cancellationToken)
+    {
+        using var output = new MemoryStream();
+        var buffer = new byte[64 * 1024];
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer, cancellationToken);
+            if (read == 0) return output.ToArray();
+            if (output.Length + read > maximumBytes) throw new InvalidDataException("import_source_too_large");
+            await output.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+        }
+    }
+
+    private async Task PromoteAsync(DocresaDbContext database, Guid ownerId, Guid assetId,
+        (PrivateFileKey Key, int Width, int Height, long Bytes) normalized,
+        List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken)
+    {
+        PrivateFileKey? promotedKey = null;
+        try
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            var usage = await database.UserStorageUsages.FromSqlInterpolated($"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {ownerId} FOR UPDATE").SingleAsync(cancellationToken);
+            var maximumStored = checked((long)options.Limits.MaxStoredBytesPerUserMiB * 1024 * 1024);
+            if (checked(usage.UsedBytes + usage.ReservedBytes + normalized.Bytes) > maximumStored)
+                throw new InvalidDataException("import_storage_quota_exceeded");
+            promotedKey = await files.PromoteAsync(normalized.Key, PrivateStorageArea.Assets, cancellationToken);
+            database.Assets.Add(new Asset { Id = assetId, OwnerId = ownerId, StorageKey = promotedKey.Value.Value,
+                MediaType = "image/png", ByteSize = normalized.Bytes, Checksum = await ChecksumAsync(promotedKey.Value, cancellationToken),
+                Width = normalized.Width, Height = normalized.Height, State = "ready", CreatedAt = DateTimeOffset.UtcNow });
+            usage.UsedBytes += normalized.Bytes; usage.Version++; usage.UpdatedAt = DateTimeOffset.UtcNow;
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            promoted.Add((assetId, promotedKey.Value, normalized.Bytes));
+        }
+        catch
+        {
+            await files.RemoveAsync(promotedKey ?? normalized.Key, CancellationToken.None);
+            throw;
         }
     }
 

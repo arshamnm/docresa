@@ -69,6 +69,53 @@ public sealed class DesignImportLifecycleTests
     }
 
     [Fact]
+    public async Task Worker_normalizes_png_imports_into_a_single_editable_image_layer()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"raster-import-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png"));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/design-imports/upload?format=png") { Content = new ByteArrayContent(png) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AddSecurity(request, csrf);
+        using var upload = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+        var session = await upload.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(45);
+        while (session.State is "queued" or "running" && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+            using var status = await client.GetAsync($"/api/v1/design-imports/{session.Id}");
+            session = await status.Content.ReadFromJsonAsync<DesignImportResponse>();
+            Assert.NotNull(session);
+        }
+        Assert.Equal("needs_review", session.State);
+        using var preview = await client.GetAsync($"/api/v1/design-imports/{session.Id}/preview");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        using var draft = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        var element = draft.RootElement.GetProperty("elements").EnumerateArray().Single();
+        Assert.Equal("image", element.GetProperty("kind").GetString());
+        using var asset = await client.GetAsync($"/api/v1/assets/{element.GetProperty("assetId").GetGuid()}");
+        Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        using var report = JsonDocument.Parse(session.ReportJson);
+        Assert.Empty(report.RootElement.GetProperty("entries").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Import_session_is_owned_versioned_fenced_and_commits_once()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
