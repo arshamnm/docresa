@@ -47,6 +47,10 @@ public sealed class AccountPurgeService(
 
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
             await database.Database.ExecuteSqlRawAsync("SET CONSTRAINTS \"FK_Document_CurrentRevision\" DEFERRED", cancellationToken);
+            await database.Database.ExecuteSqlRawAsync("SET CONSTRAINTS \"FK_Dataset_CurrentRevision\" DEFERRED", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DatasetImport\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DatasetRevision\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Dataset\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DocumentRevisionAsset\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"DocumentRevision\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Document\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);

@@ -235,7 +235,11 @@ public sealed class DocumentsController(
         document.DeletedAt = now;
         document.UpdatedAt = now;
         document.Version++;
+        await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+        await database.Datasets.Where(row => row.OwnerId == document.OwnerId && row.SourceDocumentId == document.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.SourceDocumentId, (Guid?)null), HttpContext.RequestAborted);
         await database.SaveChangesAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
         return NoContent();
     }
 

@@ -14,6 +14,9 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
     public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<DocumentRevisionAsset> DocumentRevisionAssets => Set<DocumentRevisionAsset>();
     public DbSet<DesignImport> DesignImports => Set<DesignImport>();
+    public DbSet<Dataset> Datasets => Set<Dataset>();
+    public DbSet<DatasetRevision> DatasetRevisions => Set<DatasetRevision>();
+    public DbSet<DatasetImport> DatasetImports => Set<DatasetImport>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -126,6 +129,86 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
                 .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Document>().WithMany().HasForeignKey(row => new { row.OwnerId, DocumentId = row.ResultingDocumentId })
                 .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Dataset>(entity =>
+        {
+            entity.ToTable("Dataset", table =>
+            {
+                table.HasCheckConstraint("CK_Dataset_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 200");
+                table.HasCheckConstraint("CK_Dataset_Version", "\"Version\" > 0");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.Name).HasMaxLength(200).IsRequired();
+            entity.Property(row => row.Version).IsConcurrencyToken();
+            entity.HasIndex(row => new { row.OwnerId, row.UpdatedAt }).IsDescending(false, true).HasDatabaseName("IX_Dataset_Owner_Updated");
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Document>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.SourceDocumentId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id })
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Dataset_Document_Source");
+            entity.HasOne<DatasetRevision>().WithOne()
+                .HasForeignKey<Dataset>(row => new { row.OwnerId, DatasetId = row.Id, RevisionId = row.CurrentRevisionId })
+                .HasPrincipalKey<DatasetRevision>(row => new { row.OwnerId, row.DatasetId, RevisionId = row.Id })
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Dataset_CurrentRevision");
+        });
+        builder.Entity<DatasetRevision>(entity =>
+        {
+            entity.ToTable("DatasetRevision", table =>
+            {
+                table.HasCheckConstraint("CK_DatasetRevision_Number", "\"RevisionNumber\" > 0");
+                table.HasCheckConstraint("CK_DatasetRevision_DatasetVersion", "\"DatasetVersion\" > 0");
+                table.HasCheckConstraint("CK_DatasetRevision_Counts", "\"ColumnCount\" >= 0 AND \"RowCount\" >= 0");
+                table.HasCheckConstraint("CK_DatasetRevision_Bytes", "\"SerializedBytes\" > 0");
+                table.HasCheckConstraint("CK_DatasetRevision_Checksum", "\"ContentChecksum\" ~ '^[0-9a-f]{64}$'");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.DatasetId, row.Id });
+            entity.Property(row => row.DatasetVersion).IsConcurrencyToken();
+            entity.Property(row => row.DataJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.ContentChecksum).HasMaxLength(64).IsRequired();
+            entity.HasIndex(row => new { row.DatasetId, row.RevisionNumber }).IsUnique();
+            entity.HasIndex(row => new { row.DatasetId, row.ClientSaveId }).IsUnique().HasFilter("\"ClientSaveId\" IS NOT NULL");
+            entity.HasOne<Dataset>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.DatasetId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<DatasetImport>(entity =>
+        {
+            entity.ToTable("DatasetImport", table =>
+            {
+                table.HasCheckConstraint("CK_DatasetImport_State", "\"State\" IN ('inspected', 'parsed', 'committed', 'canceled', 'failed')");
+                table.HasCheckConstraint("CK_DatasetImport_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_DatasetImport_SourceBytes", "\"SourceBytes\" > 0");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.FileName).HasMaxLength(255).IsRequired();
+            entity.Property(row => row.MediaType).HasMaxLength(128).IsRequired();
+            entity.Property(row => row.WorksheetDescriptorsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.ParsedDataJson).HasColumnType("jsonb");
+            entity.Property(row => row.ReportJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.State).HasMaxLength(24).IsRequired();
+            entity.Property(row => row.SelectedWorksheetName).HasMaxLength(255);
+            entity.Property(row => row.SelectedDelimiter).HasMaxLength(8);
+            entity.HasIndex(row => new { row.OwnerId, row.UpdatedAt }).IsDescending(false, true);
+            entity.HasIndex(row => new { row.State, row.ExpiresAt, row.CreatedAt });
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Asset>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.SourceAssetId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Dataset>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.ResultingDatasetId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<DatasetRevision>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, DatasetId = row.ResultingDatasetId, RevisionId = row.ResultingRevisionId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.DatasetId, RevisionId = row.Id })
+                .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<DocumentRevisionAsset>(entity =>
         {
