@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../../packages/renderer/fixtures/goldens/bidi-mixed-line.full.png" Link="fixtures/asset-raster.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../../packages/design-importer/test/fixtures/import-raster.psd" Link="fixtures/import-raster.psd" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
