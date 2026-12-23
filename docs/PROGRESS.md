@@ -1,13 +1,13 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1F
+- Active milestone: 1G
 - Next milestone: none
 - Last session: [S0017](tracking/sessions/S0017.md)
 
 ## Current reality
 
-The user authorized continuing Phase 1 milestones 1A–1H, requested commits and pushes at appropriate checkpoints, and explicitly postponed reviews until after Phase 1 implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified and review-deferred; 1D-G05 remains blocked for the approved HTML comparison. 1E E01–E08 implementation tasks are verified and the milestone is review-deferred, not accepted. Hosted Verify [S0017-C105](tracking/sessions/S0017.md#s0017-c105) passed import worker, expired-lease recovery, ORA/PSD/PNG/SVG journeys, exact bounded raster pixel checks, cancellation and quota cleanup. 1E gate checks remain `not_run`; broad customer-file/multi-layer composited fidelity and forced live worker termination remain open for the deferred review. Hosted Verify [S0017-C106](tracking/sessions/S0017.md#s0017-c106) verifies F01 dataset persistence, API and contracts. [S0017-C107](tracking/sessions/S0017.md#s0017-c107) verifies F02 import sessions and templates. [S0017-C108](tracking/sessions/S0017.md#s0017-c108) verifies F03 editor interactions and initial F04 parser fixtures; F05 is verified by [S0017-C112](tracking/sessions/S0017.md#s0017-c112). F06 shared-renderer preview and F07 template round-trip are under hosted verification. F07 exposed two F04 defects: small generated worksheet XML hit a false-positive compression ratio guard, and generated template header cells omitted coordinates. The ratio guard now applies only to entries larger than 1 MiB while total expanded size stays capped at 100 MiB; template generation now assigns explicit references. F04 remains reopened. Latest code is `7e4a3c0`; Full Verify [run 51291666240](https://github.com/arshamnm/docresa/actions/runs/51291666240) is queued.
+The user authorized continuing Phase 1 milestones 1A–1H, requested commits and pushes at appropriate checkpoints, and explicitly postponed reviews until after Phase 1 implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified and review-deferred; 1D-G05 remains blocked for the approved HTML comparison. 1E E01–E08 implementation tasks are verified and the milestone is review-deferred, not accepted. Hosted Verify [S0017-C105](tracking/sessions/S0017.md#s0017-c105) passed import worker, expired-lease recovery, ORA/PSD/PNG/SVG journeys, exact bounded raster pixel checks, cancellation and quota cleanup. 1E gate checks remain `not_run`; broad customer-file/multi-layer composited fidelity and forced live worker termination remain open for the deferred review. In 1F, F01–F07 are now verified. Full hosted Verify [S0017-C120](tracking/sessions/S0017.md#s0017-c120) passed all 31 integration tests, including CSV/XLSX template round-trip and multi-dataset validation; the saved-revision shared-renderer preview browser journey; 45 unit tests; web interaction/static/build checks; renderer suite; manual-only workflow assertion; and importer image smoke. It also confirmed F04 parser policy after the XLSX template fixes. 1F is review-deferred with gate checks still `not_run`. The active milestone is 1G, authorized by the same standing user instruction; G01 is in progress.
 
 ## Start and resume
 
@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Inspect Full Verify run 51291666240. If F04/F07 parser and import integration passes, continue the same run through F06 browser preview and all remaining Verify steps. Record each actual result; only after F04, F06 and F07 have passing hosted evidence can 1F be marked review-deferred and implementation move into 1G under the standing Phase 1 authorization.
+Continue 1G/G01 by adding durable batch persistence entities, constraints and indexes, extending WorkerHeartbeat for generation health, and producing an explicit EF migration. Inspect existing lease, ownership, storage and heartbeat patterns before implementation; run full hosted Verify after the coherent change, then record migration evidence and proceed to G02.
 
 ## Phase 1 final acceptance
 
