@@ -9,6 +9,10 @@
 .reportEntry label, .ack { display: inline-flex; align-items: flex-start; gap: 8px; margin-top: 8px; }
 .reportEntry input, .ack input { margin-top: 6px; accent-color: var(--accent); }
 .blocking { color: var(--danger); font-weight: 600; }
+.previewFrame { position: relative; width: min(100%, 560px); overflow: hidden; margin-inline: auto; border: 1px solid var(--line); background-color: #fff; background-image: linear-gradient(45deg, #edf0f2 25%, transparent 25%), linear-gradient(-45deg, #edf0f2 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #edf0f2 75%), linear-gradient(-45deg, transparent 75%, #edf0f2 75%); background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0; }
+.previewImage, .previewText { position: absolute; display: block; transform-origin: top left; }
+.previewImage img { object-fit: fill; }
+.previewText { overflow: hidden; white-space: pre-wrap; color: var(--ink); font-size: 12px; }
 
 @media (max-width: 620px) {
   .form, .session { padding: 16px; }

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from "react";
 import { csrfFetch, csrfUpload } from "../api/csrf";
 import { Heading, Notice, WorkspaceFrame } from "./components";
 import styles from "./design-import-page.module.css";
@@ -10,6 +11,8 @@ import styles from "./design-import-page.module.css";
 type ImportEntry = { id: string; code: string; severity: "info" | "warning" | "blocking"; sourcePath?: string | null; result: string; message: string; affectedElementIds: string[] };
 type ImportReport = { entries?: ImportEntry[] };
 type ImportSession = { id: string; format: string; state: string; version: number; expiresAt: string; reportJson: string; errorCode: string | null; documentId: string | null };
+type ImportPreviewElement = { id: string; kind: string; name: string; visible: boolean; opacity: number; width: number; height: number; transform: number[]; assetId?: string; children?: ImportPreviewElement[]; segments?: { text?: string }[] };
+type ImportPreview = { page: { width: number; height: number }; elements: ImportPreviewElement[] };
 
 function formatFor(file: File): string | null {
   const extension = file.name.toLocaleLowerCase().split(".").pop();
@@ -39,6 +42,8 @@ export function DesignImportPage() {
   const [acknowledged, setAcknowledged] = useState<string[]>([]);
   const [acknowledgeFlattened, setAcknowledgeFlattened] = useState(false);
   const [commitId, setCommitId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const report = useMemo(() => readReport(session?.reportJson ?? "{}"), [session?.reportJson]);
   const active = session?.state === "queued" || session?.state === "running";
 
@@ -56,6 +61,16 @@ export function DesignImportPage() {
     timer = window.setTimeout(() => void poll(), 1800);
     return () => { canceled = true; window.clearTimeout(timer); };
   }, [session, active]);
+
+  useEffect(() => {
+    if (!session || session.state !== "needs_review") { setPreview(null); setPreviewError(false); return; }
+    let canceled = false;
+    void csrfFetch(`/api/v1/design-imports/${session.id}/preview`).then(async response => {
+      if (!response.ok) throw new Error("preview unavailable");
+      return await response.json() as ImportPreview;
+    }).then(value => { if (!canceled) setPreview(value); }).catch(() => { if (!canceled) setPreviewError(true); });
+    return () => { canceled = true; };
+  }, [session?.id, session?.state]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,6 +150,10 @@ export function DesignImportPage() {
       {session.state === "failed" && <Notice error>پردازش فایل به پایان نرسید. کد وضعیت: {session.errorCode ?? "import_failed"}</Notice>}
       {session.state === "needs_review" && <>
         <label className={styles.field}>عنوان سند<input value={title} maxLength={200} onChange={event => setTitle(event.currentTarget.value)} required /></label>
+        <h3>پیش‌نمایش سند</h3>
+        {previewError && <p className={styles.blocking}>پیش‌نمایش خصوصی بارگیری نشد؛ صفحه را تازه‌سازی کنید.</p>}
+        {!preview && !previewError && <p role="status" className="muted">در حال بارگیری پیش‌نمایش نرمال‌شده…</p>}
+        {preview && <ImportDraftPreview draft={preview} />}
         <h3>گزارش سازگاری</h3>
         {!report.entries?.length && <p>این واردسازی بدون هشدار گزارش شده است.</p>}
         {report.entries?.map(entry => <article className={styles.reportEntry} key={entry.id}>
@@ -143,9 +162,30 @@ export function DesignImportPage() {
           {entry.severity === "blocking" && <p className={styles.blocking}>این محتوا جایگزین وفادار ندارد؛ ثبت سند غیرفعال است.</p>}
         </article>)}
         {hasFlattened && <label className={styles.ack}><input type="checkbox" checked={acknowledgeFlattened} onChange={event => setAcknowledgeFlattened(event.currentTarget.checked)} /> می‌دانم نتیجه فقط یک تصویر تخت خواهد بود.</label>}
-        <div className="actions"><button className="button primary" type="button" disabled={busy || !readyToCommit || !title.trim()} onClick={() => void commit()}>ساخت سند تازه</button></div>
+        <div className="actions"><button className="button primary" type="button" disabled={busy || !preview || previewError || !readyToCommit || !title.trim()} onClick={() => void commit()}>ساخت سند تازه</button></div>
       </>}
       {(active || session.state === "needs_review") && <button className="text-button danger-text" type="button" disabled={busy} onClick={() => void cancel()}>لغو واردسازی</button>}
     </section>}
   </WorkspaceFrame>;
+}
+
+function ImportDraftPreview({ draft }: { draft: ImportPreview }) {
+  return <div className={styles.previewFrame} aria-label="پیش‌نمایش سند واردشده" style={{ aspectRatio: `${draft.page.width} / ${draft.page.height}` }}>
+    {draft.elements.map(element => <PreviewElement key={element.id} element={element} page={draft.page} />)}
+  </div>;
+}
+
+function PreviewElement({ element, page }: { element: ImportPreviewElement; page: ImportPreview["page"] }) {
+  if (!element.visible) return null;
+  if (element.kind === "group") return <>{element.children?.map(child => <PreviewElement key={child.id} element={{ ...child, opacity: child.opacity * element.opacity }} page={page} />)}</>;
+  const matrix = element.transform;
+  const style: CSSProperties = {
+    left: `${(matrix?.[4] ?? 0) / page.width * 100}%`, top: `${(matrix?.[5] ?? 0) / page.height * 100}%`,
+    width: `${element.width / page.width * 100}%`, height: `${element.height / page.height * 100}%`, opacity: element.opacity,
+    transform: matrix ? `matrix(${matrix[0]},${matrix[1]},${matrix[2]},${matrix[3]},0,0)` : undefined
+  };
+  if (element.kind === "image" && element.assetId)
+    return <div className={styles.previewImage} style={style}><Image fill unoptimized sizes="(max-width: 560px) 100vw, 560px" src={`/api/v1/assets/${element.assetId}`} alt={element.name} /></div>;
+  if (element.kind === "text") return <div className={styles.previewText} style={style}>{element.segments?.map(segment => segment.text ?? "").join("")}</div>;
+  return null;
 }
