@@ -64,8 +64,13 @@ public sealed class DesignImportLifecycleTests
         var element = draft.RootElement.GetProperty("elements").EnumerateArray().Single();
         Assert.Equal("image", element.GetProperty("kind").GetString());
         Assert.Equal("Raster layer", element.GetProperty("name").GetString());
-        using var asset = await client.GetAsync($"/api/v1/assets/{element.GetProperty("assetId").GetGuid()}");
+        var importedAssetId = element.GetProperty("assetId").GetGuid();
+        using var asset = await client.GetAsync($"/api/v1/assets/{importedAssetId}");
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        var documentId = await CommitImportedDocumentAsync(client, session, csrf, "ORA import");
+        using var document = await client.GetAsync($"/api/v1/documents/{documentId}");
+        using var persisted = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
+        Assert.Equal(importedAssetId, persisted.RootElement.GetProperty("design").GetProperty("elements")[0].GetProperty("assetId").GetGuid());
     }
 
     [Fact]
@@ -109,10 +114,15 @@ public sealed class DesignImportLifecycleTests
         using var draft = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
         var element = draft.RootElement.GetProperty("elements").EnumerateArray().Single();
         Assert.Equal("image", element.GetProperty("kind").GetString());
-        using var asset = await client.GetAsync($"/api/v1/assets/{element.GetProperty("assetId").GetGuid()}");
+        var importedAssetId = element.GetProperty("assetId").GetGuid();
+        using var asset = await client.GetAsync($"/api/v1/assets/{importedAssetId}");
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
         using var report = JsonDocument.Parse(session.ReportJson);
         Assert.Empty(report.RootElement.GetProperty("entries").EnumerateArray());
+        var documentId = await CommitImportedDocumentAsync(client, session, csrf, "PNG import");
+        using var document = await client.GetAsync($"/api/v1/documents/{documentId}");
+        using var persisted = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
+        Assert.Equal(importedAssetId, persisted.RootElement.GetProperty("design").GetProperty("elements")[0].GetProperty("assetId").GetGuid());
     }
 
     [Fact]
@@ -158,6 +168,10 @@ public sealed class DesignImportLifecycleTests
         using var asset = await client.GetAsync($"/api/v1/assets/{assetId}");
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
         Assert.Equal("image/svg+xml", asset.Content.Headers.ContentType?.MediaType);
+        var documentId = await CommitImportedDocumentAsync(client, session, csrf, "SVG import", ["svg-vector-fallback"]);
+        using var document = await client.GetAsync($"/api/v1/documents/{documentId}");
+        using var persisted = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
+        Assert.Equal(assetId, persisted.RootElement.GetProperty("design").GetProperty("elements")[0].GetProperty("assetId").GetGuid());
     }
 
     [Fact]
@@ -199,12 +213,89 @@ public sealed class DesignImportLifecycleTests
         using var preview = await client.GetAsync($"/api/v1/design-imports/{session.Id}/preview");
         Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
         using var draft = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
-        var element = draft.RootElement.GetProperty("elements").Single();
+        var element = draft.RootElement.GetProperty("elements").EnumerateArray().Single();
         Assert.Equal("image", element.GetProperty("kind").GetString());
         Assert.Equal("PSD raster layer", element.GetProperty("name").GetString());
         Assert.Equal(2, element.GetProperty("transform")[4].GetInt32());
-        using var asset = await client.GetAsync($"/api/v1/assets/{element.GetProperty("assetId").GetGuid()}");
+        var importedAssetId = element.GetProperty("assetId").GetGuid();
+        using var asset = await client.GetAsync($"/api/v1/assets/{importedAssetId}");
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        var documentId = await CommitImportedDocumentAsync(client, session, csrf, "PSD import");
+        using var document = await client.GetAsync($"/api/v1/documents/{documentId}");
+        using var persisted = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
+        Assert.Equal(importedAssetId, persisted.RootElement.GetProperty("design").GetProperty("elements")[0].GetProperty("assetId").GetGuid());
+    }
+
+    [Fact]
+    public async Task Canceling_running_ora_import_removes_promoted_layer_assets_and_quota()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"cancel-ora-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png"));
+        var width = checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4)));
+        var height = checked((int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20, 4)));
+        var oraBytes = BuildOra(png, width, height, layerCount: 40);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/design-imports/upload?format=ora") { Content = new ByteArrayContent(oraBytes) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AddSecurity(request, csrf);
+        using var upload = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+        var session = await upload.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+
+        Guid ownerId;
+        Guid sourceAssetId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var import = await database.DesignImports.SingleAsync(item => item.Id == session.Id);
+            ownerId = import.OwnerId;
+            sourceAssetId = import.SourceAssetId;
+        }
+        var firstLayerDeadline = DateTimeOffset.UtcNow.AddSeconds(20);
+        var promotedCount = 0;
+        while (DateTimeOffset.UtcNow < firstLayerDeadline && promotedCount == 0)
+        {
+            await Task.Delay(100);
+            using var scope = factory.Services.CreateScope();
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            promotedCount = await database.Assets.CountAsync(asset => asset.OwnerId == ownerId && asset.Id != sourceAssetId);
+        }
+        Assert.True(promotedCount > 0, "The worker did not promote an ORA layer before the cancellation window.");
+        using var current = await client.GetAsync($"/api/v1/design-imports/{session.Id}");
+        session = await current.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+        using var cancel = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/cancel", new VersionRequest(session.Version), csrf);
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+
+        var cleanupDeadline = DateTimeOffset.UtcNow.AddSeconds(20);
+        var remainingOutputs = -1;
+        long usedBytes = -1;
+        long sourceBytes = -1;
+        while (DateTimeOffset.UtcNow < cleanupDeadline && remainingOutputs != 0)
+        {
+            await Task.Delay(150);
+            using var scope = factory.Services.CreateScope();
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            remainingOutputs = await database.Assets.CountAsync(asset => asset.OwnerId == ownerId && asset.Id != sourceAssetId);
+            sourceBytes = await database.Assets.Where(asset => asset.Id == sourceAssetId).Select(asset => asset.ByteSize).SingleAsync();
+            usedBytes = await database.UserStorageUsages.Where(usage => usage.OwnerId == ownerId).Select(usage => usage.UsedBytes).SingleAsync();
+        }
+        Assert.Equal(0, remainingOutputs);
+        Assert.Equal(sourceBytes, usedBytes);
     }
 
     [Fact]
@@ -341,7 +432,23 @@ public sealed class DesignImportLifecycleTests
     }
 
     private static string Design() => JsonSerializer.Serialize(new { schemaVersion = 1, page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = "#ffffff" } }, elements = Array.Empty<object>(), variables = Array.Empty<object>(), guides = Array.Empty<object>() });
-    private static byte[] BuildOra(byte[] png, int width, int height)
+    private static async Task<Guid> CommitImportedDocumentAsync(HttpClient client, DesignImportResponse session, string csrf,
+        string title, IReadOnlyList<string>? warningIds = null)
+    {
+        var commitId = Guid.NewGuid();
+        var request = new CommitDesignImportRequest(session.Version, commitId, title, warningIds);
+        using var response = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", request, csrf);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var first = await response.Content.ReadFromJsonAsync<DesignImportCommitResponse>();
+        Assert.NotNull(first);
+        using var retry = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", request, csrf);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        var second = await retry.Content.ReadFromJsonAsync<DesignImportCommitResponse>();
+        Assert.NotNull(second);
+        Assert.Equal(first.DocumentId, second.DocumentId);
+        return first.DocumentId;
+    }
+    private static byte[] BuildOra(byte[] png, int width, int height, int layerCount = 1)
     {
         using var output = new MemoryStream();
         using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
@@ -352,7 +459,8 @@ public sealed class DesignImportLifecycleTests
                 stream.Write(bytes);
             }
             Add(archive, "mimetype", Encoding.ASCII.GetBytes("image/openraster"), CompressionLevel.NoCompression);
-            Add(archive, "stack.xml", Encoding.UTF8.GetBytes($"<image version=\"0.0.1\" w=\"{width}\" h=\"{height}\" name=\"integration\"><stack><layer name=\"Raster layer\" src=\"data/layer.png\" x=\"4\" y=\"7\"/></stack></image>"));
+            var layers = string.Concat(Enumerable.Range(1, layerCount).Select(index => $"<layer name=\"Raster layer {index}\" src=\"data/layer.png\" x=\"4\" y=\"7\"/>"));
+            Add(archive, "stack.xml", Encoding.UTF8.GetBytes($"<image version=\"0.0.1\" w=\"{width}\" h=\"{height}\" name=\"integration\"><stack>{layers}</stack></image>"));
             Add(archive, "data/layer.png", png);
         }
         return output.ToArray();
