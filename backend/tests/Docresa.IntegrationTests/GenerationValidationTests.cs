@@ -297,6 +297,66 @@ public sealed class GenerationValidationTests
             Assert.Equal("canceled", (await finalizeDb.Batches.SingleAsync(row => row.Id == thirdBatch.Id)).Status);
             Assert.Equal(0, (await finalizeDb.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
         }
+
+        using var partialSubmission = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D"));
+        var partialBatch = await partialSubmission.Content.ReadFromJsonAsync<BatchSubmissionResponse>();
+        Assert.NotNull(partialBatch);
+        using (var partialScope = factory.Services.CreateScope())
+        {
+            var partialDb = partialScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var partialFiles = partialScope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
+            var configured = partialScope.ServiceProvider.GetRequiredService<DocresaOptions>();
+            var batchRow = await partialDb.Batches.SingleAsync(row => row.Id == partialBatch.Id);
+            batchRow.RequestedCount = 2;
+            batchRow.SelectedRowsJson = "[0,1]";
+            var failedItem = new BatchItem
+            {
+                Id = Guid.NewGuid(), OwnerId = batchRow.OwnerId, BatchId = batchRow.Id, RowIndex = 1,
+                OutputName = "row_0002.pdf", Status = "failed", ErrorCode = "missing_required_value",
+                CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+            };
+            partialDb.BatchItems.Add(failedItem);
+            await partialDb.SaveChangesAsync();
+            var leases = new BatchLeaseService(partialDb);
+            var lease = (await leases.ClaimNextAsync("integration-worker-partial", "renderer-v1", "docresa-fonts-1",
+                TimeSpan.FromSeconds(60), CancellationToken.None))!;
+            var successfulItem = await partialDb.BatchItems.SingleAsync(row => row.BatchId == partialBatch.Id && row.RowIndex == 0);
+            Assert.True(await leases.BeginItemAsync(lease.BatchId, lease.LeaseToken, successfulItem.Id, CancellationToken.None));
+            var bytes = Encoding.UTF8.GetBytes("partial batch successful row");
+            var key = await partialFiles.StageAsync(new MemoryStream(bytes), PrivateStorageArea.BatchScratch, batchRow.OwnerId,
+                successfulItem.Id, 1024);
+            Assert.True(await leases.CompleteItemAsync(lease.BatchId, lease.LeaseToken, successfulItem.Id, key.Value,
+                bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), CancellationToken.None));
+            Assert.True(await new WorkerBatchPublicationService(partialDb, partialFiles, configured).PublishAsync(lease, CancellationToken.None));
+            var final = await partialDb.Batches.AsNoTracking().SingleAsync(row => row.Id == partialBatch.Id);
+            Assert.Equal("partially_completed", final.Status);
+            Assert.Equal(1, final.SucceededCount);
+            Assert.Equal(1, final.FailedCount);
+            Assert.True(await partialDb.Artifacts.AnyAsync(row => row.BatchId == partialBatch.Id));
+        }
+
+        using var failedSubmission = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D"));
+        var failedBatch = await failedSubmission.Content.ReadFromJsonAsync<BatchSubmissionResponse>();
+        Assert.NotNull(failedBatch);
+        using (var failedScope = factory.Services.CreateScope())
+        {
+            var failedDb = failedScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var failedFiles = failedScope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
+            var configured = failedScope.ServiceProvider.GetRequiredService<DocresaOptions>();
+            var leases = new BatchLeaseService(failedDb);
+            var lease = (await leases.ClaimNextAsync("integration-worker-all-failed", "renderer-v1", "docresa-fonts-1",
+                TimeSpan.FromSeconds(60), CancellationToken.None))!;
+            var failedItem = await failedDb.BatchItems.SingleAsync(row => row.BatchId == failedBatch.Id);
+            Assert.True(await leases.BeginItemAsync(lease.BatchId, lease.LeaseToken, failedItem.Id, CancellationToken.None));
+            Assert.True(await leases.FailItemAsync(lease.BatchId, lease.LeaseToken, failedItem.Id, "missing_required_value", false,
+                CancellationToken.None));
+            Assert.True(await new WorkerBatchPublicationService(failedDb, failedFiles, configured).PublishAsync(lease, CancellationToken.None));
+            var final = await failedDb.Batches.AsNoTracking().SingleAsync(row => row.Id == failedBatch.Id);
+            Assert.Equal("failed", final.Status);
+            Assert.Equal(1, final.FailedCount);
+            Assert.False(await failedDb.Artifacts.AnyAsync(row => row.BatchId == failedBatch.Id));
+            Assert.Equal(0, (await failedDb.UserStorageUsages.SingleAsync(row => row.OwnerId == final.OwnerId)).ReservedBytes);
+        }
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new
