@@ -35,7 +35,7 @@ public sealed class DatasetLifecycleTests
         csrf = await BootstrapAsync(client);
 
         using var create = await SendAsync(client, "/api/v1/datasets", new CreateDatasetRequest("گیرندگان فارسی"), csrf);
-        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        Assert.True(create.StatusCode == HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
         var created = await create.Content.ReadFromJsonAsync<DatasetResponse>();
         Assert.NotNull(created);
         Assert.Equal(created.ETag, create.Headers.ETag?.Tag);
