@@ -69,6 +69,7 @@ public sealed class DatasetsController(DocresaDbContext database, DocresaOptions
         await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         await database.Database.ExecuteSqlRawAsync("SET CONSTRAINTS \"FK_Dataset_CurrentRevision\" DEFERRED", HttpContext.RequestAborted);
         database.Datasets.Add(dataset);
+        await database.SaveChangesAsync(HttpContext.RequestAborted);
         database.DatasetRevisions.Add(revision);
         await database.SaveChangesAsync(HttpContext.RequestAborted);
         await new DocumentQuotaService(database, options).AddBytesAsync(ownerId, revision.SerializedBytes, HttpContext.RequestAborted);
