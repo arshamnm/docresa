@@ -179,12 +179,12 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         RequireVersion(import, request.ExpectedVersion);
         if (import.State != "parsed" || import.ParsedDataJson is null) throw Conflict("import_not_parsed");
         JsonElement data;
-        if (request.Data.ValueKind == JsonValueKind.Undefined)
+        if (request.Data is null || request.Data.Value.ValueKind == JsonValueKind.Undefined)
         {
             using var parsedDocument = JsonDocument.Parse(import.ParsedDataJson);
             data = parsedDocument.RootElement.Clone();
         }
-        else data = request.Data;
+        else data = request.Data.Value;
         var checkedData = DatasetTableV1Policy.NormalizeAndValidate(data, options.Limits.MaxColumns, options.Limits.MaxRows, options.Limits.MaxCellCharacters);
         if (checkedData.Table is null) throw new DocresaApiException(422, "invalid_dataset", "ستون‌ها یا ردیف‌های جدول نیاز به اصلاح دارند.",
             fieldErrors: new Dictionary<string, string[]> { ["data"] = checkedData.Errors.ToArray() });
@@ -495,7 +495,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
 public sealed record ParseDatasetImportRequest(long ExpectedVersion, string? WorksheetName = null, string? Delimiter = null);
 public sealed record DatasetImportVersionRequest(long ExpectedVersion);
 public sealed record CommitDatasetImportRequest(long ExpectedVersion, string? Name = null, Guid? DatasetId = null,
-    bool ReplaceExisting = false, string? IfMatch = null, Guid? ClientSaveId = null, JsonElement Data = default);
+    bool ReplaceExisting = false, string? IfMatch = null, Guid? ClientSaveId = null, JsonElement? Data = null);
 public sealed record DatasetImportCommitResponse(Guid DatasetId, Guid RevisionId, long ImportVersion);
 public sealed record DatasetWorksheetDescriptor(string Name, bool Hidden);
 public sealed record DatasetImportDiagnostic(string Code, string Severity, int? FileRow);
