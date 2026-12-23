@@ -949,6 +949,276 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number | string;
+                    cursor?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetListResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDatasetRequest"];
+                    "text/json": components["schemas"]["CreateDatasetRequest"];
+                    "application/*+json": components["schemas"]["CreateDatasetRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RenameDatasetRequest"];
+                    "text/json": components["schemas"]["RenameDatasetRequest"];
+                    "application/*+json": components["schemas"]["RenameDatasetRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetSummary"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/datasets/{id}/revisions/{revisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    revisionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetRevisionResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/datasets/{id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveDatasetRevisionRequest"];
+                    "text/json": components["schemas"]["SaveDatasetRevisionRequest"];
+                    "application/*+json": components["schemas"]["SaveDatasetRevisionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetSaveResponse"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Precondition Failed */
+                412: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Precondition Required */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/design-imports": {
         parameters: {
             query?: never;
@@ -1776,6 +2046,11 @@ export interface components {
             email: string;
             token: string;
         };
+        CreateDatasetRequest: {
+            name: string;
+            /** Format: uuid */
+            sourceDocumentId?: null | string;
+        };
         CreateDesignImportRequest: {
             /** Format: uuid */
             sourceAssetId: string;
@@ -1792,6 +2067,76 @@ export interface components {
         };
         CsrfBootstrapResponse: {
             requestToken: string;
+        };
+        DatasetListResponse: {
+            items: components["schemas"]["DatasetSummary"][];
+            nextCursor: null | string;
+        };
+        DatasetResponse: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+            /** Format: uuid */
+            currentRevisionId: string;
+            /** Format: int64 */
+            version: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            eTag: string;
+            data: components["schemas"]["JsonElement"];
+        };
+        DatasetRevisionResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            datasetId: string;
+            /** Format: int32 */
+            revisionNumber: number | string;
+            /** Format: int64 */
+            datasetVersion: number | string;
+            data: components["schemas"]["JsonElement"];
+            /** Format: int32 */
+            columnCount: number | string;
+            /** Format: int32 */
+            rowCount: number | string;
+            /** Format: int64 */
+            serializedBytes: number | string;
+            contentChecksum: string;
+            /** Format: uuid */
+            clientSaveId: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DatasetSaveResponse: {
+            /** Format: uuid */
+            datasetId: string;
+            /** Format: uuid */
+            revisionId: string;
+            /** Format: int32 */
+            revisionNumber: number | string;
+            eTag: string;
+            /** Format: date-time */
+            savedAt: string;
+        };
+        DatasetSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+            /** Format: uuid */
+            currentRevisionId: string;
+            /** Format: int64 */
+            version: number | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            eTag: string;
         };
         DeleteAccountRequest: {
             password: string;
@@ -1940,6 +2285,9 @@ export interface components {
             returnTo: string;
             confirmationRequired: boolean;
         };
+        RenameDatasetRequest: {
+            name: string;
+        };
         RenameDocumentRequest: {
             title: string;
         };
@@ -1947,6 +2295,11 @@ export interface components {
             email: string;
             token: string;
             newPassword: string;
+        };
+        SaveDatasetRevisionRequest: {
+            /** Format: uuid */
+            clientSaveId: string;
+            data: components["schemas"]["JsonElement"];
         };
         SaveDocumentRevisionRequest: {
             /** Format: uuid */

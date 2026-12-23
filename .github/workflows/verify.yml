@@ -119,11 +119,6 @@ jobs:
           fi
       - name: Check PostgreSQL migration and WorkerHeartbeat integration
         run: pnpm test:integration
-      - name: Print generated API contract diff
-        shell: bash
-        run: |
-          pnpm contract:generate
-          git diff -- docs/contracts/openapi.v1.json apps/web/src/api/generated.ts
       - name: Prepare renderer browser and PDF inspection tools
         run: |
           sudo apt-get update
