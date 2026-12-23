@@ -10,7 +10,7 @@
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <ProjectReference Include="../../src/Docresa.Api/Docresa.Api.csproj" />
     <ProjectReference Include="../../src/Docresa.Infrastructure/Docresa.Infrastructure.csproj" />
-    <ProjectReference Include="../../src/Docresa.Worker/Docresa.Worker.csproj" />
+    <ProjectReference Include="../../src/Docresa.Worker/Docresa.Worker.csproj" Aliases="BatchWorker" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../../packages/renderer/fixtures/goldens/bidi-mixed-line.full.png" Link="fixtures/asset-raster.png" CopyToOutputDirectory="PreserveNewest" />

@@ -1,3 +1,4 @@
+extern alias BatchWorker;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -5,7 +6,6 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Docresa.Infrastructure.Storage;
-using Docresa.Worker;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
 using Docresa.Infrastructure.Configuration;
@@ -18,6 +18,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
+using WorkerBatchPublicationService = BatchWorker::Docresa.Worker.BatchPublicationService;
 
 namespace Docresa.IntegrationTests;
 
@@ -196,7 +197,7 @@ public sealed class GenerationValidationTests
         var checksum = Convert.ToHexStringLower(SHA256.HashData(renderedBytes));
         Assert.True(await batchLeases.CompleteItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id,
             stagedOutput.Value, renderedBytes.LongLength, checksum, CancellationToken.None));
-        Assert.True(await new BatchPublicationService(database, privateFiles, options)
+        Assert.True(await new WorkerBatchPublicationService(database, privateFiles, options)
             .PublishAsync(recoveredLease, CancellationToken.None));
         var artifact = await database.Artifacts.SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.Equal("application/zip", artifact.MediaType);
