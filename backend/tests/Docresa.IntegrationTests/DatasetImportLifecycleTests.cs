@@ -147,6 +147,7 @@ public sealed class DatasetImportLifecycleTests
         using var parsed = await SendJsonAsync(client, $"/api/v1/dataset-imports/{import.Id}/parse",
             new ParseDatasetImportRequest(import.Version, WorksheetName: "Data"), csrf);
         Assert.Equal(HttpStatusCode.OK, parsed.StatusCode);
+        var parseResult = Assert.IsType<DatasetImportResponse>(await parsed.Content.ReadFromJsonAsync<DatasetImportResponse>());
         using var previewResponse = await client.GetAsync($"/api/v1/dataset-imports/{import.Id}/preview");
         using var preview = JsonDocument.Parse(await previewResponse.Content.ReadAsStringAsync());
         var parsedRows = preview.RootElement.GetProperty("rows");
@@ -156,7 +157,7 @@ public sealed class DatasetImportLifecycleTests
         Assert.Equal("00123", row[1].GetString());
         Assert.Equal("125000", row[2].GetString());
         Assert.Equal("TRUE", row[3].GetString());
-        Assert.Contains("numeric_format_raw_value", preview.RootElement.GetProperty("report").GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("code").GetString()));
+        Assert.Contains("numeric_format_raw_value", parseResult.Report.GetProperty("entries").EnumerateArray().Select(entry => entry.GetProperty("code").GetString()));
 
         var formulaUpload = await Upload(BuildXlsx(true), "formula.xlsx");
         Assert.Equal(HttpStatusCode.Created, formulaUpload.Status);
