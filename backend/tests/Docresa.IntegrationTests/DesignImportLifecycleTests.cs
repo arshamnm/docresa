@@ -5,7 +5,6 @@ using System.Text;
 using System.Text.Json;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
-using Docresa.Api.Services;
 using Docresa.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -13,7 +12,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
@@ -301,7 +299,7 @@ public sealed class DesignImportLifecycleTests
     }
 
     [Fact]
-    public async Task Account_cleanup_removes_orphaned_import_output_after_worker_lease_is_gone()
+    public async Task Worker_reclaims_expired_lease_and_replaces_orphaned_import_output()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -339,9 +337,10 @@ public sealed class DesignImportLifecycleTests
             importId = Guid.NewGuid();
             database.DesignImports.Add(new DesignImport
             {
-                Id = importId, OwnerId = ownerId, SourceAssetId = source.Id, DetectedFormat = "ora", State = "failed",
-                ErrorCode = "invalid_ora", ReportJson = "{\"entries\":[]}", Version = 1, AcquisitionCount = 1,
-                CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10), UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+                Id = importId, OwnerId = ownerId, SourceAssetId = source.Id, DetectedFormat = "png", State = "running",
+                LeaseToken = Guid.NewGuid(), LeaseExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+                ReportJson = "{\"entries\":[]}", Version = 2, AcquisitionCount = 1,
+                CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-20), UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
                 ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
             });
             var outputAsset = await database.Assets.SingleAsync(asset => asset.Id == orphan.Id);
@@ -351,15 +350,28 @@ public sealed class DesignImportLifecycleTests
             await database.SaveChangesAsync();
         }
 
-        var cleanup = factory.Services.GetServices<IHostedService>().OfType<AccountPurgeService>().Single();
-        await cleanup.RunOnceAsync(CancellationToken.None);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(45);
+        string state;
+        do
+        {
+            await Task.Delay(250);
+            using var scope = factory.Services.CreateScope();
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            state = await database.DesignImports.Where(item => item.Id == importId).Select(item => item.State).SingleAsync();
+        } while (state is "queued" or "running" && DateTimeOffset.UtcNow < deadline);
+        Assert.Equal("needs_review", state);
         using (var scope = factory.Services.CreateScope())
         {
             var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
             Assert.Equal("deletion_pending", await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.State).SingleAsync());
             Assert.Null(await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.DesignImportId).SingleAsync());
+            var importedAssetId = JsonDocument.Parse(await database.DesignImports.Where(item => item.Id == importId).Select(item => item.DraftJson!).SingleAsync())
+                .RootElement.GetProperty("elements")[0].GetProperty("assetId").GetGuid();
+            var importedAsset = await database.Assets.SingleAsync(asset => asset.Id == importedAssetId);
+            Assert.Equal("ready", importedAsset.State);
+            Assert.Null(importedAsset.DesignImportId);
             var usedBytes = await database.UserStorageUsages.Where(usage => usage.OwnerId == ownerId).Select(usage => usage.UsedBytes).SingleAsync();
-            Assert.Equal(source.ByteSize, usedBytes);
+            Assert.Equal(source.ByteSize + importedAsset.ByteSize, usedBytes);
         }
     }
 
