@@ -454,12 +454,14 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                     if (column is < 0 or >= MaxColumns) throw TooLarge();
                     if (!string.IsNullOrEmpty(cell.CellFormula?.Text))
                         throw new DocresaApiException(422, "formula_not_supported", "فرمول‌های صفحه‌گسترده پشتیبانی نمی‌شوند؛ مقدارها را جای‌گذاری کنید.");
-                    var value = cell.DataType?.Value.ToString() switch
+                    var value = cell.DataType?.InnerText switch
                     {
-                        "SharedString" => SharedValue(cell.CellValue?.Text, sharedStrings),
-                        "InlineString" => cell.InlineString?.InnerText ?? string.Empty,
-                        "Boolean" => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
-                        "Error" => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
+                        "s" => SharedValue(cell.CellValue?.Text, sharedStrings),
+                        "inlineStr" => cell.InlineString?.InnerText ?? string.Empty,
+                        "str" => cell.CellValue?.Text ?? string.Empty,
+                        "d" => RawUnsupportedCell(cell, fileRow, diagnostics),
+                        "b" => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
+                        "e" => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
                         _ => FormatNumericCell(cell, fileRow, cellFormats, numberFormats, diagnostics)
                     };
                     cells[column] = value;
@@ -524,6 +526,12 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             return value.ToString("0.#############################", CultureInfo.InvariantCulture);
         diagnostics.Add(new("numeric_format_raw_value", "warning", (int)fileRow));
         return raw;
+    }
+
+    private static string RawUnsupportedCell(Cell cell, uint fileRow, List<DatasetImportDiagnostic> diagnostics)
+    {
+        diagnostics.Add(new("numeric_format_raw_value", "warning", (int)fileRow));
+        return cell.CellValue?.Text ?? string.Empty;
     }
 
     private static void ValidateXlsxArchive(byte[] bytes, CancellationToken cancellationToken)
