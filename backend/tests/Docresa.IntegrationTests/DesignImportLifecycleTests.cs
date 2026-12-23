@@ -67,6 +67,7 @@ public sealed class DesignImportLifecycleTests
         var importedAssetId = element.GetProperty("assetId").GetGuid();
         using var asset = await client.GetAsync($"/api/v1/assets/{importedAssetId}");
         Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        Assert.Equal(png, await asset.Content.ReadAsByteArrayAsync());
         var documentId = await CommitImportedDocumentAsync(client, session, csrf, "ORA import");
         using var document = await client.GetAsync($"/api/v1/documents/{documentId}");
         using var persisted = JsonDocument.Parse(await document.Content.ReadAsStringAsync());
