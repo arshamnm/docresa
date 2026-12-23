@@ -10,6 +10,12 @@ public interface IPrivateFileStore
         long maximumBytes,
         CancellationToken cancellationToken = default);
 
+    Task<(PrivateFileKey Key, Stream Stream)> CreateStagedWriteAsync(
+        Guid ownerId,
+        Guid resourceId,
+        long maximumBytes,
+        CancellationToken cancellationToken = default);
+
     Task<Stream> OpenReadAsync(PrivateFileKey key, CancellationToken cancellationToken = default);
     Task<PrivateFileKey> PromoteAsync(PrivateFileKey stagedKey, PrivateStorageArea destination, CancellationToken cancellationToken = default);
     Task RemoveAsync(PrivateFileKey key, CancellationToken cancellationToken = default);

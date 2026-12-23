@@ -64,6 +64,19 @@ public sealed class PrivateFileStore : IPrivateFileStore
         }
     }
 
+    public Task<(PrivateFileKey Key, Stream Stream)> CreateStagedWriteAsync(Guid ownerId, Guid resourceId,
+        long maximumBytes, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (maximumBytes <= 0) throw new ArgumentOutOfRangeException(nameof(maximumBytes));
+        var key = CreateKey(PrivateStorageArea.Staging, ownerId, resourceId);
+        var path = Resolve(key);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024,
+            FileOptions.Asynchronous | FileOptions.WriteThrough);
+        return Task.FromResult((key, (Stream)new LimitedWriteStream(file, maximumBytes)));
+    }
+
     public Task<Stream> OpenReadAsync(PrivateFileKey key, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -211,4 +224,56 @@ public sealed class PrivateFileStore : IPrivateFileStore
     private static string RootPrefix(string path) => Path.EndsInDirectorySeparator(path)
         ? path
         : path + Path.DirectorySeparatorChar;
+
+    private sealed class LimitedWriteStream(Stream inner, long maximumBytes) : Stream
+    {
+        private long _written;
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => inner.CanWrite;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+        public override void Flush() => inner.Flush();
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            EnsureAvailable(count);
+            inner.Write(buffer, offset, count);
+            _written += count;
+        }
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            EnsureAvailable(buffer.Length);
+            await inner.WriteAsync(buffer, cancellationToken);
+            _written += buffer.Length;
+        }
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            EnsureAvailable(count);
+            return WriteAndCountAsync(buffer, offset, count, cancellationToken);
+        }
+        private async Task WriteAndCountAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            await inner.WriteAsync(buffer.AsMemory(offset, count), cancellationToken);
+            _written += count;
+        }
+        private void EnsureAvailable(int count)
+        {
+            if (count < 0 || checked(_written + count) > maximumBytes)
+                throw new IOException("Private staged output exceeded its configured size limit.");
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync();
+            GC.SuppressFinalize(this);
+        }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+    }
 }

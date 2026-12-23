@@ -36,6 +36,21 @@ public sealed class PrivateFileStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task StagedWriteIsBoundedAndCanBeAtomicallyPromoted()
+    {
+        var ownerId = Guid.NewGuid();
+        var resourceId = Guid.NewGuid();
+        var staged = await _store.CreateStagedWriteAsync(ownerId, resourceId, maximumBytes: 4);
+        await staged.Stream.WriteAsync(new byte[] { 1, 2, 3, 4 });
+        await Assert.ThrowsAsync<IOException>(() => staged.Stream.WriteAsync(new byte[] { 5 }).AsTask());
+        await staged.Stream.DisposeAsync();
+        Assert.Equal(4, await _store.GetSizeAsync(staged.Key));
+        var published = await _store.PromoteAsync(staged.Key, PrivateStorageArea.PublishedArtifacts);
+        Assert.Equal(4, await _store.GetSizeAsync(published));
+        await _store.RemoveAsync(published);
+    }
+
+    [Fact]
     public async Task StageRejectsOversizedInputAndDeletesPartialFile()
     {
         await Assert.ThrowsAsync<InvalidDataException>(() => _store.StageAsync(

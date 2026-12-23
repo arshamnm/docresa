@@ -84,6 +84,8 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
                 if (item.Status != "pending") continue;
                 await RenderItemAsync(leases, lease, item, design.RootElement, dataset.RootElement, bindings, output.RootElement, assets, work.Token);
             }
+            if (!await new BatchPublicationService(database, files, options).PublishAsync(lease, work.Token))
+                throw new OperationCanceledException("Batch lease was lost before publication.", work.Token);
         }
         finally
         {

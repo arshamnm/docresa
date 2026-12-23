@@ -163,6 +163,8 @@ public sealed class GenerationValidationTests
         var options = scope.ServiceProvider.GetRequiredService<DocresaOptions>();
         var usage = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
         Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
+        var batchItem = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
+        Assert.Equal("row_0001.pdf", batchItem.OutputName);
         var batchLeases = new BatchLeaseService(database);
         var firstLease = await batchLeases.ClaimNextAsync("integration-worker-1", "renderer-v1", "docresa-fonts-1",
             TimeSpan.FromSeconds(60), CancellationToken.None);

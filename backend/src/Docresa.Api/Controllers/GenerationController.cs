@@ -218,6 +218,7 @@ public sealed class GenerationController(
             await new DocumentQuotaService(database, options).ReserveInTransactionAsync(ownerId, reservedBytes, HttpContext.RequestAborted);
 
             var selectedRows = await ResolveSelectedRowsAsync(ownerId, request, HttpContext.RequestAborted);
+            var outputNames = await ResolveOutputNamesAsync(ownerId, request, selectedRows, HttpContext.RequestAborted);
             var documentRevision = await database.DocumentRevisions.AsNoTracking().SingleAsync(
                 row => row.OwnerId == ownerId && row.Id == request.DocumentRevisionId, HttpContext.RequestAborted);
             var datasetRevision = await database.DatasetRevisions.AsNoTracking().SingleAsync(
@@ -248,11 +249,10 @@ public sealed class GenerationController(
                 Version = 1, CreatedAt = now, UpdatedAt = now,
                 RetainUntil = now.AddDays(options.Retention.BatchMetadataDays)
             };
-            var extension = request.Output.Format switch { "pdf" => ".pdf", "png" => ".png", _ => ".jpg" };
-            var items = selectedRows.Select(index => new BatchItem
+            var items = selectedRows.Select((index, position) => new BatchItem
             {
                 Id = Guid.NewGuid(), OwnerId = ownerId, BatchId = batch.Id, RowIndex = index,
-                OutputName = $"row_{index + 1:0000}{extension}", Status = "pending", CreatedAt = now, UpdatedAt = now
+                OutputName = outputNames[position], Status = "pending", CreatedAt = now, UpdatedAt = now
             }).ToArray();
             var submission = new BatchSubmission
             {
@@ -301,6 +301,28 @@ public sealed class GenerationController(
         return request.RowSelection.Kind == "all"
             ? Enumerable.Range(0, table.Rows.Count).ToArray()
             : request.RowSelection.Indices!.Distinct().Order().ToArray();
+    }
+
+    private async Task<string[]> ResolveOutputNamesAsync(Guid ownerId, GenerationRequestV1 request, int[] selectedRows,
+        CancellationToken cancellationToken)
+    {
+        var json = await database.DatasetRevisions.AsNoTracking().Where(row => row.OwnerId == ownerId
+                && row.Id == request.DatasetRevisionId).Select(row => row.DataJson).SingleAsync(cancellationToken);
+        using var document = JsonDocument.Parse(json);
+        var table = DatasetTableV1Policy.NormalizeAndValidate(document.RootElement, options.Limits.MaxColumns,
+            options.Limits.MaxRows, options.Limits.MaxCellCharacters).Table!;
+        var columnIndex = request.Output.FilenameColumnId is { } columnId
+            ? table.Columns.Select((column, index) => (column.Id, index)).Single(pair => pair.Id == columnId).index
+            : -1;
+        var extension = request.Output.Format switch { "pdf" => ".pdf", "png" => ".png", _ => ".jpg" };
+        return selectedRows.Select(rowIndex =>
+        {
+            var source = columnIndex >= 0 ? table.Rows[rowIndex][columnIndex] : string.Empty;
+            var stem = new string(source.Normalize(NormalizationForm.FormKC).Trim()
+                .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_').Take(80).ToArray()).Trim('-','_');
+            if (string.IsNullOrWhiteSpace(stem)) stem = $"row_{rowIndex + 1:0000}";
+            return $"{stem}_{rowIndex + 1:0000}{extension}";
+        }).ToArray();
     }
 
     private static string PayloadFingerprint(GenerationRequestV1 request)
