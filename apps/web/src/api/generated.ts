@@ -949,6 +949,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dataset-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    fileName?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DatasetImportResponse"];
+                        "application/json": components["schemas"]["DatasetImportResponse"];
+                        "text/json": components["schemas"]["DatasetImportResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dataset-imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DatasetImportResponse"];
+                        "application/json": components["schemas"]["DatasetImportResponse"];
+                        "text/json": components["schemas"]["DatasetImportResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dataset-imports/{id}/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ParseDatasetImportRequest"];
+                    "text/json": components["schemas"]["ParseDatasetImportRequest"];
+                    "application/*+json": components["schemas"]["ParseDatasetImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DatasetImportResponse"];
+                        "application/json": components["schemas"]["DatasetImportResponse"];
+                        "text/json": components["schemas"]["DatasetImportResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dataset-imports/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dataset-imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CommitDatasetImportRequest"];
+                    "text/json": components["schemas"]["CommitDatasetImportRequest"];
+                    "application/*+json": components["schemas"]["CommitDatasetImportRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DatasetImportCommitResponse"];
+                        "application/json": components["schemas"]["DatasetImportCommitResponse"];
+                        "text/json": components["schemas"]["DatasetImportCommitResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dataset-imports/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetImportVersionRequest"];
+                    "text/json": components["schemas"]["DatasetImportVersionRequest"];
+                    "application/*+json": components["schemas"]["DatasetImportVersionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DatasetImportResponse"];
+                        "application/json": components["schemas"]["DatasetImportResponse"];
+                        "text/json": components["schemas"]["DatasetImportResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/datasets": {
         parameters: {
             query?: never;
@@ -1213,6 +1461,44 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/data-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    revisionId?: string;
+                    format?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2032,6 +2318,19 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
+        CommitDatasetImportRequest: {
+            /** Format: int64 */
+            expectedVersion: number | string;
+            name?: null | string;
+            /** Format: uuid */
+            datasetId?: null | string;
+            /** @default false */
+            replaceExisting: boolean;
+            ifMatch?: null | string;
+            /** Format: uuid */
+            clientSaveId?: null | string;
+            data?: unknown;
+        };
         CommitDesignImportRequest: {
             /** Format: int64 */
             expectedVersion: number | string;
@@ -2067,6 +2366,34 @@ export interface components {
         };
         CsrfBootstrapResponse: {
             requestToken: string;
+        };
+        DatasetImportCommitResponse: {
+            /** Format: uuid */
+            datasetId: string;
+            /** Format: uuid */
+            revisionId: string;
+            /** Format: int64 */
+            importVersion: number | string;
+        };
+        DatasetImportResponse: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            state: string;
+            /** Format: int64 */
+            version: number | string;
+            /** Format: date-time */
+            expiresAt: string;
+            worksheets: components["schemas"]["JsonElement"];
+            report: components["schemas"]["JsonElement"];
+            /** Format: uuid */
+            datasetId: null | string;
+            /** Format: uuid */
+            revisionId: null | string;
+        };
+        DatasetImportVersionRequest: {
+            /** Format: int64 */
+            expectedVersion: number | string;
         };
         DatasetListResponse: {
             items: components["schemas"]["DatasetSummary"][];
@@ -2266,6 +2593,12 @@ export interface components {
         };
         LoginResponse: {
             returnTo: string;
+        };
+        ParseDatasetImportRequest: {
+            /** Format: int64 */
+            expectedVersion: number | string;
+            worksheetName?: null | string;
+            delimiter?: null | string;
         };
         PresetCapability: {
             id: string;
