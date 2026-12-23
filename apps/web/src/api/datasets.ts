@@ -41,6 +41,12 @@ export async function loadDataset(id: string) {
   return await response.json() as DatasetDocument;
 }
 
+export async function listDatasetsForGeneration() {
+  const response = await fetch("/api/v1/datasets?limit=100", { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new DatasetApiError(response.status, "فهرست مجموعه‌داده‌ها بارگیری نشد.");
+  return await response.json() as { items: DatasetSummary[]; nextCursor: string | null };
+}
+
 export async function createDataset(name: string) {
   const response = await csrfFetch("/api/v1/datasets", {
     method: "POST",

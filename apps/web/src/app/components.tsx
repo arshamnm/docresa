@@ -29,6 +29,7 @@ export function WorkspaceFrame({ children, active = "documents" }: { children: R
   const nav = [
     ["documents", "/workspace", "▤", "سندها"],
     ["datasets", "/workspace/datasets", "▦", "مجموعه‌داده‌ها"],
+    ["generation", "/workspace/generation", "◇", "تنظیم تولید"],
     ["batches", "/workspace/batches", "◷", "تاریخچهٔ تولید"],
     ["account", "/workspace/account", "◉", "حساب کاربری"],
   ];

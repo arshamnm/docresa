@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import type { DocresaDocumentV1, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
+import { DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
+import { loadDocument, PersistedDocument } from "../api/documents";
+import { validateGeneration, GenerationBinding, GenerationValidation } from "./api/generation";
+import { Heading, Notice } from "./components";
+
+type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
+
+function normalize(value: string) { return value.normalize("NFKC").trim().toLocaleLowerCase("en-US"); }
+
+function referencedVariables(design: DocresaDocumentV1): Variable[] {
+  const referenced = new Set<string>();
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) value.forEach(visit);
+    else if (value && typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      if (record.kind === "variable" && typeof record.variableId === "string") referenced.add(record.variableId);
+      Object.values(record).forEach(visit);
+    }
+  };
+  visit(design.elements);
+  return design.variables.filter(variable => referenced.has(variable.id));
+}
+
+function suggest(variable: Variable, dataset: DatasetDocument): string | null {
+  const keyMatches = dataset.data.columns.filter(column => normalize(column.header) === normalize(variable.key));
+  if (keyMatches.length === 1) return keyMatches[0].id;
+  if (keyMatches.length > 1) return null;
+  const labelMatches = dataset.data.columns.filter(column => normalize(column.header) === normalize(variable.label));
+  return labelMatches.length === 1 ? labelMatches[0].id : null;
+}
+
+const messages: Record<string, string> = {
+  missing_required_value: "مقدار الزامی برای این ردیف خالی است.", unmapped_variable: "متغیر به ستون یا مقدار پیش‌فرض متصل نشده است.",
+  unknown_column: "ستون انتخاب‌شده در نسخهٔ مجموعه‌داده وجود ندارد.", empty_row: "ردیف انتخاب‌شده خالی است.",
+  value_too_long: "مقدار ردیف از سقف طول متن بیشتر است.", invalid_output_dimensions: "ابعاد خروجی از محدودهٔ مجاز خارج است.",
+  missing_asset: "یکی از تصویرهای سند آماده نیست.", unused_column: "ستونی استفاده‌نشده در مجموعه‌داده وجود دارد.",
+  default_substitution: "برای این ردیف از مقدار پیش‌فرض استفاده می‌شود.", text_clipping_possible: "متن با حالت برش ذخیره شده؛ این بررسی جای پیش‌نمایش چیدمان را نمی‌گیرد.",
+};
+
+export function GenerationSetupPage() {
+  const [documents, setDocuments] = useState<Array<{ id: string; title: string }>>([]);
+  const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
+  const [documentId, setDocumentId] = useState("");
+  const [datasetId, setDatasetId] = useState("");
+  const [document, setDocument] = useState<PersistedDocument | null>(null);
+  const [dataset, setDataset] = useState<DatasetDocument | null>(null);
+  const [mappings, setMappings] = useState<Record<string, Mapping>>({});
+  const [allRows, setAllRows] = useState(true);
+  const [selectedRows, setSelectedRows] = useState<Set<number>>(new Set());
+  const [format, setFormat] = useState<"pdf" | "png" | "jpeg">("pdf");
+  const [dpi, setDpi] = useState(150);
+  const [jpegBackground, setJpegBackground] = useState("#FFFFFF");
+  const [filenameColumnId, setFilenameColumnId] = useState("");
+  const [validation, setValidation] = useState<GenerationValidation | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    void Promise.all([
+      fetch("/api/v1/documents?limit=100", { credentials: "include", cache: "no-store" }).then(async response => {
+        if (!response.ok) throw new Error("سندها بارگیری نشدند.");
+        const body = await response.json() as { items: Array<{ id: string; title: string }> };
+        setDocuments(body.items);
+      }),
+      listDatasetsForGeneration().then(result => setDatasets(result.items)),
+    ]).catch(reason => setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد."));
+  }, []);
+
+  useEffect(() => {
+    let current = true;
+    setDocument(null); setDataset(null); setValidation(null); setMappings({});
+    if (documentId) void loadDocument(documentId).then(value => { if (current) setDocument(value); }).catch(() => { if (current) setError("سند انتخاب‌شده بارگیری نشد."); });
+    if (datasetId) void loadDataset(datasetId).then(value => {
+      if (!current) return;
+      setDataset(value);
+      setSelectedRows(new Set());
+      setFilenameColumnId("");
+    }).catch(() => { if (current) setError("مجموعه‌دادهٔ انتخاب‌شده بارگیری نشد."); });
+    return () => { current = false; };
+  }, [documentId, datasetId]);
+
+  const variables = useMemo(() => document ? referencedVariables(document.design) : [], [document]);
+
+  useEffect(() => {
+    if (!dataset || variables.length === 0) return;
+    setMappings(Object.fromEntries(variables.map(variable => {
+      const columnId = suggest(variable, dataset);
+      return [variable.id, columnId ? { source: "column", columnId, confirmed: false } :
+        { source: "default", columnId: null, confirmed: false }];
+    })));
+  }, [dataset, variables]);
+
+  function updateMapping(variableId: string, next: Mapping) {
+    setMappings(current => ({ ...current, [variableId]: next })); setValidation(null);
+  }
+
+  async function validate() {
+    if (!document || !dataset) return;
+    const bindings: GenerationBinding[] = variables.map(variable => {
+      const mapping = mappings[variable.id];
+      return mapping?.source === "column" && mapping.columnId
+        ? { variableId: variable.id, source: "column", columnId: mapping.columnId }
+        : { variableId: variable.id, source: "default" };
+    });
+    setBusy(true); setError("");
+    try {
+      const result = await validateGeneration({
+        documentRevisionId: document.currentRevisionId,
+        datasetRevisionId: dataset.currentRevisionId,
+        rowSelection: allRows ? { kind: "all" } : { kind: "indices", indices: [...selectedRows].sort((a, b) => a - b) },
+        bindings,
+        output: { format, dpi: format === "pdf" ? null : dpi, jpegBackground: format === "jpeg" ? jpegBackground : null, filenameColumnId: filenameColumnId || null },
+        acknowledgedWarningCodes: [],
+      });
+      setValidation(result);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "اعتبارسنجی انجام نشد."); }
+    finally { setBusy(false); }
+  }
+
+  function toggleRow(index: number, checked: boolean) {
+    setSelectedRows(current => { const next = new Set(current); if (checked) next.add(index); else next.delete(index); return next; }); setValidation(null);
+  }
+
+  return <>
+    <Heading title="تنظیم تولید" description="نسخه‌های ذخیره‌شده را انتخاب کنید، اتصال ستون‌ها را تأیید کنید و همهٔ ردیف‌ها را در سرور اعتبارسنجی کنید." />
+    <div className="generation-form">
+      {error && <Notice error>{error}</Notice>}
+      <section className="generation-section"><h2>سند و مجموعه‌داده</h2><div className="generation-selects">
+        <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      </div></section>
+      {document && dataset && <>
+        <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
+          const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
+          return <div className="generation-map-row" key={variable.id}>
+            <div><strong>{variable.label}</strong><div className="muted">{variable.key}{variable.required ? " · الزامی" : " · اختیاری"}</div></div>
+            <select aria-label={`اتصال ${variable.label}`} value={mapping.source === "column" ? mapping.columnId ?? "" : "default"} onChange={event => updateMapping(variable.id, event.target.value === "default" ? { source: "default", columnId: null, confirmed: false } : { source: "column", columnId: event.target.value, confirmed: false })}>
+              <option value="default">فقط مقدار پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}
+            </select>
+            <label className="generation-confirm"><input type="checkbox" checked={mapping.confirmed} onChange={event => updateMapping(variable.id, { ...mapping, confirmed: event.target.checked })} />تأیید اتصال</label>
+          </div>;
+        })}</div>}</section>
+        <section className="generation-section"><h2>ردیف‌ها</h2><label className="generation-confirm"><input type="checkbox" checked={allRows} onChange={event => { setAllRows(event.target.checked); setValidation(null); }} />همهٔ {dataset.data.rows.length} ردیف</label>
+          {!allRows && <div className="generation-rows">{dataset.data.rows.map((row, index) => <label key={index}><input type="checkbox" checked={selectedRows.has(index)} onChange={event => toggleRow(index, event.target.checked)} /><span>ردیف {index + 1} · {row.find(value => value.trim())?.slice(0, 48) || "خالی"}</span></label>)}</div>}
+        </section>
+        <section className="generation-section"><h2>خروجی</h2><div className="generation-output">
+          <label>قالب<select value={format} onChange={event => { setFormat(event.target.value as typeof format); setValidation(null); }}><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+          {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => setDpi(Number(event.target.value))}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
+          {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => setJpegBackground(event.target.value)} /></label>}
+          <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => setFilenameColumnId(event.target.value)}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
+        </div></section>
+        <button className="button primary" type="button" disabled={busy || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
+        {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
+          {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
+          <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${item.rowIndex + 1}` : ""}</li>)}</ul>
+          {validation.diagnosticsTruncated && <Notice>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
+          {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
+          {validation.canGenerate && <Notice>اعتبارسنجی انجام شد. پیش‌نمایش چیدمان و ارسال کار تولید در گام‌های بعدی فعال می‌شوند.</Notice>}
+        </section>}
+      </>}
+    </div>
+  </>;
+}

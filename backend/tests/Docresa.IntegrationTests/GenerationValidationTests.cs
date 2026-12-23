@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Docresa.Api.Controllers;
+using Docresa.Api.Infrastructure;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Xunit;
+
+namespace Docresa.IntegrationTests;
+
+public sealed class GenerationValidationTests
+{
+    [Fact]
+    public async Task Validation_checks_all_selected_rows_and_stable_id_bindings_without_creating_a_batch()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IExceptionHandler>();
+                services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+            }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"generation-{Guid.NewGuid():N}@example.test";
+        using (var register = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(register.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.Created or HttpStatusCode.OK, await register.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var variableId = Guid.NewGuid();
+        var columnId = Guid.NewGuid();
+        using var createDocument = await SendAsync(client, "/api/v1/documents", new CreateDocumentRequest("کارت", 210, 297, "#ffffff"), csrf);
+        Assert.Equal(HttpStatusCode.Created, createDocument.StatusCode);
+        var document = await createDocument.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.NotNull(document);
+        var design = JsonDocument.Parse(Design(variableId)).RootElement;
+        using var saveDocument = await SendAsync(client, $"/api/v1/documents/{document.Id}/revisions",
+            new SaveDocumentRevisionRequest(Guid.NewGuid(), design), csrf, document.ETag);
+        Assert.Equal(HttpStatusCode.OK, saveDocument.StatusCode);
+        var savedDocument = await saveDocument.Content.ReadFromJsonAsync<DocumentSaveResponse>();
+        Assert.NotNull(savedDocument);
+
+        using var createDataset = await SendAsync(client, "/api/v1/datasets", new CreateDatasetRequest("گیرندگان"), csrf);
+        Assert.Equal(HttpStatusCode.Created, createDataset.StatusCode);
+        var dataset = await createDataset.Content.ReadFromJsonAsync<DatasetResponse>();
+        Assert.NotNull(dataset);
+        using var data = JsonDocument.Parse(Dataset(columnId));
+        using var saveDataset = await SendAsync(client, $"/api/v1/datasets/{dataset.Id}/revisions",
+            new SaveDatasetRevisionRequest(Guid.NewGuid(), data.RootElement), csrf, dataset.ETag);
+        Assert.Equal(HttpStatusCode.OK, saveDataset.StatusCode);
+        var savedDataset = await saveDataset.Content.ReadFromJsonAsync<DatasetSaveResponse>();
+        Assert.NotNull(savedDataset);
+
+        var request = new
+        {
+            documentRevisionId = savedDocument.RevisionId,
+            datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "all" },
+            bindings = new[] { new { variableId, source = "column", columnId } },
+            output = new { format = "pdf", dpi = (int?)null, jpegBackground = (string?)null, filenameColumnId = (string?)null },
+            acknowledgedWarningCodes = Array.Empty<string>()
+        };
+        using var response = await SendAsync(client, "/api/v1/generation/validate", request, csrf);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var validation = await response.Content.ReadFromJsonAsync<GenerationValidationResponse>();
+        Assert.NotNull(validation);
+        Assert.False(validation.CanGenerate);
+        Assert.Equal(2, validation.SelectedRows);
+        Assert.Contains(validation.Diagnostics, item => item.Code == "missing_required_value" && item.RowIndex == 1 && item.VariableId == variableId);
+        Assert.Contains("unused_column", validation.WarningCodes);
+
+        using var selected = await SendAsync(client, "/api/v1/generation/validate", new
+        {
+            documentRevisionId = savedDocument.RevisionId,
+            datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "indices", indices = new[] { 0 } },
+            bindings = request.bindings,
+            output = request.output,
+            acknowledgedWarningCodes = Array.Empty<string>()
+        }, csrf);
+        var selectedValidation = await selected.Content.ReadFromJsonAsync<GenerationValidationResponse>();
+        Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
+        Assert.True(selectedValidation?.CanGenerate);
+        Assert.Equal(1, selectedValidation?.ValidRows);
+    }
+
+    private static string Design(Guid variableId) => JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = "#ffffff" } },
+        elements = new[] { new
+        {
+            kind = "text", id = Guid.NewGuid(), name = "نام", visible = true, locked = false, opacity = 1,
+            width = 100, height = 24, transform = new[] { 1, 0, 0, 1, 0, 0 },
+            segments = new[] { new { kind = "variable", variableId } }, fontId = "vazirmatn", fontSize = 18,
+            fontWeight = 400, color = "#000000", alignment = "start", direction = "rtl", lineHeight = 1.2, wrap = "word", overflow = "error"
+        } },
+        variables = new[] { new { id = variableId, key = "name", label = "نام", required = true, defaultValue = (string?)null } },
+        guides = Array.Empty<object>()
+    });
+
+    private static string Dataset(Guid columnId) => JsonSerializer.Serialize(new
+    {
+        schemaVersion = 1,
+        columns = new[] { new { id = columnId, header = "name" }, new { id = Guid.NewGuid(), header = "unused" } },
+        rows = new[] { new[] { "آناهیتا", "x" }, new[] { "", "y" } }
+    });
+
+    private static async Task<string> BootstrapAsync(HttpClient client)
+    {
+        using var response = await client.GetAsync("/auth/csrf");
+        return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken;
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T value, string csrf, string? etag = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(value) };
+        request.Headers.Add("Origin", "https://docresa.example");
+        request.Headers.Add("X-CSRF-TOKEN", csrf);
+        if (etag is not null) request.Headers.TryAddWithoutValidation("If-Match", etag);
+        return await client.SendAsync(request);
+    }
+}
