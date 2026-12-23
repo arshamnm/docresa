@@ -48,7 +48,7 @@ public sealed class ApiContractTests : IClassFixture<WebApplicationFactory<Progr
         using var response = await _client.GetAsync("/openapi/v1.json");
         var openApi = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode, openApi);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, openApi);
         Assert.Contains("/api/v1/capabilities", openApi, StringComparison.Ordinal);
     }
 
