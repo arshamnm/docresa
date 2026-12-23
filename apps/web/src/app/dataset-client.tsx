@@ -1,0 +1,231 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { createDataset, listDatasets, loadDataset, renameDataset, saveDataset, type DatasetDocument, type DatasetSummary, type DatasetTable } from "../api/datasets";
+import { Heading, Notice, WorkspaceFrame } from "./components";
+import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
+
+const dateFormatter = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" });
+
+export function DatasetListPage() {
+  const router = useRouter();
+  const [items, setItems] = useState<DatasetSummary[]>([]);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async (query = "", next?: string, append = false) => {
+    setLoading(true); setError("");
+    try {
+      const page = await listDatasets(query, next);
+      setItems(current => append ? [...current, ...page.items] : page.items);
+      setCursor(page.nextCursor);
+    } catch (reason) {
+      if (reason instanceof Error && "status" in reason && reason.status === 401) router.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
+      else setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد.");
+    } finally { setLoading(false); }
+  }, [router]);
+  useEffect(() => { void load(""); }, [load]);
+
+  async function create(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setCreating(true); setError("");
+    try { const dataset = await createDataset(name.trim()); router.push(`/workspace/datasets/${dataset.id}`); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "ساخت مجموعه‌داده انجام نشد."); }
+    finally { setCreating(false); }
+  }
+
+  return <WorkspaceFrame active="datasets">
+    <div className="workspace-heading"><Heading title="مجموعه‌داده‌های من" description="جدول‌های مستقل برای استفاده در چند طرح" /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>
+    {error && <Notice error>{error}</Notice>}
+    <form className="dataset-create setup-card" onSubmit={create}>
+      <label>نام مجموعه‌داده<input value={name} onChange={event => setName(event.target.value)} required maxLength={200} placeholder="مثلاً دریافت‌کنندگان گواهی" /></label>
+      <button className="button primary" disabled={creating}>{creating ? "در حال ساخت…" : "ساخت مجموعه‌داده"}</button>
+    </form>
+    <form className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}>
+      <label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی مجموعه‌داده" placeholder="جست‌وجوی نام مجموعه‌داده" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <button className="button" type="submit">جست‌وجو</button>
+      {appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}
+    </form>
+    {loading && <p role="status" className="muted">در حال بارگیری…</p>}
+    {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▦</span><h2>{appliedSearch ? "مجموعه‌داده‌ای با این نام پیدا نشد." : "هنوز مجموعه‌داده‌ای ندارید."}</h2><p>یک جدول بسازید و آن را در چند طرح به کار ببرید.</p></div>}
+    {items.length > 0 && <div className="dataset-list" aria-label="مجموعه‌داده‌ها">{items.map(dataset => <article className="dataset-card" key={dataset.id}>
+      <span className="dataset-icon" aria-hidden="true">▦</span><div className="dataset-card-main"><Link href={`/workspace/datasets/${dataset.id}`}>{dataset.name}</Link><p>آخرین تغییر: <time dateTime={dataset.updatedAt}>{dateFormatter.format(new Date(dataset.updatedAt))}</time></p></div>
+      <span className="dataset-version">نسخهٔ {new Intl.NumberFormat("fa-IR").format(Number(dataset.version))}</span><Link className="button" href={`/workspace/datasets/${dataset.id}`}>ویرایش جدول</Link>
+    </article>)}</div>}
+    {cursor && <div className="load-more"><button className="button" disabled={loading} onClick={() => void load(appliedSearch, cursor, true)}>بارگیری بیشتر</button></div>}
+  </WorkspaceFrame>;
+}
+
+type CellLocation = { row: number; column: number };
+
+export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
+  const router = useRouter();
+  const [dataset, setDataset] = useState<DatasetDocument | null>(null);
+  const [table, setTable] = useState<DatasetTable | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [conflict, setConflict] = useState(false);
+  const [undoReady, setUndoReady] = useState(false);
+  const [redoReady, setRedoReady] = useState(false);
+  const gridScroll = useRef<HTMLDivElement>(null);
+  const history = useRef<DatasetTable[]>([]);
+  const future = useRef<DatasetTable[]>([]);
+  const inFlight = useRef(false);
+  const pendingSave = useRef<{ id: string; data: DatasetTable } | null>(null);
+  const etagRef = useRef("");
+  const tableRef = useRef<DatasetTable | null>(null);
+  const virtualizer = useVirtualizer({ count: table?.rows.length ?? 0, getScrollElement: () => gridScroll.current, estimateSize: () => 44, overscan: 8 });
+
+  const accept = useCallback((next: DatasetDocument) => {
+    setDataset(next); setTable(next.data); tableRef.current = next.data; etagRef.current = next.eTag;
+    setDirty(false); setConflict(false); setError(""); setNotice(""); history.current = []; future.current = []; setUndoReady(false); setRedoReady(false); pendingSave.current = null;
+  }, []);
+  const refresh = useCallback(async () => {
+    setLoading(true); setError("");
+    try { accept(await loadDataset(datasetId)); }
+    catch (reason) {
+      const status = reason && typeof reason === "object" && "status" in reason ? Number(reason.status) : 0;
+      if (status === 401) router.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
+      else setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد.");
+    } finally { setLoading(false); }
+  }, [accept, datasetId, router]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  function change(next: DatasetTable) {
+    const current = tableRef.current;
+    if (!current) return;
+    history.current.push(current); if (history.current.length > 100) history.current.shift();
+    future.current = []; setUndoReady(true); setRedoReady(false); setTable(next); tableRef.current = next; setDirty(true); setError(""); setNotice(""); pendingSave.current = null;
+  }
+
+  function undo() {
+    const previous = history.current.pop(); const current = tableRef.current;
+    if (!previous || !current) return;
+    future.current.push(current); setTable(previous); tableRef.current = previous; setDirty(true); setUndoReady(history.current.length > 0); setRedoReady(true); pendingSave.current = null;
+  }
+  function redo() {
+    const next = future.current.pop(); const current = tableRef.current;
+    if (!next || !current) return;
+    history.current.push(current); setTable(next); tableRef.current = next; setDirty(true); setUndoReady(history.current.length > 0); setRedoReady(future.current.length > 0); pendingSave.current = null;
+  }
+
+  const persist = useCallback(async () => {
+    const snapshot = tableRef.current;
+    if (!snapshot || !dirty || conflict || inFlight.current) return;
+    const work = pendingSave.current?.data === snapshot ? pendingSave.current : { id: crypto.randomUUID(), data: snapshot };
+    pendingSave.current = work; inFlight.current = true; setSaving(true); setError("");
+    try {
+      const result = await saveDataset(datasetId, work.data, etagRef.current, work.id);
+      etagRef.current = result.eTag;
+      if (tableRef.current === work.data) { setDirty(false); setNotice("همهٔ تغییرها ذخیره شد."); }
+      pendingSave.current = null;
+    } catch (reason) {
+      const status = reason && typeof reason === "object" && "status" in reason ? Number(reason.status) : 0;
+      if (status === 412) { setConflict(true); setError("نسخهٔ ذخیره‌شده در جای دیگری تغییر کرده است. نسخهٔ تازه را بارگیری کنید یا تغییرهای خود را کپی کنید."); }
+      else setError(reason instanceof Error ? reason.message : "ذخیره انجام نشد. تغییرها در این صفحه نگه داشته شده‌اند.");
+    } finally { inFlight.current = false; setSaving(false); }
+  }, [conflict, datasetId, dirty]);
+
+  useEffect(() => {
+    if (!dirty || conflict) return;
+    const timeout = window.setTimeout(() => { void persist(); }, 1800);
+    return () => window.clearTimeout(timeout);
+  }, [dirty, conflict, persist, table]);
+
+  function focusCell(row: number, column: number) {
+    const safeRow = Math.max(0, Math.min((table?.rows.length ?? 1) - 1, row));
+    const safeColumn = Math.max(0, Math.min((table?.columns.length ?? 1) - 1, column));
+    gridScroll.current?.querySelector<HTMLInputElement>(`input[data-cell="${safeRow}:${safeColumn}"]`)?.focus();
+  }
+
+  function paste(event: ClipboardEvent<HTMLInputElement>, location: CellLocation) {
+    const pasted = parseClipboardTable(event.clipboardData.getData("text/plain"));
+    if (pasted.length === 1 && pasted[0].length === 1) return;
+    event.preventDefault();
+    const next = table && pasteRectangle(table, location.row, location.column, pasted);
+    if (!next) { setError(`این چسباندن از سقف ${new Intl.NumberFormat("fa-IR").format(maxDatasetRows)} ردیف یا ${new Intl.NumberFormat("fa-IR").format(maxDatasetColumns)} ستون عبور می‌کند.`); return; }
+    change(next);
+  }
+
+  function navigate(event: KeyboardEvent<HTMLInputElement>, location: CellLocation) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
+    if (event.key === "ArrowDown" || event.key === "Enter") { event.preventDefault(); focusCell(location.row + 1, location.column); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); focusCell(location.row - 1, location.column); }
+    else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) { event.preventDefault(); focusCell(location.row, location.column + 1); }
+    else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) { event.preventDefault(); focusCell(location.row, location.column - 1); }
+  }
+
+  const templateColumns = useMemo(() => `48px repeat(${table?.columns.length ?? 1}, minmax(160px, 1fr)) 52px`, [table?.columns.length]);
+  const countText = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
+  async function rename() {
+    const name = window.prompt("نام مجموعه‌داده", dataset?.name)?.trim();
+    if (!dataset || !name || name === dataset.name) return;
+    setError(""); setNotice("");
+    try {
+      const updated = await renameDataset(dataset.id, name, etagRef.current);
+      setDataset(current => current ? { ...current, name: updated.name, eTag: updated.eTag, version: updated.version, updatedAt: updated.updatedAt } : current);
+      etagRef.current = updated.eTag;
+      setNotice("نام مجموعه‌داده تغییر کرد.");
+    } catch (reason) {
+      const status = reason && typeof reason === "object" && "status" in reason ? Number(reason.status) : 0;
+      if (status === 412) setConflict(true);
+      setError(reason instanceof Error ? reason.message : "تغییر نام انجام نشد.");
+    }
+  }
+  async function copyDraftForRecovery() {
+    if (!table) return;
+    try { await navigator.clipboard.writeText(JSON.stringify(table)); setNotice("نسخهٔ بازیابی در کلیپ‌بورد کپی شد."); }
+    catch { setError("دسترسی به کلیپ‌بورد ممکن نشد. همهٔ خانه‌ها را انتخاب و کپی کنید."); }
+  }
+  if (loading) return <WorkspaceFrame active="datasets"><p role="status" className="muted">در حال بارگیری مجموعه‌داده…</p></WorkspaceFrame>;
+  if (!table || !dataset) return <WorkspaceFrame active="datasets"><Notice error>{error || "مجموعه‌داده پیدا نشد."}</Notice><Link className="button" href="/workspace/datasets">بازگشت به فهرست</Link></WorkspaceFrame>;
+
+  return <WorkspaceFrame active="datasets">
+    <div className="workspace-heading"><div><Link className="quiet-link" href="/workspace/datasets">← مجموعه‌داده‌ها</Link><Heading title={dataset.name} description={`نسخهٔ ${countText(Number(dataset.version))} · ${countText(table.rows.length)} ردیف · ${countText(table.columns.length)} ستون`} /></div><div className="dataset-editor-actions">
+      <button className="button" type="button" disabled={dirty || saving} onClick={() => void rename()}>تغییر نام</button>
+      <button className="button" type="button" disabled={!undoReady} onClick={undo}>واگرد</button><button className="button" type="button" disabled={!redoReady} onClick={redo}>ازنو</button>
+      <button className="button primary" type="button" disabled={saving || !dirty || conflict} onClick={() => void persist()}>{saving ? "در حال ذخیره…" : dirty ? "ذخیرهٔ تغییرها" : "ذخیره شد"}</button>
+    </div></div>
+    {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
+    {conflict && <div className="dataset-conflict"><p>نسخهٔ سرور تغییر کرده است. نسخهٔ تازه تغییرهای ذخیره‌نشده را جایگزین می‌کند؛ ابتدا نسخهٔ بازیابی را کپی کنید.</p><div className="dataset-editor-actions"><button className="button" type="button" onClick={() => void copyDraftForRecovery()}>کپی نسخهٔ بازیابی</button><button className="button" type="button" onClick={() => void refresh()}>بارگیری نسخهٔ تازه</button></div></div>}
+    <section className="dataset-toolbar" aria-label="ابزارهای جدول">
+      <button className="button" type="button" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}>＋ ستون</button>
+      <button className="button" type="button" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}>＋ ردیف</button>
+      <span className="muted">برای چسباندن، یک محدودهٔ سلولی را از صفحه‌گسترده کپی کنید.</span>
+      <span className={`save-indicator${dirty ? " pending" : ""}`} role="status">{saving ? "در حال ذخیرهٔ خودکار…" : dirty ? "تغییر ذخیره‌نشده" : "ذخیره شده"}</span>
+    </section>
+    <div className="dataset-grid" role="grid" aria-label={`جدول ${dataset.name}`}>
+      <div ref={gridScroll} className="dataset-grid-scroll" role="rowgroup">
+        <div className="dataset-grid-head" style={{ gridTemplateColumns: templateColumns }}>
+          <span className="grid-index-head">ردیف</span>
+          {table.columns.map((column, columnIndex) => <label key={column.id} className="grid-column-head"><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>)}
+          <span aria-hidden="true" />
+        </div>
+        <div style={{ height: virtualizer.getTotalSize(), position: "relative", minWidth: "100%" }}>
+          {virtualizer.getVirtualItems().map(virtualRow => {
+            const rowIndex = virtualRow.index;
+            const row = table.rows[rowIndex];
+            return <div role="row" className="dataset-grid-row" key={rowIndex} style={{ gridTemplateColumns: templateColumns, transform: `translateY(${virtualRow.start}px)` }}>
+              <span className="grid-row-number">{countText(rowIndex + 1)}</span>
+              {table.columns.map((column, columnIndex) => <input key={column.id} data-cell={`${rowIndex}:${columnIndex}`} aria-label={`ردیف ${countText(rowIndex + 1)}، ${column.header}`} value={row[columnIndex] ?? ""} onPaste={event => paste(event, { row: rowIndex, column: columnIndex })} onKeyDown={event => navigate(event, { row: rowIndex, column: columnIndex })} onChange={event => { const rows = table.rows.map((cells, index) => index === rowIndex ? cells.map((value, cellIndex) => cellIndex === columnIndex ? event.target.value : value) : cells); change({ ...table, rows }); }} />)}
+              <button type="button" className="grid-delete-row" aria-label={`حذف ردیف ${countText(rowIndex + 1)}`} onClick={() => change({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}>×</button>
+            </div>;
+          })}
+        </div>
+      </div>
+      {table.rows.length === 0 && <p className="dataset-grid-empty">هنوز ردیفی ندارید. «ردیف» را اضافه کنید یا داده‌ها را از صفحه‌گسترده بچسبانید.</p>}
+    </div>
+    <div className="dataset-footer"><span>{countText(table.rows.length)} ردیف از حداکثر {countText(maxDatasetRows)}</span><span>{countText(table.columns.length)} ستون از حداکثر {countText(maxDatasetColumns)}</span><span>{dirty ? "ذخیرهٔ خودکار فعال است" : "تمام تغییرها ذخیره شده‌اند"}</span></div>
+  </WorkspaceFrame>;
+}
