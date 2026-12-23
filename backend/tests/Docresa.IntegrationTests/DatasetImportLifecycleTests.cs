@@ -173,7 +173,7 @@ public sealed class DatasetImportLifecycleTests
             var hidden = AddWorksheet(workbookPart, "Hidden", SheetStateValues.Hidden, false);
             workbookPart.Workbook.AppendChild(new Sheets(
                 new Sheet { Id = workbookPart.GetIdOfPart(visible), SheetId = 1, Name = "Data" },
-                new Sheet { Id = workbookPart.GetIdOfPart(hidden), SheetId = 2, Name = "Hidden", State = new EnumValue<SheetStateValues>("hidden") }));
+                new Sheet { Id = workbookPart.GetIdOfPart(hidden), SheetId = 2, Name = "Hidden", State = SheetStateValues.Hidden }));
             workbookPart.Workbook.Save();
         }
         return output.ToArray();
