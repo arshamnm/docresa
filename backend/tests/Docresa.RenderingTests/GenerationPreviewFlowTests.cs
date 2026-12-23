@@ -78,6 +78,6 @@ public sealed class GenerationPreviewFlowTests
         await page.WaitForFunctionAsync("() => document.querySelector('.generation-preview svg foreignObject div')?.textContent === 'آناهیتا'");
         await page.GetByRole(AriaRole.Button, new() { Name = "بعدی" }).ClickAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('.generation-preview svg foreignObject div')?.textContent === 'مریم'");
-        Assert.Contains("ردیف 2", await page.Locator(".generation-preview-controls").InnerTextAsync());
+        Assert.Contains("ردیف اصلی 2", await page.Locator(".generation-preview-controls").InnerTextAsync());
     }
 }
