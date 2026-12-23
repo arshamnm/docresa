@@ -68,8 +68,22 @@ public sealed class DatasetTemplatesController(DocresaDbContext database) : Cont
             var sheetData = new SheetData();
             worksheetPart.Worksheet = new Worksheet(sheetData);
             var headerRow = new Row { RowIndex = 1 };
-            foreach (var header in headers)
-                headerRow.Append(new Cell { DataType = CellValues.InlineString, InlineString = new InlineString(new Text(header)) });
+            for (var index = 0; index < headers.Count; index++)
+            {
+                var columnNumber = index + 1;
+                var columnName = string.Empty;
+                while (columnNumber > 0)
+                {
+                    columnNumber--;
+                    columnName = (char)('A' + columnNumber % 26) + columnName;
+                    columnNumber /= 26;
+                }
+                headerRow.Append(new Cell
+                {
+                    CellReference = $"{columnName}1", DataType = CellValues.InlineString,
+                    InlineString = new InlineString(new Text(headers[index]))
+                });
+            }
             sheetData.Append(headerRow);
             var sheets = workbookPart.Workbook.AppendChild(new Sheets());
             sheets.Append(new Sheet { Id = workbookPart.GetIdOfPart(worksheetPart), SheetId = 1, Name = "Data" });
