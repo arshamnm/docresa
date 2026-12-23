@@ -84,7 +84,7 @@ public sealed class DatasetGenerationRoundTripTests
         using var xlsxParse = await SendJsonAsync(client, $"/api/v1/dataset-imports/{xlsxImport.Id}/parse",
             new ParseDatasetImportRequest(xlsxImport.Version, WorksheetName: "Data"), csrf);
         var parsedXlsx = await xlsxParse.Content.ReadFromJsonAsync<DatasetImportResponse>();
-        Assert.Equal(HttpStatusCode.OK, xlsxParse.StatusCode);
+        Assert.True(xlsxParse.IsSuccessStatusCode, await xlsxParse.Content.ReadAsStringAsync());
         Assert.NotNull(parsedXlsx);
         using var xlsxPreview = await client.GetAsync($"/api/v1/dataset-imports/{xlsxImport.Id}/preview");
         using var xlsxDraft = JsonDocument.Parse(await xlsxPreview.Content.ReadAsStringAsync());
