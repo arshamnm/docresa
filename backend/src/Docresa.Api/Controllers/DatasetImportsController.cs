@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -28,6 +29,8 @@ namespace Docresa.Api.Controllers;
 public sealed class DatasetImportsController(DocresaDbContext database, DocresaOptions options, IPrivateFileStore files) : ControllerBase
 {
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(24);
+    private static readonly SemaphoreSlim ParserGate = new(2, 2);
+    private static readonly TimeSpan ParserDeadline = TimeSpan.FromSeconds(10);
     private const int MaxImportBytes = 10 * 1024 * 1024;
     private const int MaxParsedBytes = 8 * 1024 * 1024;
     private const int MaxRows = 500;
@@ -60,7 +63,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             var bytes = await ReadSourceAsync(sourceKey.Value, HttpContext.RequestAborted);
             if (bytes.Length == 0) throw new DocresaApiException(400, "empty_import", "فایل واردسازی خالی است.");
             DatasetInspection inspection;
-            try { inspection = Inspect(bytes, extension); }
+            try { inspection = await RunParserAsync(token => Inspect(bytes, extension, token), HttpContext.RequestAborted); }
             catch (DocresaApiException) { throw; }
             catch (DecoderFallbackException) { throw new DocresaApiException(422, "invalid_utf8", "فایل CSV باید با UTF-8 ذخیره شده باشد."); }
             catch (Exception exception) when (exception is FormatException or InvalidDataException or CsvFormatException or OpenXmlPackageException)
@@ -129,7 +132,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         {
             var delimiter = request.Delimiter ?? row.SelectedDelimiter;
             if (delimiter is not ("," or ";" or "\t")) throw new DocresaApiException(422, "delimiter_required", "جداکنندهٔ CSV را انتخاب کنید.");
-            try { parsed = ParseCsv(bytes, delimiter); }
+            try { parsed = await RunParserAsync(token => ParseCsv(bytes, delimiter, token), HttpContext.RequestAborted); }
             catch (DocresaApiException) { throw; }
             catch (Exception exception) when (exception is FormatException or CsvFormatException)
             { throw new DocresaApiException(422, "invalid_csv", "ساختار نقل‌قول‌ها در فایل CSV معتبر نیست."); }
@@ -139,7 +142,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         {
             var worksheet = request.WorksheetName;
             if (string.IsNullOrWhiteSpace(worksheet)) throw new DocresaApiException(422, "worksheet_required", "کاربرگ را انتخاب کنید.");
-            try { parsed = ParseXlsx(bytes, worksheet); }
+            try { parsed = await RunParserAsync(token => ParseXlsx(bytes, worksheet, token), HttpContext.RequestAborted); }
             catch (DocresaApiException) { throw; }
             catch (Exception exception) when (exception is InvalidDataException or FormatException or OpenXmlPackageException)
             { throw new DocresaApiException(422, "invalid_xlsx", "ساختار فایل XLSX معتبر نیست."); }
@@ -292,8 +295,33 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             throw new DocresaApiException(412, "revision_conflict", "مجموعه‌داده تغییر کرده است.", currentVersion: dataset.Version, currentRevisionId: dataset.CurrentRevisionId, currentEtag: current);
     }
 
-    private static DatasetInspection Inspect(byte[] bytes, string extension)
+    private async Task<T> RunParserAsync<T>(Func<CancellationToken, T> parse, CancellationToken requestToken)
     {
+        var started = Stopwatch.GetTimestamp();
+        if (!await ParserGate.WaitAsync(ParserDeadline, requestToken))
+            throw new DocresaApiException(503, "dataset_parser_busy", "واردسازی‌های دیگری در حال پردازش هستند.", retryAfterSeconds: 5);
+        try
+        {
+            var remaining = ParserDeadline - Stopwatch.GetElapsedTime(started);
+            using var deadline = new CancellationTokenSource(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(requestToken, deadline.Token);
+            try
+            {
+                var result = parse(linked.Token);
+                linked.Token.ThrowIfCancellationRequested();
+                return result;
+            }
+            catch (OperationCanceledException) when (!requestToken.IsCancellationRequested)
+            {
+                throw new DocresaApiException(503, "dataset_parse_timeout", "پردازش فایل بیش از زمان مجاز طول کشید.", retryAfterSeconds: 5);
+            }
+        }
+        finally { ParserGate.Release(); }
+    }
+
+    private static DatasetInspection Inspect(byte[] bytes, string extension, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (extension == ".csv")
         {
             _ = new UTF8Encoding(false, true).GetString(bytes);
@@ -302,7 +330,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             {
                 try
                 {
-                    var records = ReadCsv(bytes, delimiter, 25);
+                    var records = ReadCsv(bytes, delimiter, 25, cancellationToken);
                     var widths = records.Where(record => record.Length > 1).Select(record => record.Length).Distinct().ToArray();
                     if (widths.Length == 1) candidates.Add((delimiter, widths[0]));
                 }
@@ -311,25 +339,24 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             var selected = candidates.Count == 1 && candidates[0].Count > 1 ? candidates[0].Delimiter : null;
             return new([], selected, selected is null ? [new DatasetImportDiagnostic("delimiter_ambiguous", "warning", null)] : []);
         }
-        ValidateXlsxArchive(bytes);
+        ValidateXlsxArchive(bytes, cancellationToken);
         using var source = new MemoryStream(bytes, writable: false);
         using var book = SpreadsheetDocument.Open(source, false);
         var sheets = book.WorkbookPart?.Workbook?.Sheets?.Elements<Sheet>().ToArray() ?? [];
         var descriptors = sheets.Select(sheet => new DatasetWorksheetDescriptor(sheet.Name?.Value ?? string.Empty,
-            string.Equals(sheet.State?.Value.ToString(), "Hidden", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sheet.State?.Value.ToString(), "VeryHidden", StringComparison.OrdinalIgnoreCase))).ToArray();
+            sheet.State?.InnerText is { } state && !string.Equals(state, "visible", StringComparison.OrdinalIgnoreCase))).ToArray();
         if (descriptors.Length == 0) throw new DocresaApiException(422, "no_worksheets", "فایل کاربرگ قابل‌خواندن ندارد.");
         return new(descriptors, null, descriptors.Length > 1 || descriptors.Any(sheet => sheet.Hidden)
             ? [new DatasetImportDiagnostic("worksheet_selection_required", "warning", null)] : []);
     }
 
-    private static ParsedDataset ParseCsv(byte[] bytes, string delimiter)
+    private static ParsedDataset ParseCsv(byte[] bytes, string delimiter, CancellationToken cancellationToken)
     {
         string source;
         try { source = new UTF8Encoding(false, true).GetString(bytes); }
         catch (DecoderFallbackException) { throw new DocresaApiException(422, "invalid_utf8", "فایل CSV باید با UTF-8 ذخیره شده باشد."); }
         if (source.Length > 0 && source[0] == '\uFEFF') source = source[1..];
-        var records = ReadCsv(Encoding.UTF8.GetBytes(source), delimiter, MaxRows + 2);
+        var records = ReadCsv(Encoding.UTF8.GetBytes(source), delimiter, MaxRows + 2, cancellationToken);
         if (records.Count == 0) throw new DocresaApiException(422, "empty_csv", "فایل CSV رکوردی ندارد.");
         if (records.Count > MaxRows + 1) throw TooLarge();
         var headers = records[0].ToList();
@@ -368,7 +395,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         return new(table, diagnostics);
     }
 
-    private static List<string[]> ReadCsv(byte[] bytes, string delimiter, int limit)
+    private static List<string[]> ReadCsv(byte[] bytes, string delimiter, int limit, CancellationToken cancellationToken)
     {
         using var csv = CsvReader.Create(bytes, new CsvReaderOptions
         {
@@ -379,6 +406,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         var records = new List<string[]>();
         while (csv.Read())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var record = new string[csv.FieldCount];
             for (var index = 0; index < record.Length; index++) record[index] = csv.GetString(index);
             records.Add(record);
@@ -387,9 +415,9 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         return records;
     }
 
-    private static ParsedDataset ParseXlsx(byte[] bytes, string worksheetName)
+    private static ParsedDataset ParseXlsx(byte[] bytes, string worksheetName, CancellationToken cancellationToken)
     {
-        ValidateXlsxArchive(bytes);
+        ValidateXlsxArchive(bytes, cancellationToken);
         using var source = new MemoryStream(bytes, writable: false);
         using var book = SpreadsheetDocument.Open(source, false);
         var workbook = book.WorkbookPart ?? throw new DocresaApiException(422, "invalid_xlsx", "فایل XLSX معتبر نیست.");
@@ -409,6 +437,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         {
             while (reader.Read())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (reader.ElementType == typeof(MergeCell))
                     throw new DocresaApiException(422, "merged_cells_not_supported", "سلول‌های ادغام‌شده پشتیبانی نمی‌شوند؛ داده‌ها را در سلول‌های جداگانه قرار دهید.");
                 if (reader.ElementType != typeof(Row)) continue;
@@ -419,6 +448,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 var cells = new SortedDictionary<int, string>();
                 foreach (var cell in row.Elements<Cell>())
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (++scans > (MaxRows + 1) * MaxColumns) throw TooLarge();
                     var column = ColumnIndex(cell.CellReference?.Value);
                     if (column is < 0 or >= MaxColumns) throw TooLarge();
@@ -496,7 +526,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         return raw;
     }
 
-    private static void ValidateXlsxArchive(byte[] bytes)
+    private static void ValidateXlsxArchive(byte[] bytes, CancellationToken cancellationToken)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
@@ -504,6 +534,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var name = entry.FullName;
             if (name.Contains('\\') || name.StartsWith('/') || name.Split('/').Any(part => part == "..")
                 || name.Contains("externalLinks", StringComparison.OrdinalIgnoreCase) || name.Contains("vbaProject", StringComparison.OrdinalIgnoreCase)
