@@ -11,8 +11,10 @@ public sealed class DesignImportLeaseService(DocresaDbContext database)
             throw new ArgumentOutOfRangeException(nameof(duration));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
-        var row = await database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "ExpiresAt" > {now} AND ({format} IS NULL OR "DetectedFormat" = {format}) AND ("State" = 'queued' OR ("State" = 'running' AND "LeaseExpiresAt" <= {now})) ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED""")
-            .SingleOrDefaultAsync(cancellationToken);
+        var eligible = format is null
+            ? database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "ExpiresAt" > {now} AND ("State" = 'queued' OR ("State" = 'running' AND "LeaseExpiresAt" <= {now})) ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED""")
+            : database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "ExpiresAt" > {now} AND "DetectedFormat" = {format} AND ("State" = 'queued' OR ("State" = 'running' AND "LeaseExpiresAt" <= {now})) ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED""");
+        var row = await eligible.SingleOrDefaultAsync(cancellationToken);
         if (row is null) return null;
         var token = Guid.NewGuid();
         row.State = "running";
