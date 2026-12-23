@@ -316,7 +316,8 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         using var book = SpreadsheetDocument.Open(source, false);
         var sheets = book.WorkbookPart?.Workbook?.Sheets?.Elements<Sheet>().ToArray() ?? [];
         var descriptors = sheets.Select(sheet => new DatasetWorksheetDescriptor(sheet.Name?.Value ?? string.Empty,
-            sheet.State?.Value is SheetStateValues.Hidden or SheetStateValues.VeryHidden)).ToArray();
+            string.Equals(sheet.State?.Value.ToString(), "Hidden", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(sheet.State?.Value.ToString(), "VeryHidden", StringComparison.OrdinalIgnoreCase))).ToArray();
         if (descriptors.Length == 0) throw new DocresaApiException(422, "no_worksheets", "فایل کاربرگ قابل‌خواندن ندارد.");
         return new(descriptors, null, descriptors.Length > 1 || descriptors.Any(sheet => sheet.Hidden)
             ? [new DatasetImportDiagnostic("worksheet_selection_required", "warning", null)] : []);
@@ -411,7 +412,8 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 if (reader.ElementType == typeof(MergeCell))
                     throw new DocresaApiException(422, "merged_cells_not_supported", "سلول‌های ادغام‌شده پشتیبانی نمی‌شوند؛ داده‌ها را در سلول‌های جداگانه قرار دهید.");
                 if (reader.ElementType != typeof(Row)) continue;
-                var row = (Row)reader.LoadCurrentElement();
+                var row = reader.LoadCurrentElement() as Row
+                    ?? throw new DocresaApiException(422, "invalid_xlsx", "سطر کاربرگ معتبر نیست.");
                 var fileRow = row.RowIndex?.Value ?? (uint)(rows.Count + 1);
                 if (fileRow > MaxRows + 1 || rows.Count >= MaxRows + 1) throw TooLarge();
                 var cells = new SortedDictionary<int, string>();
