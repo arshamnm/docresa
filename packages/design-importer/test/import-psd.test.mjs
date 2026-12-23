@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { createCanvas } from "canvas";
+import { createCanvas, loadImage } from "canvas";
 import { writePsdBuffer } from "ag-psd";
 import "ag-psd/initialize-canvas.js";
 
@@ -34,7 +34,13 @@ test("PSD two-pass import exports bounded editable layer manifest and normalized
     assert.equal(manifest.width, 8); assert.equal(manifest.height, 6);
     assert.equal(manifest.layers[0].kind, "raster");
     assert.equal(manifest.layers[0].left, 2); assert.equal(manifest.layers[0].top, 1);
-    assert.ok((await readFile(join(output, manifest.layers[0].fileName))).subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])));
+    const layerPng = await readFile(join(output, manifest.layers[0].fileName));
+    assert.ok(layerPng.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])));
+    const importedImage = await loadImage(layerPng);
+    const importedCanvas = createCanvas(importedImage.width, importedImage.height);
+    importedCanvas.getContext("2d").drawImage(importedImage, 0, 0);
+    assert.deepEqual(importedCanvas.getContext("2d").getImageData(0, 0, 4, 3).data,
+      new Uint8ClampedArray(Array.from({ length: 12 }, () => [170, 51, 17, 255]).flat()));
   } finally { await rm(join(output, ".."), { recursive: true, force: true }); }
 });
 
