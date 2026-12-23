@@ -131,6 +131,16 @@ public sealed class DesignImportsController(DocresaDbContext database, DocumentV
         return Ok(ToResponse(row));
     }
 
+    [HttpGet("{id:guid}/preview")]
+    [Produces("application/json")]
+    public async Task<IActionResult> Preview(Guid id)
+    {
+        var row = await Owned(id);
+        if (row is null || row.State != "needs_review" || string.IsNullOrWhiteSpace(row.NormalizedDraftJson)) return NotFound();
+        Response.Headers.ETag = $"\"import-{row.Id:D}-v{row.Version}\"";
+        return Content(row.NormalizedDraftJson, "application/json", Encoding.UTF8);
+    }
+
     [HttpPost("{id:guid}/cancel")]
     public async Task<ActionResult<DesignImportResponse>> Cancel(Guid id, VersionRequest request)
     {

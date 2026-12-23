@@ -64,6 +64,12 @@ public sealed class DesignImportLifecycleTests
         session = await read.Content.ReadFromJsonAsync<DesignImportResponse>();
         Assert.NotNull(session);
         Assert.Equal("needs_review", session.State);
+        using (var preview = await client.GetAsync($"/api/v1/design-imports/{session.Id}/preview"))
+        {
+            Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+            using var previewJson = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+            Assert.Equal(1, previewJson.RootElement.GetProperty("schemaVersion").GetInt32());
+        }
         var commitId = Guid.NewGuid();
         using var denied = await SendAsync(client, $"/api/v1/design-imports/{session.Id}/commit", new CommitDesignImportRequest(session.Version, commitId, "واردشده"), csrf);
         Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);

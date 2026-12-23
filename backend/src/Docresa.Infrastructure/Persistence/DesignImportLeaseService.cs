@@ -5,13 +5,13 @@ namespace Docresa.Infrastructure.Persistence;
 /// <summary>Worker-side atomic claims and lease-token fencing for design imports.</summary>
 public sealed class DesignImportLeaseService(DocresaDbContext database)
 {
-    public async Task<DesignImportLease?> ClaimNextAsync(string workerId, TimeSpan duration, CancellationToken cancellationToken)
+    public async Task<DesignImportLease?> ClaimNextAsync(string workerId, TimeSpan duration, CancellationToken cancellationToken, string? format = null)
     {
         if (string.IsNullOrWhiteSpace(workerId) || workerId.Length > 128 || duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(10))
             throw new ArgumentOutOfRangeException(nameof(duration));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
         var now = DateTimeOffset.UtcNow;
-        var row = await database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "ExpiresAt" > {now} AND ("State" = 'queued' OR ("State" = 'running' AND "LeaseExpiresAt" <= {now})) ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED""")
+        var row = await database.DesignImports.FromSqlInterpolated($"""SELECT * FROM "DesignImport" WHERE "ExpiresAt" > {now} AND ({format} IS NULL OR "DetectedFormat" = {format}) AND ("State" = 'queued' OR ("State" = 'running' AND "LeaseExpiresAt" <= {now})) ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED""")
             .SingleOrDefaultAsync(cancellationToken);
         if (row is null) return null;
         var token = Guid.NewGuid();

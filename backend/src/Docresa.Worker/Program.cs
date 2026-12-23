@@ -17,5 +17,8 @@ if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
         (long)configuration.Limits.MinFreeStorageMiB * 1024 * 1024);
 }
 builder.Services.AddHostedService<WorkerHeartbeatService>();
+if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
+    && !string.IsNullOrWhiteSpace(configuration.Storage.TemporaryRootPath))
+    builder.Services.AddHostedService<DesignImportQueueService>();
 using var host = builder.Build();
 await host.RunAsync();
