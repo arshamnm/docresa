@@ -210,7 +210,7 @@ public sealed class GenerationValidationTests
             using var archiveStream = new MemoryStream(archiveBytes);
             using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
             Assert.Contains(archive.Entries, entry => entry.FullName == "row_0001.pdf");
-            var manifestEntry = Assert.Single(archive.Entries.Where(entry => entry.FullName == "_docresa_manifest.json"));
+            var manifestEntry = Assert.Single(archive.Entries, entry => entry.FullName == "_docresa_manifest.json");
             using var manifestStream = manifestEntry.Open();
             using var manifest = await JsonDocument.ParseAsync(manifestStream);
             Assert.Equal(1, manifest.RootElement.GetProperty("succeededCount").GetInt32());
