@@ -320,7 +320,7 @@ public sealed class GenerationController(
             var source = columnIndex >= 0 ? table.Rows[rowIndex][columnIndex] : string.Empty;
             var stem = new string(source.Normalize(NormalizationForm.FormKC).Trim()
                 .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_').Take(80).ToArray()).Trim('-','_');
-            if (string.IsNullOrWhiteSpace(stem)) stem = $"row_{rowIndex + 1:0000}";
+            if (string.IsNullOrWhiteSpace(stem)) stem = "row";
             return $"{stem}_{rowIndex + 1:0000}{extension}";
         }).ToArray();
     }
