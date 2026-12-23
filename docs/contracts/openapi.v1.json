@@ -768,6 +768,57 @@
         }
       }
     },
+    "/api/v1/batches/{id}/artifact": {
+      "get": {
+        "tags": [
+          "BatchArtifacts"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {},
+              "application/zip": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocresaProblemDetails"
+                }
+              },
+              "application/json": {},
+              "application/zip": {}
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocresaProblemDetails"
+                }
+              },
+              "application/json": {},
+              "application/zip": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/capabilities": {
       "get": {
         "tags": [
@@ -4296,6 +4347,9 @@
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "BatchArtifacts"
     },
     {
       "name": "Capabilities"
