@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using DocumentFormat.OpenXml;
 using CsvHelper;
 using Docresa.Api.Infrastructure;
 using Docresa.Api.Services;
@@ -40,7 +41,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         if (extension is not (".csv" or ".xlsx"))
             throw new DocresaApiException(415, "unsupported_dataset_file", "فقط فایل CSV یا XLSX پشتیبانی می‌شود.");
         var ownerId = CurrentOwnerId();
-        var safeName = Path.GetFileName(fileName).Trim();
+        var safeName = (Path.GetFileName(fileName ?? string.Empty) ?? string.Empty).Trim();
         if (safeName.Length is < 1 or > 255 || safeName.Any(char.IsControl))
             throw new DocresaApiException(400, "invalid_file_name", "نام فایل معتبر نیست.");
         if (Request.ContentLength is > MaxImportBytes) throw TooLarge();
@@ -312,7 +313,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         ValidateXlsxArchive(bytes);
         using var source = new MemoryStream(bytes, writable: false);
         using var book = SpreadsheetDocument.Open(source, false);
-        var sheets = book.WorkbookPart?.Workbook.Sheets?.Elements<Sheet>().ToArray() ?? [];
+        var sheets = book.WorkbookPart?.Workbook?.Sheets?.Elements<Sheet>().ToArray() ?? [];
         var descriptors = sheets.Select(sheet => new DatasetWorksheetDescriptor(sheet.Name?.Value ?? string.Empty,
             string.Equals(sheet.State?.Value.ToString(), "Hidden", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(sheet.State?.Value.ToString(), "VeryHidden", StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -391,9 +392,10 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         using var source = new MemoryStream(bytes, writable: false);
         using var book = SpreadsheetDocument.Open(source, false);
         var workbook = book.WorkbookPart ?? throw new DocresaApiException(422, "invalid_xlsx", "فایل XLSX معتبر نیست.");
-        var sheet = workbook.Workbook.Sheets?.Elements<Sheet>().SingleOrDefault(row => row.Name?.Value == worksheetName)
+        var sheet = workbook.Workbook?.Sheets?.Elements<Sheet>().SingleOrDefault(row => row.Name?.Value == worksheetName)
             ?? throw new DocresaApiException(404, "worksheet_not_found", "کاربرگ انتخاب‌شده پیدا نشد.");
-        var worksheetPart = (WorksheetPart)workbook.GetPartById(sheet.Id!.Value);
+        var worksheetPart = sheet.Id?.Value is { } sheetId && workbook.GetPartById(sheetId) is WorksheetPart selectedPart
+            ? selectedPart : throw new DocresaApiException(422, "invalid_xlsx", "ارجاع کاربرگ در فایل XLSX معتبر نیست.");
         var sharedStrings = workbook.SharedStringTablePart?.SharedStringTable?.Elements<SharedStringItem>()
             .Select(item => item.InnerText).ToArray() ?? [];
         var cellFormats = workbook.WorkbookStylesPart?.Stylesheet?.CellFormats?.Elements<CellFormat>().ToArray() ?? [];
