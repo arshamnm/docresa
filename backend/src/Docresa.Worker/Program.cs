@@ -19,8 +19,12 @@ if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
         (long)configuration.Limits.MinFreeStorageMiB * 1024 * 1024);
 }
 builder.Services.AddHostedService<WorkerHeartbeatService>();
+builder.Services.AddHostedService<GenerationHeartbeatService>();
 if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
     && !string.IsNullOrWhiteSpace(configuration.Storage.TemporaryRootPath))
     builder.Services.AddHostedService<DesignImportQueueService>();
+if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
+    && !string.IsNullOrWhiteSpace(configuration.Storage.TemporaryRootPath))
+    builder.Services.AddHostedService<BatchQueueService>();
 using var host = builder.Build();
 await host.RunAsync();

@@ -163,6 +163,20 @@ public sealed class GenerationValidationTests
         var options = scope.ServiceProvider.GetRequiredService<DocresaOptions>();
         var usage = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
         Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
+        var batchLeases = new BatchLeaseService(database);
+        var firstLease = await batchLeases.ClaimNextAsync("integration-worker-1", "renderer-v1", "docresa-fonts-1",
+            TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.NotNull(firstLease);
+        Assert.Equal(createdBatch.Id, firstLease.BatchId);
+        createdBatch.LeaseExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await database.SaveChangesAsync();
+        var recoveredLease = await batchLeases.ClaimNextAsync("integration-worker-2", "renderer-v1", "docresa-fonts-1",
+            TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.NotNull(recoveredLease);
+        Assert.NotEqual(firstLease.LeaseToken, recoveredLease.LeaseToken);
+        var item = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
+        Assert.False(await batchLeases.BeginItemAsync(createdBatch.Id, firstLease.LeaseToken, item.Id, CancellationToken.None));
+        Assert.True(await batchLeases.BeginItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id, CancellationToken.None));
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new

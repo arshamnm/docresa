@@ -27,7 +27,7 @@ public sealed class GenerationController(
     IPrivateFileStore files) : ControllerBase
 {
     private const string RendererReleaseId = "renderer-v1";
-    private const string FontReleaseId = "font-pack-v1";
+    private const string FontReleaseId = "docresa-fonts-1";
 
     [HttpPost("validate")]
     [ProducesResponseType<GenerationValidationResponse>(StatusCodes.Status200OK)]

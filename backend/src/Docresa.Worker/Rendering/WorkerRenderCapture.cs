@@ -44,6 +44,8 @@ public sealed record RenderCaptureFileResult(string Path, RenderOutputFormat For
 /// <summary>One-item browser capture spike. It accepts schema-validated data and owner-resolved assets.</summary>
 public sealed class WorkerRenderCapture
 {
+    public const string RendererReleaseId = "renderer-v1";
+    public const string FontReleaseId = "docresa-fonts-1";
     private const string RendererOrigin = "https://renderer.invalid/";
     private const int CaptureTimeoutMilliseconds = 30_000;
     private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -59,6 +61,27 @@ public sealed class WorkerRenderCapture
         _rendererBundlePath = Path.Combine(root, "renderer.iife.js");
         _fontRoot = Path.Combine(root, "fonts");
         _pdfInfoExecutable = pdfInfoExecutable;
+    }
+
+    public string CheckGenerationReadiness()
+    {
+        if (!File.Exists(_rendererBundlePath)) return "renderer_missing";
+        var manifestPath = Path.Combine(_fontRoot, "manifest.json");
+        if (!File.Exists(manifestPath)) return "font_manifest_missing";
+        try
+        {
+            using var manifest = JsonDocument.Parse(File.ReadAllText(manifestPath));
+            if (!manifest.RootElement.TryGetProperty("releaseId", out var release)
+                || release.GetString() != FontReleaseId) return "font_release_unsupported";
+            var fonts = ReadFonts(manifest.RootElement);
+            if (!fonts.Any(font => font.Id == "vazirmatn") || !fonts.Any(font => font.Id == "noto-sans")
+                || fonts.Any(font => !File.Exists(Path.Combine(_fontRoot, font.File)))) return "font_files_missing";
+            return "healthy";
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException)
+        {
+            return "font_manifest_invalid";
+        }
     }
 
     public async Task<RenderCaptureResult> CaptureAsync(RenderCaptureRequest request, CancellationToken cancellationToken = default)

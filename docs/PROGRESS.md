@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1G/G03 by extending worker heartbeat compatibility and batch-specific atomic lease claim/recovery with bounded per-item rendering/retry. Preserve separate import and batch paths while reusing lease fencing patterns; add restart, stale-lease and release-compatibility integration coverage, then run Full Verify.
+Continue 1G/G03 by running Full Verify for batch worker claim, heartbeat, recovery and stale-token fencing. Fix hosted compile/database issues and add any missing release-compatibility coverage; then mark G03 verified and proceed directly to G04.
 
 ## Phase 1 final acceptance
 
