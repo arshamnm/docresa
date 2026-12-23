@@ -365,7 +365,7 @@ public sealed class DesignImportLifecycleTests
             var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
             Assert.Equal("deletion_pending", await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.State).SingleAsync());
             Assert.Null(await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.DesignImportId).SingleAsync());
-            var importedAssetId = JsonDocument.Parse(await database.DesignImports.Where(item => item.Id == importId).Select(item => item.DraftJson!).SingleAsync())
+            var importedAssetId = JsonDocument.Parse(await database.DesignImports.Where(item => item.Id == importId).Select(item => item.NormalizedDraftJson!).SingleAsync())
                 .RootElement.GetProperty("elements")[0].GetProperty("assetId").GetGuid();
             var importedAsset = await database.Assets.SingleAsync(asset => asset.Id == importedAssetId);
             Assert.Equal("ready", importedAsset.State);
