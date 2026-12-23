@@ -5,7 +5,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using CsvHelper;
-using CsvHelper.Configuration;
 using Docresa.Api.Infrastructure;
 using Docresa.Api.Services;
 using Docresa.Infrastructure.Configuration;
@@ -487,14 +486,6 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         }
         return result - 1;
     }
-    private static DatasetRevision NewRevision(Guid datasetId, Guid ownerId, Guid id, int number, long version, string data,
-        DatasetTableV1 table, Guid? clientSaveId, DateTimeOffset now) => new()
-    {
-        Id = id, OwnerId = ownerId, DatasetId = datasetId, RevisionNumber = number, DatasetVersion = version,
-        DataJson = data, ColumnCount = table.Columns.Count, RowCount = table.Rows.Count, SerializedBytes = Encoding.UTF8.GetByteCount(data),
-        ContentChecksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(data))), ClientSaveId = clientSaveId, CreatedAt = now
-    };
-
     private sealed record DatasetInspection(IReadOnlyList<DatasetWorksheetDescriptor> Worksheets, string? Delimiter, IReadOnlyList<DatasetImportDiagnostic> Diagnostics);
     private sealed record ParsedDataset(DatasetTableV1 Table, IReadOnlyList<DatasetImportDiagnostic> Diagnostics);
 }
