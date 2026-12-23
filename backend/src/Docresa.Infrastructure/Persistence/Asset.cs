@@ -4,6 +4,7 @@ public sealed class Asset
 {
     public Guid Id { get; set; }
     public Guid OwnerId { get; set; }
+    public Guid? DesignImportId { get; set; }
     public string StorageKey { get; set; } = string.Empty;
     public string MediaType { get; set; } = string.Empty;
     public long ByteSize { get; set; }

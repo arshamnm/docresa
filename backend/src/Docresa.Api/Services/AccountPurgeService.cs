@@ -78,9 +78,40 @@ public sealed class AccountPurgeService(
             await transaction.CommitAsync(cancellationToken);
         }
 
+        if (files is not null)
+        {
+            var orphanedImportAssets = await database.Assets.AsNoTracking()
+                .Where(asset => asset.DesignImportId != null && asset.State == "staging" && asset.CreatedAt <= now.AddMinutes(-5)
+                    && !database.DesignImports.Any(import => import.Id == asset.DesignImportId && import.OwnerId == asset.OwnerId
+                        && import.ExpiresAt > now && (import.State == "queued" || import.State == "running" && import.LeaseExpiresAt > now))
+                    && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id))
+                .OrderBy(asset => asset.CreatedAt).Take(100)
+                .Select(asset => new { asset.Id, asset.OwnerId, asset.DesignImportId, asset.StorageKey, asset.ByteSize }).ToListAsync(cancellationToken);
+            foreach (var candidate in orphanedImportAssets)
+            {
+                await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+                var import = await database.DesignImports.FromSqlInterpolated($"SELECT * FROM \"DesignImport\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.DesignImportId} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                var now = DateTimeOffset.UtcNow;
+                if (import is not null && import.ExpiresAt > now
+                    && (import.State == "queued" || import.State == "running" && import.LeaseExpiresAt > now)) continue;
+                var asset = await database.Assets.FromSqlInterpolated($"SELECT * FROM \"Asset\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.Id} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (asset is null || asset.State != "staging" || asset.DesignImportId != candidate.DesignImportId) continue;
+                if (await database.DocumentRevisionAssets.AnyAsync(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id, cancellationToken)) continue;
+                await files.RemoveAsync(new PrivateFileKey(asset.StorageKey), cancellationToken);
+                asset.State = "deletion_pending";
+                asset.DesignImportId = null;
+                await new DocumentQuotaService(database, configuration).RemoveBytesAsync(asset.OwnerId, asset.ByteSize, cancellationToken);
+                await database.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+
         if (files is null) return;
         var staleAssets = await database.Assets.AsNoTracking()
             .Where(asset => asset.State == "staging" && asset.CreatedAt <= now.AddHours(-configuration.Retention.UnreferencedAssetGraceHours)
+                && asset.DesignImportId == null
                 && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id)
                 && !database.DesignImports.Any(import => import.OwnerId == asset.OwnerId && import.SourceAssetId == asset.Id))
             .OrderBy(asset => asset.CreatedAt).Take(100).Select(asset => new { asset.Id, asset.OwnerId, asset.StorageKey }).ToListAsync(cancellationToken);

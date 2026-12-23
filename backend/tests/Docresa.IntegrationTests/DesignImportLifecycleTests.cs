@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
+using Docresa.Api.Services;
 using Docresa.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
 
@@ -296,6 +298,69 @@ public sealed class DesignImportLifecycleTests
         }
         Assert.Equal(0, remainingOutputs);
         Assert.Equal(sourceBytes, usedBytes);
+    }
+
+    [Fact]
+    public async Task Account_cleanup_removes_orphaned_import_output_after_worker_lease_is_gone()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"orphan-import-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png"));
+        async Task<AssetResponse> UploadPng()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/assets") { Content = new ByteArrayContent(png) };
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            AddSecurity(request, csrf);
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<AssetResponse>())!;
+        }
+        var source = await UploadPng();
+        var orphan = await UploadPng();
+        Guid ownerId;
+        Guid importId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            ownerId = await database.Assets.Where(asset => asset.Id == source.Id).Select(asset => asset.OwnerId).SingleAsync();
+            importId = Guid.NewGuid();
+            database.DesignImports.Add(new DesignImport
+            {
+                Id = importId, OwnerId = ownerId, SourceAssetId = source.Id, DetectedFormat = "ora", State = "failed",
+                ErrorCode = "invalid_ora", ReportJson = "{\"entries\":[]}", Version = 1, AcquisitionCount = 1,
+                CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10), UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+                ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
+            });
+            var outputAsset = await database.Assets.SingleAsync(asset => asset.Id == orphan.Id);
+            outputAsset.State = "staging";
+            outputAsset.DesignImportId = importId;
+            outputAsset.CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10);
+            await database.SaveChangesAsync();
+        }
+
+        var cleanup = factory.Services.GetServices<IHostedService>().OfType<AccountPurgeService>().Single();
+        await cleanup.RunOnceAsync(CancellationToken.None);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            Assert.Equal("deletion_pending", await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.State).SingleAsync());
+            Assert.Null(await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.DesignImportId).SingleAsync());
+            var usedBytes = await database.UserStorageUsages.Where(usage => usage.OwnerId == ownerId).Select(usage => usage.UsedBytes).SingleAsync();
+            Assert.Equal(source.ByteSize, usedBytes);
+        }
     }
 
     [Fact]

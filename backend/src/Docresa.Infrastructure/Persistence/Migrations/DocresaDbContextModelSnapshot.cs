@@ -134,6 +134,9 @@ namespace Docresa.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("DesignImportId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -151,6 +154,8 @@ namespace Docresa.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("StorageKey")
                         .IsUnique();
+
+                    b.HasIndex("DesignImportId");
 
                     b.HasIndex("OwnerId", "CreatedAt");
 

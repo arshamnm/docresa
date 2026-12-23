@@ -45,6 +45,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         var promoted = new List<(Guid Id, PrivateFileKey Key, long Bytes)>();
         try
         {
+            await RemoveImportAssetsAsync(database, lease.OwnerId, lease.ImportId, cancellationToken);
             await using var source = await files.OpenReadAsync(new PrivateFileKey((await database.Assets.AsNoTracking()
                 .Where(asset => asset.OwnerId == lease.OwnerId && asset.Id == lease.SourceAssetId)
                 .Select(asset => asset.StorageKey).SingleAsync(cancellationToken))), cancellationToken);
@@ -58,10 +59,10 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 var vectorKey = await files.StageAsync(vectorStream, PrivateStorageArea.Staging, lease.OwnerId, assetId,
                     maximumArchiveBytes, cancellationToken);
                 var vectorAsset = (vectorKey, sanitized.Width, sanitized.Height, (long)sanitized.Bytes.Length);
-                await PromoteAsync(database, lease.OwnerId, assetId, vectorAsset, promoted, cancellationToken, "image/svg+xml");
+                await PromoteAsync(database, lease.OwnerId, lease.ImportId, assetId, vectorAsset, promoted, cancellationToken, "image/svg+xml");
                 var rasterDraft = RasterDocumentDraftBuilder.Build(sanitized.Width, sanitized.Height, assetId, "SVG vector fallback");
                 var report = "{\"entries\":[{\"id\":\"svg-vector-fallback\",\"code\":\"svg_sanitized_vector_fallback\",\"severity\":\"warning\",\"result\":\"approximated\",\"message\":\"The document was imported as a sanitized bounded SVG image.\",\"sourcePath\":null,\"affectedElementIds\":[]}]}";
-                if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, rasterDraft.DraftJson, report, null, cancellationToken))
+                if (!await CompleteImportAsync(database, leases, lease, rasterDraft.DraftJson, report, cancellationToken))
                     await RemoveAssetsAsync(database, lease.OwnerId, promoted, CancellationToken.None);
                 return;
             }
@@ -76,9 +77,9 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 var normalized = await NormalizeAsync(sourceBytes, lease.OwnerId, assetId, cancellationToken);
                 try
                 {
-                    await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, cancellationToken);
+                    await PromoteAsync(database, lease.OwnerId, lease.ImportId, assetId, normalized, promoted, cancellationToken);
                     var rasterResult = RasterDocumentDraftBuilder.Build(normalized.Width, normalized.Height, assetId);
-                    if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, rasterResult.DraftJson, rasterResult.ReportJson, null, cancellationToken))
+                    if (!await CompleteImportAsync(database, leases, lease, rasterResult.DraftJson, rasterResult.ReportJson, cancellationToken))
                         await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
                 }
                 catch
@@ -101,11 +102,11 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                     throw new InvalidOperationException("Import lease was lost.");
                 var assetId = Guid.NewGuid();
                 var normalized = await NormalizeAsync(layer.PngBytes!, lease.OwnerId, assetId, cancellationToken);
-                await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, cancellationToken);
+                await PromoteAsync(database, lease.OwnerId, lease.ImportId, assetId, normalized, promoted, cancellationToken);
                 assetIds[layer.PngBytes!] = assetId;
             }
             var result = OraDocumentDraftBuilder.Build(ora, png => assetIds[ png ]);
-            if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, cancellationToken))
+            if (!await CompleteImportAsync(database, leases, lease, result.DraftJson, result.ReportJson, cancellationToken))
                 await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
         }
         catch (OperationCanceledException)
@@ -159,12 +160,12 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                     throw new InvalidDataException("PSD importer output path is invalid.");
                 var assetId = Guid.NewGuid();
                 var normalized = await NormalizeAsync(await File.ReadAllBytesAsync(path, timeout.Token), lease.OwnerId, assetId, timeout.Token);
-                await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, timeout.Token);
+                await PromoteAsync(database, lease.OwnerId, lease.ImportId, assetId, normalized, promoted, timeout.Token);
                 assetIds.Add(fileName, assetId);
             }
             var result = PsdDocumentDraftBuilder.Build(manifest.RootElement,
                 fileName => assetIds.GetValueOrDefault(fileName));
-            if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, timeout.Token))
+            if (!await CompleteImportAsync(database, leases, lease, result.DraftJson, result.ReportJson, timeout.Token))
                 await RemoveAssetsAsync(database, lease.OwnerId, promoted, CancellationToken.None);
         }
         catch
@@ -219,6 +220,30 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         throw new FileNotFoundException("Design importer PSD decoder is missing.");
     }
 
+    private async Task<bool> CompleteImportAsync(DocresaDbContext database, DesignImportLeaseService leases,
+        DesignImportLease lease, string draftJson, string reportJson, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, draftJson, reportJson, null, cancellationToken))
+            return false;
+        await database.Assets.Where(asset => asset.OwnerId == lease.OwnerId && asset.DesignImportId == lease.ImportId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(asset => asset.DesignImportId, (Guid?)null)
+                .SetProperty(asset => asset.State, "ready"), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task RemoveImportAssetsAsync(DocresaDbContext database, Guid ownerId, Guid importId,
+        CancellationToken cancellationToken)
+    {
+        var assets = await database.Assets.AsNoTracking()
+            .Where(asset => asset.OwnerId == ownerId && asset.DesignImportId == importId)
+            .Select(asset => new { asset.Id, asset.StorageKey, asset.ByteSize }).ToListAsync(cancellationToken);
+        if (assets.Count == 0) return;
+        await RemoveAssetsAsync(database, ownerId,
+            assets.Select(asset => (asset.Id, new PrivateFileKey(asset.StorageKey), asset.ByteSize)).ToArray(), cancellationToken);
+    }
+
     private async Task<DesignImportLease?> ClaimNextSupportedAsync(DesignImportLeaseService leases, CancellationToken cancellationToken)
     {
         foreach (var format in new[] { "ora", "png", "jpeg", "svg", "psd" })
@@ -242,7 +267,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         }
     }
 
-    private async Task PromoteAsync(DocresaDbContext database, Guid ownerId, Guid assetId,
+    private async Task PromoteAsync(DocresaDbContext database, Guid ownerId, Guid importId, Guid assetId,
         (PrivateFileKey Key, int Width, int Height, long Bytes) normalized,
         List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken,
         string mediaType = "image/png")
@@ -256,9 +281,9 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
             if (checked(usage.UsedBytes + usage.ReservedBytes + normalized.Bytes) > maximumStored)
                 throw new InvalidDataException("import_storage_quota_exceeded");
             promotedKey = await files.PromoteAsync(normalized.Key, PrivateStorageArea.Assets, cancellationToken);
-            database.Assets.Add(new Asset { Id = assetId, OwnerId = ownerId, StorageKey = promotedKey.Value.Value,
+            database.Assets.Add(new Asset { Id = assetId, OwnerId = ownerId, DesignImportId = importId, StorageKey = promotedKey.Value.Value,
                 MediaType = mediaType, ByteSize = normalized.Bytes, Checksum = await ChecksumAsync(promotedKey.Value, cancellationToken),
-                Width = normalized.Width, Height = normalized.Height, State = "ready", CreatedAt = DateTimeOffset.UtcNow });
+                Width = normalized.Width, Height = normalized.Height, State = "staging", CreatedAt = DateTimeOffset.UtcNow });
             usage.UsedBytes += normalized.Bytes; usage.Version++; usage.UpdatedAt = DateTimeOffset.UtcNow;
             await database.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

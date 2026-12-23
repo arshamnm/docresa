@@ -98,6 +98,7 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             entity.Property(row => row.Checksum).HasMaxLength(64).IsRequired();
             entity.Property(row => row.State).HasMaxLength(24).IsRequired();
             entity.HasIndex(row => row.StorageKey).IsUnique();
+            entity.HasIndex(row => row.DesignImportId);
             entity.HasIndex(row => new { row.OwnerId, row.CreatedAt });
             entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
         });
