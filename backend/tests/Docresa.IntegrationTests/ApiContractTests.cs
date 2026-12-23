@@ -23,7 +23,7 @@ public sealed class ApiContractTests : IClassFixture<WebApplicationFactory<Progr
 
         using var response = await _client.SendAsync(request);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode, openApi);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("contract-test-123", response.Headers.GetValues("X-Correlation-ID").Single());
         Assert.Contains("no-store", response.Headers.CacheControl?.ToString(), StringComparison.OrdinalIgnoreCase);
         Assert.Contains(response.Headers.Pragma, value => value.Name == "no-cache");
@@ -48,7 +48,7 @@ public sealed class ApiContractTests : IClassFixture<WebApplicationFactory<Progr
         using var response = await _client.GetAsync("/openapi/v1.json");
         var openApi = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode, openApi);
         Assert.Contains("/api/v1/capabilities", openApi, StringComparison.Ordinal);
     }
 
