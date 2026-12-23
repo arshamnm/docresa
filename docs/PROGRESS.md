@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Complete hosted verification for F06 saved-revision shared-renderer previews. Then implement and verify the F07 template/import/multi-dataset round trip. Keep 1F as the only active milestone; do not create a generation job before 1G.
+Complete hosted verification for F06 saved-revision shared-renderer previews and F07 template/import/multi-dataset round trips. Fix any failures, record passing evidence, then inspect and complete the remaining 1F task/gate requirements while keeping reviews deferred.
 
 ## Phase 1 final acceptance
 
