@@ -3,12 +3,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
+using Docresa.Infrastructure.Configuration;
+using Docresa.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Docresa.IntegrationTests;
@@ -89,6 +92,74 @@ public sealed class GenerationValidationTests
         Assert.Equal(HttpStatusCode.OK, selected.StatusCode);
         Assert.True(selectedValidation?.CanGenerate);
         Assert.Equal(1, selectedValidation?.ValidRows);
+
+        var batchRequest = new
+        {
+            documentRevisionId = savedDocument.RevisionId,
+            datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "indices", indices = new[] { 0 } },
+            bindings = request.bindings,
+            output = request.output,
+            acknowledgedWarningCodes = new[] { "unused_column" }
+        };
+        using (var missingAcknowledgement = await SendBatchAsync(client, new
+        {
+            documentRevisionId = savedDocument.RevisionId,
+            datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "indices", indices = new[] { 0 } },
+            bindings = request.bindings,
+            output = request.output,
+            acknowledgedWarningCodes = Array.Empty<string>()
+        }, csrf, Guid.NewGuid().ToString("D")))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, missingAcknowledgement.StatusCode);
+        using (var workerScope = factory.Services.CreateScope())
+        {
+            var workerDatabase = workerScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var configured = workerScope.ServiceProvider.GetRequiredService<DocresaOptions>();
+            workerDatabase.WorkerHeartbeats.Add(new WorkerHeartbeat
+            {
+                WorkerId = $"generation-capable-{Guid.NewGuid():N}", ReleaseVersion = "integration-test",
+                ConfigVersion = configured.ConfigVersion, HealthCode = "healthy", GenerationHealthCode = "healthy",
+                LastHeartbeatAt = DateTimeOffset.UtcNow
+            });
+            await workerDatabase.SaveChangesAsync();
+        }
+        var key = Guid.NewGuid().ToString("D");
+        var submissions = await Task.WhenAll(
+            SendBatchAsync(client, batchRequest, csrf, key),
+            SendBatchAsync(client, batchRequest, csrf, key));
+        Assert.Contains(submissions.Select(response => response.StatusCode), status => status == HttpStatusCode.Accepted);
+        Assert.Contains(submissions.Select(response => response.StatusCode), status => status == HttpStatusCode.OK);
+        var submitted = await Task.WhenAll(submissions.Select(response => response.Content.ReadFromJsonAsync<BatchSubmissionResponse>()));
+        Assert.NotNull(submitted[0]);
+        Assert.NotNull(submitted[1]);
+        Assert.Equal(submitted[0]!.Id, submitted[1]!.Id);
+        Assert.Equal(1, submitted[0].RequestedCount);
+        foreach (var response in submissions) response.Dispose();
+
+        using (var reused = await SendBatchAsync(client, new
+        {
+            documentRevisionId = savedDocument.RevisionId,
+            datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "indices", indices = new[] { 1 } },
+            bindings = request.bindings,
+            output = request.output,
+            acknowledgedWarningCodes = new[] { "unused_column" }
+        }, csrf, key))
+            Assert.Equal(HttpStatusCode.Conflict, reused.StatusCode);
+
+        using (var competing = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D")))
+            Assert.Equal(HttpStatusCode.TooManyRequests, competing.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+        var createdBatch = await database.Batches.SingleAsync(row => row.Id == submitted[0]!.Id);
+        Assert.Equal(1, await database.Batches.CountAsync(row => row.Id == createdBatch.Id));
+        Assert.Equal(1, await database.BatchSubmissions.CountAsync(row => row.BatchId == createdBatch.Id));
+        Assert.Equal(1, await database.BatchItems.CountAsync(row => row.BatchId == createdBatch.Id));
+        var options = scope.ServiceProvider.GetRequiredService<DocresaOptions>();
+        var usage = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
+        Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new
@@ -117,6 +188,15 @@ public sealed class GenerationValidationTests
     {
         using var response = await client.GetAsync("/auth/csrf");
         return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken;
+    }
+
+    private static async Task<HttpResponseMessage> SendBatchAsync<T>(HttpClient client, T value, string csrf, string idempotencyKey)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/batches") { Content = JsonContent.Create(value) };
+        request.Headers.Add("Origin", "https://docresa.example");
+        request.Headers.Add("X-CSRF-TOKEN", csrf);
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+        return await client.SendAsync(request);
     }
 
     private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T value, string csrf, string? etag = null)

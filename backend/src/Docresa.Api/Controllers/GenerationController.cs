@@ -1,4 +1,6 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Docresa.Api.Infrastructure;
@@ -9,6 +11,7 @@ using Docresa.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Docresa.Infrastructure.Storage;
 
 namespace Docresa.Api.Controllers;
 
@@ -20,14 +23,19 @@ namespace Docresa.Api.Controllers;
 public sealed class GenerationController(
     DocresaDbContext database,
     DocumentV1Validator documentValidator,
-    DocresaOptions options) : ControllerBase
+    DocresaOptions options,
+    IPrivateFileStore files) : ControllerBase
 {
+    private const string RendererReleaseId = "renderer-v1";
+    private const string FontReleaseId = "font-pack-v1";
+
     [HttpPost("validate")]
     [ProducesResponseType<GenerationValidationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
     public async Task<ActionResult<GenerationValidationResponse>> Validate(GenerationRequestV1 request)
     {
+        EnsureRequestShape(request);
         var ownerId = CurrentOwnerId();
         var documentRevision = await database.DocumentRevisions.AsNoTracking().SingleOrDefaultAsync(
             row => row.OwnerId == ownerId && row.Id == request.DocumentRevisionId, HttpContext.RequestAborted);
@@ -129,6 +137,194 @@ public sealed class GenerationController(
             aggregate.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => new DiagnosticCount(pair.Key, pair.Value)).ToArray(),
             "previewed_rows_only"));
         }
+    }
+
+    [HttpPost("/api/v1/batches")]
+    [ProducesResponseType<BatchSubmissionResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<BatchSubmissionResponse>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<BatchSubmissionResponse>> CreateBatch(
+        GenerationRequestV1 request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
+    {
+        EnsureRequestShape(request);
+        var ownerId = CurrentOwnerId();
+        if (!Guid.TryParse(idempotencyKey, out var idempotencyId))
+            throw new DocresaApiException(StatusCodes.Status400BadRequest, "idempotency_key_required", "کلید یکتای ارسال معتبر نیست.");
+        var fingerprint = PayloadFingerprint(request);
+        var existing = await FindSubmissionAsync(ownerId, idempotencyId, HttpContext.RequestAborted);
+        if (existing is not null) return await ExistingSubmissionAsync(existing, fingerprint, HttpContext.RequestAborted);
+
+        try
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
+            var account = await database.Users.FromSqlInterpolated(
+                    $"SELECT * FROM \"AspNetUsers\" WHERE \"Id\" = {ownerId} FOR UPDATE")
+                .SingleOrDefaultAsync(HttpContext.RequestAborted);
+            if (account is null || account.AccountState != "active") return NotFound();
+
+            existing = await FindSubmissionAsync(ownerId, idempotencyId, HttpContext.RequestAborted);
+            if (existing is not null)
+            {
+                await transaction.CommitAsync(HttpContext.RequestAborted);
+                return await ExistingSubmissionAsync(existing, fingerprint, HttpContext.RequestAborted);
+            }
+
+            if (!options.Processing.BatchAdmissionEnabled)
+                throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "batch_admission_disabled", "پذیرش تولید گروهی موقتاً غیرفعال است.");
+
+            var validationAction = await Validate(request);
+            var validation = validationAction.Value;
+            if (validation is null && validationAction.Result is ObjectResult objectResult)
+                validation = objectResult.Value as GenerationValidationResponse;
+            if (validation is null) return validationAction.Result!;
+            if (!validation.CanGenerate)
+                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "generation_validation_failed", "خطاهای داده یا نگاشت را اصلاح کنید.",
+                    diagnostic: JsonSerializer.Serialize(validation));
+            var acknowledged = (request.AcknowledgedWarningCodes ?? []).ToHashSet(StringComparer.Ordinal);
+            var requiredWarnings = validation.WarningCodes.ToHashSet(StringComparer.Ordinal);
+            if (!acknowledged.SetEquals(requiredWarnings))
+                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "warning_acknowledgement_required", "هشدارهای تولید را بررسی و تأیید کنید.",
+                    diagnostic: JsonSerializer.Serialize(new { requiredWarningCodes = validation.WarningCodes }));
+
+            var workerReady = await database.WorkerHeartbeats.AsNoTracking().AnyAsync(worker =>
+                worker.HealthCode == "healthy" && worker.GenerationHealthCode == "healthy"
+                && worker.ConfigVersion == options.ConfigVersion
+                && worker.LastHeartbeatAt >= DateTimeOffset.UtcNow.AddSeconds(-Math.Max(30, options.Worker.HeartbeatSeconds * 3)),
+                HttpContext.RequestAborted);
+            if (!workerReady)
+                throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "generation_worker_unavailable", "کارگر سازگار تولید در دسترس نیست.");
+
+            await database.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(74123811, 1)", HttpContext.RequestAborted);
+            var activeCount = await database.Batches.CountAsync(batch => batch.OwnerId == ownerId
+                && (batch.Status == "queued" || batch.Status == "running"),
+                HttpContext.RequestAborted);
+            if (activeCount >= options.Limits.MaxActiveBatchesPerUser)
+                throw new DocresaApiException(StatusCodes.Status429TooManyRequests, "active_batch_limit", "یک تولید گروهی در حال اجرا است.");
+            var recentSubmissions = await database.BatchSubmissions.CountAsync(
+                row => row.OwnerId == ownerId && row.CreatedAt >= DateTimeOffset.UtcNow.AddHours(-1), HttpContext.RequestAborted);
+            if (recentSubmissions >= options.Limits.MaxBatchesPerUserPerHour)
+                throw new DocresaApiException(StatusCodes.Status429TooManyRequests, "batch_rate_limit", "تعداد درخواست‌های تولید در این ساعت به حد مجاز رسیده است.");
+            var queuedCount = await database.Batches.CountAsync(batch => batch.Status == "queued", HttpContext.RequestAborted);
+            if (queuedCount >= options.Limits.MaxQueuedBatchesGlobal)
+                throw new DocresaApiException(StatusCodes.Status429TooManyRequests, "batch_queue_full", "صف تولید موقتاً پر است.");
+
+            var scratchRequired = checked((long)(options.Limits.MaxBatchScratchMiB + options.Limits.MinFreeStorageMiB) * 1024 * 1024);
+            if (files.GetAvailableBytes(PrivateStorageArea.BatchScratch) < scratchRequired)
+                throw new DocresaApiException(StatusCodes.Status507InsufficientStorage, "batch_scratch_unavailable", "فضای موقت کافی برای تولید وجود ندارد.");
+
+            var reservedBytes = checked((long)options.Limits.MaxArtifactMiB * 1024 * 1024);
+            if (reservedBytes <= 0)
+                throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "batch_reservation_unavailable", "تنظیم ظرفیت فایل تولیدی معتبر نیست.");
+            await new DocumentQuotaService(database, options).ReserveInTransactionAsync(ownerId, reservedBytes, HttpContext.RequestAborted);
+
+            var selectedRows = await ResolveSelectedRowsAsync(ownerId, request, HttpContext.RequestAborted);
+            var documentRevision = await database.DocumentRevisions.AsNoTracking().SingleAsync(
+                row => row.OwnerId == ownerId && row.Id == request.DocumentRevisionId, HttpContext.RequestAborted);
+            var datasetRevision = await database.DatasetRevisions.AsNoTracking().SingleAsync(
+                row => row.OwnerId == ownerId && row.Id == request.DatasetRevisionId, HttpContext.RequestAborted);
+            var documentTitle = await database.Documents.AsNoTracking().Where(
+                    row => row.OwnerId == ownerId && row.Id == documentRevision.DocumentId)
+                .Select(row => row.Title).SingleAsync(HttpContext.RequestAborted);
+            var datasetName = await database.Datasets.AsNoTracking().Where(
+                    row => row.OwnerId == ownerId && row.Id == datasetRevision.DatasetId)
+                .Select(row => row.Name).SingleAsync(HttpContext.RequestAborted);
+            var now = DateTimeOffset.UtcNow;
+            var batch = new Batch
+            {
+                Id = Guid.NewGuid(), OwnerId = ownerId, DocumentRevisionId = request.DocumentRevisionId,
+                DatasetRevisionId = request.DatasetRevisionId, DocumentTitleSnapshot = documentTitle, DatasetNameSnapshot = datasetName,
+                SelectedRowsJson = JsonSerializer.Serialize(selectedRows),
+                BindingsJson = JsonSerializer.Serialize(request.Bindings.OrderBy(binding => binding.VariableId)),
+                OutputOptionsJson = JsonSerializer.Serialize(new
+                {
+                    request.Output.Format,
+                    Dpi = request.Output.Dpi ?? options.Output.DefaultDpi,
+                    JpegBackground = request.Output.JpegBackground ?? options.Output.JpegBackground,
+                    request.Output.FilenameColumnId,
+                    options.Output.JpegQuality
+                }),
+                FontReleaseId = FontReleaseId, RendererReleaseId = RendererReleaseId,
+                Status = "queued", RequestedCount = selectedRows.Length, ReservedBytes = reservedBytes,
+                Version = 1, CreatedAt = now, UpdatedAt = now,
+                RetainUntil = now.AddDays(options.Retention.BatchMetadataDays)
+            };
+            var extension = request.Output.Format switch { "pdf" => ".pdf", "png" => ".png", _ => ".jpg" };
+            var items = selectedRows.Select(index => new BatchItem
+            {
+                Id = Guid.NewGuid(), OwnerId = ownerId, BatchId = batch.Id, RowIndex = index,
+                OutputName = $"row_{index + 1:0000}{extension}", Status = "pending", CreatedAt = now, UpdatedAt = now
+            }).ToArray();
+            var submission = new BatchSubmission
+            {
+                Id = Guid.NewGuid(), OwnerId = ownerId, IdempotencyKey = idempotencyId, BatchId = batch.Id,
+                PayloadFingerprint = fingerprint, CreatedAt = now
+            };
+            database.Batches.Add(batch);
+            database.BatchItems.AddRange(items);
+            database.BatchSubmissions.Add(submission);
+            await database.SaveChangesAsync(HttpContext.RequestAborted);
+            await transaction.CommitAsync(HttpContext.RequestAborted);
+            var result = new BatchSubmissionResponse(batch.Id, batch.Status, batch.RequestedCount, batch.Version,
+                batch.DocumentRevisionId, batch.DatasetRevisionId, batch.CreatedAt, batch.RetainUntil);
+            Response.Headers.Location = $"/api/v1/batches/{batch.Id:D}";
+            return Accepted(result);
+        }
+        catch (DbUpdateException)
+        {
+            var winner = await FindSubmissionAsync(ownerId, idempotencyId, HttpContext.RequestAborted);
+            if (winner is not null) return await ExistingSubmissionAsync(winner, fingerprint, HttpContext.RequestAborted);
+            throw;
+        }
+    }
+
+    private async Task<BatchSubmission?> FindSubmissionAsync(Guid ownerId, Guid idempotencyId, CancellationToken cancellationToken) =>
+        await database.BatchSubmissions.AsNoTracking().SingleOrDefaultAsync(
+            row => row.OwnerId == ownerId && row.IdempotencyKey == idempotencyId, cancellationToken);
+
+    private async Task<ActionResult<BatchSubmissionResponse>> ExistingSubmissionAsync(
+        BatchSubmission submission, string fingerprint, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(submission.PayloadFingerprint, fingerprint, StringComparison.Ordinal))
+            throw new DocresaApiException(StatusCodes.Status409Conflict, "idempotency_key_reused", "این کلید قبلاً برای درخواست دیگری استفاده شده است.");
+        var batch = await database.Batches.AsNoTracking().SingleAsync(
+            row => row.OwnerId == submission.OwnerId && row.Id == submission.BatchId, cancellationToken);
+        return Ok(new BatchSubmissionResponse(batch.Id, batch.Status, batch.RequestedCount, batch.Version,
+            batch.DocumentRevisionId, batch.DatasetRevisionId, batch.CreatedAt, batch.RetainUntil));
+    }
+
+    private async Task<int[]> ResolveSelectedRowsAsync(Guid ownerId, GenerationRequestV1 request, CancellationToken cancellationToken)
+    {
+        var revision = await database.DatasetRevisions.AsNoTracking().SingleAsync(
+            row => row.OwnerId == ownerId && row.Id == request.DatasetRevisionId, cancellationToken);
+        using var json = JsonDocument.Parse(revision.DataJson);
+        var table = DatasetTableV1Policy.NormalizeAndValidate(json.RootElement, 100, 500, 2000).Table!;
+        return request.RowSelection.Kind == "all"
+            ? Enumerable.Range(0, table.Rows.Count).ToArray()
+            : request.RowSelection.Indices!.Distinct().Order().ToArray();
+    }
+
+    private static string PayloadFingerprint(GenerationRequestV1 request)
+    {
+        var canonical = new
+        {
+            request.DocumentRevisionId,
+            request.DatasetRevisionId,
+            RowSelection = request.RowSelection.Kind == "all"
+                ? new { request.RowSelection.Kind, Indices = (int[]?)null }
+                : new { request.RowSelection.Kind, Indices = request.RowSelection.Indices?.Distinct().Order().ToArray() },
+            Bindings = (request.Bindings ?? []).OrderBy(binding => binding.VariableId)
+                .Select(binding => new { binding.VariableId, binding.Source, binding.ColumnId }).ToArray(),
+            request.Output,
+            AcknowledgedWarningCodes = (request.AcknowledgedWarningCodes ?? []).Distinct().Order(StringComparer.Ordinal).ToArray()
+        };
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonical))));
+    }
+
+    private static void EnsureRequestShape(GenerationRequestV1 request)
+    {
+        if (request is null || request.RowSelection is null || request.Bindings is null || request.Output is null
+            || request.AcknowledgedWarningCodes is null)
+            throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_generation_request", "ساختار درخواست تولید معتبر نیست.");
     }
 
     private static List<int> ResolveRows(RowSelectionV1 selection, int rowCount, Action<string, int?, Guid?, Guid?> add)
@@ -252,3 +448,5 @@ public sealed record DiagnosticCount(string Code, int Count);
 public sealed record GenerationValidationResponse(bool CanGenerate, int SelectedRows, int ValidRows, int ErrorCount,
     string[] WarningCodes, GenerationDiagnostic[] Diagnostics, bool DiagnosticsTruncated, DiagnosticCount[] AggregateCounts,
     string LayoutValidation);
+public sealed record BatchSubmissionResponse(Guid Id, string Status, int RequestedCount, long Version,
+    Guid DocumentRevisionId, Guid DatasetRevisionId, DateTimeOffset CreatedAt, DateTimeOffset RetainUntil);

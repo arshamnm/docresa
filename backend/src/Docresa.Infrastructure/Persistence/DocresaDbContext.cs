@@ -227,12 +227,15 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             {
                 table.HasCheckConstraint("CK_Batch_State", "\"Status\" IN ('queued', 'running', 'completed', 'partially_completed', 'failed', 'canceled')");
                 table.HasCheckConstraint("CK_Batch_Counts", "\"RequestedCount\" >= 0 AND \"SucceededCount\" >= 0 AND \"FailedCount\" >= 0 AND \"CanceledCount\" >= 0 AND \"SucceededCount\" + \"FailedCount\" + \"CanceledCount\" <= \"RequestedCount\"");
+                table.HasCheckConstraint("CK_Batch_Reservation", "\"ReservedBytes\" >= 0");
                 table.HasCheckConstraint("CK_Batch_Version", "\"Version\" > 0 AND \"AcquisitionCount\" >= 0");
                 table.HasCheckConstraint("CK_Batch_Lease", "(\"Status\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"Status\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
             });
             entity.HasKey(row => row.Id);
             entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
             entity.Property(row => row.Version).IsConcurrencyToken();
+            entity.Property(row => row.DocumentTitleSnapshot).HasMaxLength(200).IsRequired();
+            entity.Property(row => row.DatasetNameSnapshot).HasMaxLength(200).IsRequired();
             entity.Property(row => row.SelectedRowsJson).HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.BindingsJson).HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.OutputOptionsJson).HasColumnType("jsonb").IsRequired();

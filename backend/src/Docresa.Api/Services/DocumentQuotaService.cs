@@ -9,8 +9,14 @@ public sealed class DocumentQuotaService(DocresaDbContext database, DocresaOptio
 {
     public async Task ReserveAsync(Guid ownerId, long bytes, CancellationToken cancellationToken)
     {
-        if (bytes <= 0) throw new ArgumentOutOfRangeException(nameof(bytes));
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await ReserveInTransactionAsync(ownerId, bytes, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    public async Task ReserveInTransactionAsync(Guid ownerId, long bytes, CancellationToken cancellationToken)
+    {
+        if (bytes <= 0) throw new ArgumentOutOfRangeException(nameof(bytes));
         var usage = await LockOrCreateUsageAsync(ownerId, cancellationToken);
         var maximumBytes = checked((long)options.Limits.MaxStoredBytesPerUserMiB * 1024 * 1024);
         if (checked(usage.UsedBytes + usage.ReservedBytes + bytes) > maximumBytes)
@@ -19,7 +25,6 @@ public sealed class DocumentQuotaService(DocresaDbContext database, DocresaOptio
         usage.Version++;
         usage.UpdatedAt = DateTimeOffset.UtcNow;
         await database.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task CommitReservationAsync(Guid ownerId, long reservedBytes, long actualBytes, CancellationToken cancellationToken)

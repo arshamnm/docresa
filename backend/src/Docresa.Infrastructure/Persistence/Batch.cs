@@ -6,6 +6,8 @@ public sealed class Batch
     public Guid OwnerId { get; set; }
     public Guid DocumentRevisionId { get; set; }
     public Guid DatasetRevisionId { get; set; }
+    public string DocumentTitleSnapshot { get; set; } = string.Empty;
+    public string DatasetNameSnapshot { get; set; } = string.Empty;
     public string SelectedRowsJson { get; set; } = "[]";
     public string BindingsJson { get; set; } = "[]";
     public string OutputOptionsJson { get; set; } = "{}";
@@ -16,6 +18,7 @@ public sealed class Batch
     public int SucceededCount { get; set; }
     public int FailedCount { get; set; }
     public int CanceledCount { get; set; }
+    public long ReservedBytes { get; set; }
     public long Version { get; set; } = 1;
     public DateTimeOffset? CancelRequestedAt { get; set; }
     public string? TerminalErrorCode { get; set; }
