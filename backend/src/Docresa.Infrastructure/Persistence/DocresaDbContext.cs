@@ -17,6 +17,10 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
     public DbSet<Dataset> Datasets => Set<Dataset>();
     public DbSet<DatasetRevision> DatasetRevisions => Set<DatasetRevision>();
     public DbSet<DatasetImport> DatasetImports => Set<DatasetImport>();
+    public DbSet<Batch> Batches => Set<Batch>();
+    public DbSet<BatchSubmission> BatchSubmissions => Set<BatchSubmission>();
+    public DbSet<BatchItem> BatchItems => Set<BatchItem>();
+    public DbSet<Artifact> Artifacts => Set<Artifact>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -29,12 +33,17 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
         });
         builder.Entity<WorkerHeartbeat>(entity =>
         {
-            entity.ToTable("WorkerHeartbeat", table => table.HasCheckConstraint("CK_WorkerHeartbeat_HealthCode", "length(\"HealthCode\") BETWEEN 1 AND 64"));
+            entity.ToTable("WorkerHeartbeat", table =>
+            {
+                table.HasCheckConstraint("CK_WorkerHeartbeat_HealthCode", "length(\"HealthCode\") BETWEEN 1 AND 64");
+                table.HasCheckConstraint("CK_WorkerHeartbeat_GenerationHealthCode", "length(\"GenerationHealthCode\") BETWEEN 1 AND 64");
+            });
             entity.HasKey(row => row.WorkerId);
             entity.Property(row => row.WorkerId).HasMaxLength(128);
             entity.Property(row => row.ReleaseVersion).HasMaxLength(64).IsRequired();
             entity.Property(row => row.ConfigVersion).HasMaxLength(64).IsRequired();
             entity.Property(row => row.HealthCode).HasMaxLength(64).IsRequired();
+            entity.Property(row => row.GenerationHealthCode).HasMaxLength(64).HasDefaultValue("not_started").IsRequired();
         });
         builder.Entity<UserStorageUsage>(entity =>
         {
@@ -75,6 +84,7 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             });
             entity.HasKey(row => row.Id);
             entity.HasAlternateKey(row => new { row.OwnerId, row.DocumentId, row.Id });
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
             entity.Property(row => row.SchemaVersion).HasMaxLength(32).IsRequired();
             entity.Property(row => row.DesignJson).HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.ContentChecksum).HasMaxLength(64).IsRequired();
@@ -166,6 +176,7 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
             });
             entity.HasKey(row => row.Id);
             entity.HasAlternateKey(row => new { row.OwnerId, row.DatasetId, row.Id });
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
             entity.Property(row => row.DatasetVersion).IsConcurrencyToken();
             entity.Property(row => row.DataJson).HasColumnType("jsonb").IsRequired();
             entity.Property(row => row.ContentChecksum).HasMaxLength(64).IsRequired();
@@ -209,6 +220,93 @@ public sealed class DocresaDbContext(DbContextOptions<DocresaDbContext> options)
                 .HasForeignKey(row => new { row.OwnerId, DatasetId = row.ResultingDatasetId, RevisionId = row.ResultingRevisionId })
                 .HasPrincipalKey(row => new { row.OwnerId, row.DatasetId, RevisionId = row.Id })
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Batch>(entity =>
+        {
+            entity.ToTable("Batch", table =>
+            {
+                table.HasCheckConstraint("CK_Batch_State", "\"Status\" IN ('queued', 'running', 'completed', 'partially_completed', 'failed', 'canceled')");
+                table.HasCheckConstraint("CK_Batch_Counts", "\"RequestedCount\" >= 0 AND \"SucceededCount\" >= 0 AND \"FailedCount\" >= 0 AND \"CanceledCount\" >= 0 AND \"SucceededCount\" + \"FailedCount\" + \"CanceledCount\" <= \"RequestedCount\"");
+                table.HasCheckConstraint("CK_Batch_Version", "\"Version\" > 0 AND \"AcquisitionCount\" >= 0");
+                table.HasCheckConstraint("CK_Batch_Lease", "(\"Status\" = 'running' AND \"LeaseToken\" IS NOT NULL AND \"LeaseOwner\" IS NOT NULL AND \"LeaseExpiresAt\" IS NOT NULL) OR (\"Status\" <> 'running' AND \"LeaseToken\" IS NULL AND \"LeaseOwner\" IS NULL AND \"LeaseExpiresAt\" IS NULL)");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.Version).IsConcurrencyToken();
+            entity.Property(row => row.SelectedRowsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.BindingsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.OutputOptionsJson).HasColumnType("jsonb").IsRequired();
+            entity.Property(row => row.FontReleaseId).HasMaxLength(64).IsRequired();
+            entity.Property(row => row.RendererReleaseId).HasMaxLength(64).IsRequired();
+            entity.Property(row => row.Status).HasMaxLength(32).IsRequired();
+            entity.Property(row => row.LeaseOwner).HasMaxLength(128);
+            entity.Property(row => row.TerminalErrorCode).HasMaxLength(64);
+            entity.HasIndex(row => new { row.OwnerId, row.UpdatedAt }).IsDescending(false, true);
+            entity.HasIndex(row => new { row.Status, row.LeaseExpiresAt, row.CreatedAt });
+            entity.HasIndex(row => row.OwnerId).IsUnique().HasFilter("\"Status\" IN ('queued', 'running')")
+                .HasDatabaseName("IX_Batch_OneActivePerOwner");
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<DocumentRevision>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.DocumentRevisionId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<DatasetRevision>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.DatasetRevisionId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<BatchSubmission>(entity =>
+        {
+            entity.ToTable("BatchSubmission", table =>
+                table.HasCheckConstraint("CK_BatchSubmission_Fingerprint", "\"PayloadFingerprint\" ~ '^[0-9a-f]{64}$'"));
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.PayloadFingerprint).HasMaxLength(64).IsRequired();
+            entity.HasIndex(row => new { row.OwnerId, row.IdempotencyKey }).IsUnique();
+            entity.HasIndex(row => row.BatchId).IsUnique();
+            entity.HasOne<AppUser>().WithMany().HasForeignKey(row => row.OwnerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Batch>().WithOne()
+                .HasForeignKey<BatchSubmission>(row => new { row.OwnerId, row.BatchId })
+                .HasPrincipalKey<Batch>(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<BatchItem>(entity =>
+        {
+            entity.ToTable("BatchItem", table =>
+            {
+                table.HasCheckConstraint("CK_BatchItem_State", "\"Status\" IN ('pending', 'running', 'succeeded', 'failed', 'canceled')");
+                table.HasCheckConstraint("CK_BatchItem_Counts", "\"RowIndex\" >= 0 AND \"AttemptCount\" >= 0 AND (\"ByteSize\" IS NULL OR \"ByteSize\" > 0)");
+                table.HasCheckConstraint("CK_BatchItem_Checksum", "\"Checksum\" IS NULL OR \"Checksum\" ~ '^[0-9a-f]{64}$'");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.OutputName).HasMaxLength(160).IsRequired();
+            entity.Property(row => row.Status).HasMaxLength(24).IsRequired();
+            entity.Property(row => row.ErrorCode).HasMaxLength(64);
+            entity.Property(row => row.TemporaryOutputKey).HasMaxLength(256);
+            entity.Property(row => row.Checksum).HasMaxLength(64);
+            entity.HasIndex(row => new { row.BatchId, row.RowIndex }).IsUnique();
+            entity.HasIndex(row => new { row.BatchId, row.OutputName }).IsUnique();
+            entity.HasIndex(row => new { row.BatchId, row.Status });
+            entity.HasOne<Batch>().WithMany()
+                .HasForeignKey(row => new { row.OwnerId, row.BatchId })
+                .HasPrincipalKey(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Artifact>(entity =>
+        {
+            entity.ToTable("Artifact", table =>
+            {
+                table.HasCheckConstraint("CK_Artifact_ByteSize", "\"ByteSize\" > 0");
+                table.HasCheckConstraint("CK_Artifact_Checksum", "\"Checksum\" ~ '^[0-9a-f]{64}$'");
+                table.HasCheckConstraint("CK_Artifact_MediaType", "\"MediaType\" = 'application/zip'");
+            });
+            entity.HasKey(row => row.Id);
+            entity.HasAlternateKey(row => new { row.OwnerId, row.Id });
+            entity.Property(row => row.StorageKey).HasMaxLength(256).IsRequired();
+            entity.Property(row => row.MediaType).HasMaxLength(128).IsRequired();
+            entity.Property(row => row.Checksum).HasMaxLength(64).IsRequired();
+            entity.HasIndex(row => row.StorageKey).IsUnique();
+            entity.HasIndex(row => row.BatchId).IsUnique();
+            entity.HasIndex(row => new { row.ExpiresAt, row.DeletedAt });
+            entity.HasOne<Batch>().WithOne()
+                .HasForeignKey<Artifact>(row => new { row.OwnerId, row.BatchId })
+                .HasPrincipalKey<Batch>(row => new { row.OwnerId, row.Id }).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<DocumentRevisionAsset>(entity =>
         {
