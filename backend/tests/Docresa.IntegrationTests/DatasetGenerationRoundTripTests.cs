@@ -124,7 +124,7 @@ public sealed class DatasetGenerationRoundTripTests
         {
             kind = "text", id = Guid.NewGuid(), name = "گیرنده", visible = true, locked = false, opacity = 1,
             width = 300, height = 48, transform = new[] { 1, 0, 0, 1, 10, 10 },
-            segments = new[] { new { kind = "variable", variableId = idVariable }, new { kind = "literal", text = " · " }, new { kind = "variable", variableId = nameVariable } },
+            segments = new object[] { new { kind = "variable", variableId = idVariable }, new { kind = "literal", text = " · " }, new { kind = "variable", variableId = nameVariable } },
             fontId = "vazirmatn", fontSize = 20, fontWeight = 400, color = "#102f38", alignment = "start", direction = "rtl", lineHeight = 1.2, wrap = "word", overflow = "error"
         } },
         variables = new[] { new { id = idVariable, key = "id", label = "شناسه", required = true, defaultValue = (string?)null }, new { id = nameVariable, key = "name", label = "نام", required = true, defaultValue = (string?)null } },
