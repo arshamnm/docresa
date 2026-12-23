@@ -130,14 +130,16 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
     private async Task ImportPsdAsync(DocresaDbContext database, DesignImportLeaseService leases, DesignImportLease lease,
         byte[] sourceBytes, List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken)
     {
-        using var temporary = Directory.CreateTempSubdirectory("docresa-psd-");
+        var temporary = Directory.CreateTempSubdirectory("docresa-psd-");
         var outputDirectory = Path.Combine(temporary.FullName, "layers");
-        var process = new Process { StartInfo = CreatePsdStartInfo(outputDirectory) };
+        using var process = new Process { StartInfo = CreatePsdStartInfo(outputDirectory) };
+        var started = false;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         try
         {
             if (!process.Start()) throw new InvalidOperationException("PSD importer did not start.");
+            started = true;
             var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
             var errorTask = process.StandardError.ReadToEndAsync(timeout.Token);
             await process.StandardInput.BaseStream.WriteAsync(sourceBytes, timeout.Token);
@@ -167,8 +169,14 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         }
         catch
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            if (started && !process.HasExited) process.Kill(entireProcessTree: true);
             throw;
+        }
+        finally
+        {
+            try { Directory.Delete(temporary.FullName, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 
