@@ -1,17 +1,17 @@
 # Docresa development progress
 
 - Workflow state: in_progress
-- Active milestone: 1E
+- Active milestone: 1F
 - Next milestone: none
 - Last session: [S0017](tracking/sessions/S0017.md)
 
 ## Current reality
 
-The Phase 1 plan, frontend handoff brief and document-based tracker exist. The user authorized continuing through Phase 1 milestones 1A–1H, requested checkpoints, and explicitly deferred reviews until after phase implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified; its gate is `review_deferred`, not accepted, and G05 remains blocked for the approved HTML comparison. Milestone 1E is active under the explicit review-deferral continuation authorization; E01–E06 and E08 implementation tasks are verified. E03–E06 passed hosted worker journeys, document commit/readback, the 25-test integration suite, 45 unit tests, web checks, contract equality and API/Worker importer image smoke in [S0017-C94](tracking/sessions/S0017.md#s0017-c94). E07 remains active for process crash/restart recovery and rendered fidelity measurement; running-worker cancellation, normalized-output cleanup and duplicate commit tests passed. Full gate review remains deferred until after 1H.
+The user authorized continuing Phase 1 milestones 1A–1H, requested commits and pushes at appropriate checkpoints, and explicitly postponed reviews until after Phase 1 implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified and review-deferred; 1D-G05 remains blocked for the approved HTML comparison. 1E E01–E08 implementation tasks are verified and the milestone is review-deferred, not accepted. Hosted Verify [S0017-C105](tracking/sessions/S0017.md#s0017-c105) passed import worker, expired-lease recovery, ORA/PSD/PNG/SVG journeys, exact bounded raster pixel checks, cancellation and quota cleanup. 1E gate checks remain `not_run`; broad customer-file/multi-layer composited fidelity and forced live worker termination remain open for the deferred review. 1F/F01 is now active under the standing phase authorization.
 
 ## Start and resume
 
-Read the [tracking workflow](tracking/README.md). The standing user authorization through 1A–1H is recorded in [S0007](tracking/sessions/S0007.md#authorization). For a future fresh start, use [INITIATE.md](prompts/INITIATE.md); during an already authorized milestone, use [CONTINUE.md](prompts/CONTINUE.md). Gate acceptance and successor authorization use the explicit template in [ACCEPT_AND_ADVANCE.md](prompts/ACCEPT_AND_ADVANCE.md).
+Read the [tracking workflow](tracking/README.md). The standing user authorization through 1A–1H is recorded in [S0007](tracking/sessions/S0007.md#authorization). The current review-deferral instruction is recorded in [S0017](tracking/sessions/S0017.md#phase-1-review-deferral). During an already authorized milestone, use [CONTINUE.md](prompts/CONTINUE.md). Gate acceptance and successor authorization use [ACCEPT_AND_ADVANCE.md](prompts/ACCEPT_AND_ADVANCE.md).
 
 ## Milestone records
 
@@ -28,17 +28,15 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Evidence, blockers and limitations
 
-- Session evidence: [S0012 — Accept 1A and begin 1B font feasibility](tracking/sessions/S0012.md), with prior checks in [S0010](tracking/sessions/S0010.md), [S0009](tracking/sessions/S0009.md), [S0008](tracking/sessions/S0008.md) and [S0007](tracking/sessions/S0007.md).
-- Tracker validation: checker syntax, 12 self-tests and repository consistency check passed; these establish no application task completion.
+- Session evidence: [S0017 — current import and phase continuation](tracking/sessions/S0017.md), with prior checks in [S0012](tracking/sessions/S0012.md), [S0010](tracking/sessions/S0010.md), [S0009](tracking/sessions/S0009.md), [S0008](tracking/sessions/S0008.md) and [S0007](tracking/sessions/S0007.md).
+- Tracker validation checks document consistency only; it does not execute application tests, verify screenshots, or authenticate human approvals.
 - Open defects/blockers: [issue register](tracking/ISSUES.md); ISS-0001 is resolved.
-- Rendering, import fidelity, performance and deployment evidence are still unmeasured, as specified by the plan.
-- Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). The [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) are the implementation references.
-- The gallery uses the corrected Persian name and the supplied mark's theme-matched [SVG trace](ui_design/logo.svg).
-- At 1A initiation, no package install, application build, migration, application test or remote CI run had happened. S0007–S0008 record subsequent checks; migration and remote CI remain unverified.
+- Rendering, import fidelity, performance and deployment evidence remain subject to their milestone gate checks; deferred reviews remain due after 1H.
+- Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). Use the [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) as implementation references.
 
 ## Exact next action
 
-- E01 passed hosted build, migration and authenticated lifecycle checks in [S0017-C44](tracking/sessions/S0017.md#s0017-c44). E02 passed full hosted Verify [S0017-C47](tracking/sessions/S0017.md#s0017-c47). Continue E03–E08 and 1F–1H. Deferred gate reviews remain after Phase 1 implementation.
+Implement F01: read the dataset revision, import, API concurrency and persistence contracts; add Dataset/DatasetRevision/DatasetImport ownership models and migration, then implement ETag and clientSaveId behavior. Keep F02–F07 pending until their dependencies are ready. Run tracker validation and record every hosted build/migration/integration outcome before advancing F01 state.
 
 ## Phase 1 final acceptance
 
