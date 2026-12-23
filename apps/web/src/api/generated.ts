@@ -2243,6 +2243,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/generation/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GenerationRequestV1"];
+                    "text/json": components["schemas"]["GenerationRequestV1"];
+                    "application/*+json": components["schemas"]["GenerationRequestV1"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GenerationValidationResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2488,6 +2549,11 @@ export interface components {
             /** Format: uuid */
             documentId: null | string;
         };
+        DiagnosticCount: {
+            code: string;
+            /** Format: int32 */
+            count: number | string;
+        };
         DocresaProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -2585,6 +2651,54 @@ export interface components {
             weights: string[];
             scripts: string[];
         };
+        GenerationBindingV1: {
+            /** Format: uuid */
+            variableId: string;
+            source: string;
+            /** Format: uuid */
+            columnId?: null | string;
+        };
+        GenerationDiagnostic: {
+            code: string;
+            /** Format: int32 */
+            rowIndex: null | number | string;
+            /** Format: uuid */
+            variableId: null | string;
+            /** Format: uuid */
+            columnId: null | string;
+        };
+        GenerationOutputV1: {
+            format: string;
+            /** Format: int32 */
+            dpi: null | number | string;
+            jpegBackground: null | string;
+            /** Format: uuid */
+            filenameColumnId: null | string;
+        };
+        GenerationRequestV1: {
+            /** Format: uuid */
+            documentRevisionId: string;
+            /** Format: uuid */
+            datasetRevisionId: string;
+            rowSelection: components["schemas"]["RowSelectionV1"];
+            bindings: components["schemas"]["GenerationBindingV1"][];
+            output: components["schemas"]["GenerationOutputV1"];
+            acknowledgedWarningCodes: string[];
+        };
+        GenerationValidationResponse: {
+            canGenerate: boolean;
+            /** Format: int32 */
+            selectedRows: number | string;
+            /** Format: int32 */
+            validRows: number | string;
+            /** Format: int32 */
+            errorCount: number | string;
+            warningCodes: string[];
+            diagnostics: components["schemas"]["GenerationDiagnostic"][];
+            diagnosticsTruncated: boolean;
+            aggregateCounts: components["schemas"]["DiagnosticCount"][];
+            layoutValidation: string;
+        };
         JsonElement: unknown;
         LoginRequest: {
             email: string;
@@ -2628,6 +2742,10 @@ export interface components {
             email: string;
             token: string;
             newPassword: string;
+        };
+        RowSelectionV1: {
+            kind: string;
+            indices?: null | (number | string)[];
         };
         SaveDatasetRevisionRequest: {
             /** Format: uuid */

@@ -242,9 +242,9 @@ public sealed record GenerationRequestV1(
     GenerationOutputV1 Output,
     string[] AcknowledgedWarningCodes);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record RowSelectionV1(string Kind, int[]? Indices);
+public sealed record RowSelectionV1(string Kind, int[]? Indices = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GenerationBindingV1(Guid VariableId, string Source, Guid? ColumnId);
+public sealed record GenerationBindingV1(Guid VariableId, string Source, Guid? ColumnId = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GenerationOutputV1(string Format, int? Dpi, string? JpegBackground, Guid? FilenameColumnId);
 public sealed record GenerationDiagnostic(string Code, int? RowIndex, Guid? VariableId, Guid? ColumnId);

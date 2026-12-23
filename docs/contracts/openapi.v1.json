@@ -2341,6 +2341,67 @@
           }
         }
       }
+    },
+    "/api/v1/generation/validate": {
+      "post": {
+        "tags": [
+          "Generation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationRequestV1"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationRequestV1"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerationRequestV1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerationValidationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocresaProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocresaProblemDetails"
+                }
+              },
+              "application/json": {}
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3266,6 +3327,26 @@
           }
         }
       },
+      "DiagnosticCount": {
+        "required": [
+          "code",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "DocresaProblemDetails": {
         "required": [
           "code",
@@ -3630,6 +3711,211 @@
           }
         }
       },
+      "GenerationBindingV1": {
+        "required": [
+          "variableId",
+          "source"
+        ],
+        "type": "object",
+        "properties": {
+          "variableId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "columnId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GenerationDiagnostic": {
+        "required": [
+          "code",
+          "rowIndex",
+          "variableId",
+          "columnId"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "rowIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "variableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "columnId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "GenerationOutputV1": {
+        "required": [
+          "format",
+          "dpi",
+          "jpegBackground",
+          "filenameColumnId"
+        ],
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "dpi": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "jpegBackground": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "filenameColumnId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GenerationRequestV1": {
+        "required": [
+          "documentRevisionId",
+          "datasetRevisionId",
+          "rowSelection",
+          "bindings",
+          "output",
+          "acknowledgedWarningCodes"
+        ],
+        "type": "object",
+        "properties": {
+          "documentRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "datasetRevisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rowSelection": {
+            "$ref": "#/components/schemas/RowSelectionV1"
+          },
+          "bindings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationBindingV1"
+            }
+          },
+          "output": {
+            "$ref": "#/components/schemas/GenerationOutputV1"
+          },
+          "acknowledgedWarningCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "GenerationValidationResponse": {
+        "required": [
+          "canGenerate",
+          "selectedRows",
+          "validRows",
+          "errorCount",
+          "warningCodes",
+          "diagnostics",
+          "diagnosticsTruncated",
+          "aggregateCounts",
+          "layoutValidation"
+        ],
+        "type": "object",
+        "properties": {
+          "canGenerate": {
+            "type": "boolean"
+          },
+          "selectedRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "validRows": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "errorCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "warningCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationDiagnostic"
+            }
+          },
+          "diagnosticsTruncated": {
+            "type": "boolean"
+          },
+          "aggregateCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiagnosticCount"
+            }
+          },
+          "layoutValidation": {
+            "type": "string"
+          }
+        }
+      },
       "JsonElement": {},
       "LoginRequest": {
         "required": [
@@ -3810,6 +4096,32 @@
           }
         }
       },
+      "RowSelectionV1": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "indices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "SaveDatasetRevisionRequest": {
         "required": [
           "clientSaveId",
@@ -3890,6 +4202,9 @@
     },
     {
       "name": "Documents"
+    },
+    {
+      "name": "Generation"
     }
   ]
 }

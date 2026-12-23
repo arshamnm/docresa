@@ -156,7 +156,7 @@ export function GenerationSetupPage() {
         <button className="button primary" type="button" disabled={busy || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
-          <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${item.rowIndex + 1}` : ""}</li>)}</ul>
+          <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
           {validation.diagnosticsTruncated && <Notice>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
           {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
           {validation.canGenerate && <Notice>اعتبارسنجی انجام شد. پیش‌نمایش چیدمان و ارسال کار تولید در گام‌های بعدی فعال می‌شوند.</Notice>}

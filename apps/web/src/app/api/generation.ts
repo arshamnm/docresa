@@ -1,23 +1,9 @@
-export type GenerationBinding = { variableId: string; source: "column"; columnId: string } | { variableId: string; source: "default" };
-export type GenerationValidationRequest = {
-  documentRevisionId: string;
-  datasetRevisionId: string;
-  rowSelection: { kind: "all" } | { kind: "indices"; indices: number[] };
-  bindings: GenerationBinding[];
-  output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null };
-  acknowledgedWarningCodes: string[];
-};
-export type GenerationValidation = {
-  canGenerate: boolean;
-  selectedRows: number;
-  validRows: number;
-  errorCount: number;
-  warningCodes: string[];
-  diagnostics: Array<{ code: string; rowIndex: number | null; variableId: string | null; columnId: string | null }>;
-  diagnosticsTruncated: boolean;
-  aggregateCounts: Array<{ code: string; count: number }>;
-  layoutValidation: "previewed_rows_only";
-};
+import type { components } from "../../api/generated";
+import { csrfFetch } from "../../api/csrf";
+
+export type GenerationBinding = components["schemas"]["GenerationBindingV1"];
+export type GenerationValidationRequest = components["schemas"]["GenerationRequestV1"];
+export type GenerationValidation = components["schemas"]["GenerationValidationResponse"];
 
 export async function validateGeneration(request: GenerationValidationRequest): Promise<GenerationValidation> {
   const response = await csrfFetch("/api/v1/generation/validate", {
@@ -27,5 +13,3 @@ export async function validateGeneration(request: GenerationValidationRequest): 
   if (!response.ok) throw new Error("اعتبارسنجی تنظیمات تولید انجام نشد.");
   return await response.json() as GenerationValidation;
 }
-import { csrfFetch } from "../../api/csrf";
-
