@@ -82,6 +82,16 @@ jobs:
         env:
           EF_MIGRATION_NAME: ${{ inputs.ef_migration_name }}
         run: dotnet ef migrations add "$EF_MIGRATION_NAME" --project backend/src/Docresa.Infrastructure/Docresa.Infrastructure.csproj --startup-project backend/src/Docresa.Api/Docresa.Api.csproj --configuration Release --output-dir Persistence/Migrations --no-build
+      - name: Print generated migration candidate
+        if: inputs.generate_ef_migration
+        shell: bash
+        run: |
+          for file in backend/src/Docresa.Infrastructure/Persistence/Migrations/*_Datasets.cs backend/src/Docresa.Infrastructure/Persistence/Migrations/*_Datasets.Designer.cs; do
+            echo "--- $file"
+            cat "$file"
+          done
+          echo "--- snapshot diff"
+          git diff -- backend/src/Docresa.Infrastructure/Persistence/Migrations/DocresaDbContextModelSnapshot.cs
       - name: Apply explicit EF migration
         run: pnpm db:migrate
       - name: Start API, Worker and web services
