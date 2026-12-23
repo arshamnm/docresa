@@ -92,7 +92,6 @@ public sealed class AccountPurgeService(
                 await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
                 var import = await database.DesignImports.FromSqlInterpolated($"SELECT * FROM \"DesignImport\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.DesignImportId} FOR UPDATE")
                     .SingleOrDefaultAsync(cancellationToken);
-                var now = DateTimeOffset.UtcNow;
                 if (import is not null && import.ExpiresAt > now
                     && (import.State == "queued" || import.State == "running" && import.LeaseExpiresAt > now)) continue;
                 var asset = await database.Assets.FromSqlInterpolated($"SELECT * FROM \"Asset\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.Id} FOR UPDATE")
