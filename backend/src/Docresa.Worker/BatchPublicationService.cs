@@ -87,15 +87,24 @@ public sealed class BatchPublicationService(DocresaDbContext database, IPrivateF
             var actualBytes = artifact?.ByteSize ?? 0;
             if (actualBytes > batch.ReservedBytes || usage.ReservedBytes < batch.ReservedBytes)
                 throw new InvalidOperationException("Batch quota reservation is inconsistent.");
+            if (batch.CancelRequestedAt is not null)
+                await database.BatchItems.Where(item => item.OwnerId == lease.OwnerId && item.BatchId == lease.BatchId
+                        && (item.Status == "pending" || item.Status == "running"))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, "canceled")
+                        .SetProperty(item => item.UpdatedAt, DateTimeOffset.UtcNow), cancellationToken);
+            var finalItems = await database.BatchItems.AsNoTracking().Where(item => item.OwnerId == lease.OwnerId && item.BatchId == lease.BatchId)
+                .ToListAsync(cancellationToken);
             usage.ReservedBytes -= batch.ReservedBytes;
             usage.UsedBytes = checked(usage.UsedBytes + actualBytes);
             usage.Version++;
             usage.UpdatedAt = DateTimeOffset.UtcNow;
-            batch.SucceededCount = successes.Length;
-            batch.FailedCount = items.Count(item => item.Status == "failed");
-            batch.CanceledCount = items.Count(item => item.Status == "canceled");
-            batch.Status = successes.Length == 0 ? "failed" : successes.Length == items.Count ? "completed" : "partially_completed";
-            batch.TerminalErrorCode = successes.Length == 0 ? "no_items_succeeded" : null;
+            batch.SucceededCount = finalItems.Count(item => item.Status == "succeeded");
+            batch.FailedCount = finalItems.Count(item => item.Status == "failed");
+            batch.CanceledCount = finalItems.Count(item => item.Status == "canceled");
+            batch.Status = batch.CancelRequestedAt is not null
+                ? batch.SucceededCount == 0 ? "canceled" : "partially_completed"
+                : batch.SucceededCount == 0 ? "failed" : batch.SucceededCount == finalItems.Count ? "completed" : "partially_completed";
+            batch.TerminalErrorCode = batch.SucceededCount == 0 && batch.CancelRequestedAt is null ? "no_items_succeeded" : null;
             batch.ReservedBytes = 0;
             batch.LeaseToken = null;
             batch.LeaseOwner = null;

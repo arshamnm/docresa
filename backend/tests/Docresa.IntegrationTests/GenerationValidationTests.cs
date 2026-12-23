@@ -228,6 +228,35 @@ public sealed class GenerationValidationTests
             Assert.Equal(HttpStatusCode.OK, loginOther.StatusCode);
         using var crossOwnerDownload = await otherClient.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
         Assert.Equal(HttpStatusCode.NotFound, crossOwnerDownload.StatusCode);
+
+        using var secondSubmission = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D"));
+        Assert.Equal(HttpStatusCode.Accepted, secondSubmission.StatusCode);
+        var secondBatch = await secondSubmission.Content.ReadFromJsonAsync<BatchSubmissionResponse>();
+        Assert.NotNull(secondBatch);
+        using (var status = await client.GetAsync($"/api/v1/batches/{secondBatch.Id:D}"))
+        {
+            Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+            var snapshot = await status.Content.ReadFromJsonAsync<BatchStatusResponse>();
+            Assert.Equal("queued", snapshot?.Status);
+            Assert.Equal(1, snapshot?.PendingCount);
+        }
+        using (var canceled = await SendAsync(client, $"/api/v1/batches/{secondBatch.Id:D}/cancel", new { }, csrf))
+        {
+            Assert.Equal(HttpStatusCode.OK, canceled.StatusCode);
+            var snapshot = await canceled.Content.ReadFromJsonAsync<BatchStatusResponse>();
+            Assert.Equal("canceled", snapshot?.Status);
+            Assert.Equal(1, snapshot?.CanceledCount);
+        }
+        Assert.Equal(0, (await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
+        using (var itemList = await client.GetAsync($"/api/v1/batches/{secondBatch.Id:D}/items"))
+        {
+            Assert.Equal(HttpStatusCode.OK, itemList.StatusCode);
+            var canceledItems = await itemList.Content.ReadFromJsonAsync<BatchItemResponse[]>();
+            Assert.Equal("canceled", Assert.Single(canceledItems!).Status);
+        }
+        using var batchList = await client.GetAsync("/api/v1/batches?limit=10");
+        Assert.Equal(HttpStatusCode.OK, batchList.StatusCode);
+        Assert.Contains((await batchList.Content.ReadFromJsonAsync<BatchStatusResponse[]>())!, row => row.Id == secondBatch.Id);
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new

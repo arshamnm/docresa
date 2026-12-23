@@ -5,6 +5,10 @@ namespace Docresa.Infrastructure.Persistence;
 /// <summary>Batch-specific atomic claims and lease-token fencing. Kept separate from import transitions.</summary>
 public sealed class BatchLeaseService(DocresaDbContext database)
 {
+    public Task<bool> IsCancellationRequestedAsync(Guid batchId, Guid leaseToken, CancellationToken cancellationToken) =>
+        database.Batches.AsNoTracking().AnyAsync(batch => batch.Id == batchId && batch.Status == "running"
+            && batch.LeaseToken == leaseToken && batch.CancelRequestedAt != null, cancellationToken);
+
     public async Task<BatchLease?> ClaimNextAsync(string workerId, string rendererReleaseId, string fontReleaseId,
         TimeSpan duration, CancellationToken cancellationToken)
     {

@@ -87,6 +87,12 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
             if (!await new BatchPublicationService(database, files, options).PublishAsync(lease, work.Token))
                 throw new OperationCanceledException("Batch lease was lost before publication.", work.Token);
         }
+        catch (OperationCanceledException)
+        {
+            if (stoppingToken.IsCancellationRequested
+                || !await leases.IsCancellationRequestedAsync(lease.BatchId, lease.LeaseToken, CancellationToken.None)) throw;
+            await new BatchPublicationService(database, files, options).PublishAsync(lease, CancellationToken.None);
+        }
         finally
         {
             leaseLost.Cancel();
@@ -193,7 +199,8 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
         try
         {
             while (await timer.WaitForNextTickAsync(stoppingToken))
-                if (!await leases.RenewAsync(lease.BatchId, lease.LeaseToken, TimeSpan.FromSeconds(60), stoppingToken))
+                if (await leases.IsCancellationRequestedAsync(lease.BatchId, lease.LeaseToken, stoppingToken)
+                    || !await leases.RenewAsync(lease.BatchId, lease.LeaseToken, TimeSpan.FromSeconds(60), stoppingToken))
                 { leaseLost.Cancel(); return; }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
