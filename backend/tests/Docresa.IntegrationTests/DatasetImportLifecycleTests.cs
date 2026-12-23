@@ -135,9 +135,9 @@ public sealed class DatasetImportLifecycleTests
         using (var fixture = SpreadsheetDocument.Open(fixtureStream, false))
         using (var reader = OpenXmlReader.Create(fixture.WorkbookPart!.WorksheetParts.First()))
         {
-            var rowsRead = 0;
-            while (reader.Read()) if (reader.ElementType == typeof(Row)) { rowsRead++; _ = reader.LoadCurrentElement(); }
-            Assert.Equal(2, rowsRead);
+            var rowCellCounts = new List<int>();
+            while (reader.Read()) if (reader.ElementType == typeof(Row)) rowCellCounts.Add((reader.LoadCurrentElement() as Row)?.Elements<Cell>().Count() ?? -1);
+            Assert.Equal(new[] { 5, 5 }, rowCellCounts);
         }
         var uploaded = await Upload(workbookBytes, "workbook.xlsx");
         Assert.Equal(HttpStatusCode.Created, uploaded.Status);
@@ -149,7 +149,9 @@ public sealed class DatasetImportLifecycleTests
         Assert.Equal(HttpStatusCode.OK, parsed.StatusCode);
         using var previewResponse = await client.GetAsync($"/api/v1/dataset-imports/{import.Id}/preview");
         using var preview = JsonDocument.Parse(await previewResponse.Content.ReadAsStringAsync());
-        var row = preview.RootElement.GetProperty("rows")[0];
+        var parsedRows = preview.RootElement.GetProperty("rows");
+        Assert.True(parsedRows.GetArrayLength() > 0, preview.RootElement.ToString());
+        var row = parsedRows[0];
         Assert.Equal("00017", row[0].GetString());
         Assert.Equal("00123", row[1].GetString());
         Assert.Equal("125000", row[2].GetString());
