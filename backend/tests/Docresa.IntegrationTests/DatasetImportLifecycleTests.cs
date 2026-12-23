@@ -130,7 +130,16 @@ public sealed class DatasetImportLifecycleTests
             return (response.StatusCode, response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<DatasetImportResponse>() : null);
         }
 
-        var uploaded = await Upload(BuildXlsx(false), "workbook.xlsx");
+        var workbookBytes = BuildXlsx(false);
+        using (var fixtureStream = new MemoryStream(workbookBytes))
+        using (var fixture = SpreadsheetDocument.Open(fixtureStream, false))
+        using (var reader = OpenXmlReader.Create(fixture.WorkbookPart!.WorksheetParts.First()))
+        {
+            var rowsRead = 0;
+            while (reader.Read()) if (reader.ElementType == typeof(Row)) { rowsRead++; _ = reader.LoadCurrentElement(); }
+            Assert.Equal(2, rowsRead);
+        }
+        var uploaded = await Upload(workbookBytes, "workbook.xlsx");
         Assert.Equal(HttpStatusCode.Created, uploaded.Status);
         var import = Assert.IsType<DatasetImportResponse>(uploaded.Body);
         Assert.Equal(2, import.Worksheets.GetArrayLength());
