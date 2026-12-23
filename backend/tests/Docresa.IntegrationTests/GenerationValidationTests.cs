@@ -228,6 +228,19 @@ public sealed class GenerationValidationTests
             Assert.Equal(HttpStatusCode.OK, loginOther.StatusCode);
         using var crossOwnerDownload = await otherClient.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
         Assert.Equal(HttpStatusCode.NotFound, crossOwnerDownload.StatusCode);
+        using (var rerunSetup = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/rerun-setup"))
+        {
+            Assert.Equal(HttpStatusCode.OK, rerunSetup.StatusCode);
+            var setup = await rerunSetup.Content.ReadFromJsonAsync<BatchRerunSetupResponse>();
+            Assert.Equal(createdBatch.DocumentRevisionId, setup?.DocumentRevisionId);
+            Assert.Equal(createdBatch.DatasetRevisionId, setup?.DatasetRevisionId);
+            Assert.Equal(new[] { 0 }, setup?.SelectedRows);
+            Assert.Equal("pdf", setup?.Output.Format);
+        }
+        artifact.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        await database.SaveChangesAsync();
+        using (var expiredDownload = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact"))
+            Assert.Equal(HttpStatusCode.Gone, expiredDownload.StatusCode);
 
         using var secondSubmission = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D"));
         Assert.Equal(HttpStatusCode.Accepted, secondSubmission.StatusCode);
@@ -257,6 +270,33 @@ public sealed class GenerationValidationTests
         using var batchList = await client.GetAsync("/api/v1/batches?limit=10");
         Assert.Equal(HttpStatusCode.OK, batchList.StatusCode);
         Assert.Contains((await batchList.Content.ReadFromJsonAsync<BatchStatusResponse[]>())!, row => row.Id == secondBatch.Id);
+
+        using var thirdSubmission = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D"));
+        var thirdBatch = await thirdSubmission.Content.ReadFromJsonAsync<BatchSubmissionResponse>();
+        Assert.NotNull(thirdBatch);
+        BatchLease runningLease;
+        using (var claimScope = factory.Services.CreateScope())
+        {
+            var claimDb = claimScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            runningLease = (await new BatchLeaseService(claimDb).ClaimNextAsync("integration-worker-cancel", "renderer-v1",
+                "docresa-fonts-1", TimeSpan.FromSeconds(60), CancellationToken.None))!;
+            Assert.Equal(thirdBatch.Id, runningLease.BatchId);
+        }
+        using (var cancellation = await SendAsync(client, $"/api/v1/batches/{thirdBatch.Id:D}/cancel", new { }, csrf))
+        {
+            Assert.Equal(HttpStatusCode.OK, cancellation.StatusCode);
+            Assert.True((await cancellation.Content.ReadFromJsonAsync<BatchStatusResponse>())?.CancellationRequested);
+        }
+        using (var finalizeScope = factory.Services.CreateScope())
+        {
+            var finalizeDb = finalizeScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            var finalizeFiles = finalizeScope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
+            var configured = finalizeScope.ServiceProvider.GetRequiredService<DocresaOptions>();
+            Assert.True(await new WorkerBatchPublicationService(finalizeDb, finalizeFiles, configured)
+                .PublishAsync(runningLease, CancellationToken.None));
+            Assert.Equal("canceled", (await finalizeDb.Batches.SingleAsync(row => row.Id == thirdBatch.Id)).Status);
+            Assert.Equal(0, (await finalizeDb.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
+        }
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new

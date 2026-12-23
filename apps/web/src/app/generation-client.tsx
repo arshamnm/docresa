@@ -138,6 +138,26 @@ export function GenerationSetupPage() {
   const [validation, setValidation] = useState<GenerationValidation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [rerunSetup, setRerunSetup] = useState<{
+    batchId: string; documentId: string; documentRevisionId: string; datasetId: string; datasetRevisionId: string;
+    selectedRows: number[]; bindings: GenerationBinding[]; output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null };
+  } | null>(null);
+
+  useEffect(() => {
+    const batchId = new URLSearchParams(window.location.search).get("rerunBatchId");
+    if (!batchId) return;
+    let current = true;
+    void fetch(`/api/v1/batches/${encodeURIComponent(batchId)}/rerun-setup`, { credentials: "include", cache: "no-store" })
+      .then(async response => { if (!response.ok) throw new Error("نسخه‌های ذخیره‌شده برای تنظیم اجرای تازه در دسترس نیستند."); return await response.json() as NonNullable<typeof rerunSetup>; })
+      .then(setup => {
+        if (!current) return;
+        setRerunSetup(setup); setDocumentId(setup.documentId); setDatasetId(setup.datasetId);
+        setAllRows(false); setSelectedRows(new Set(setup.selectedRows)); setFormat(setup.output.format);
+        setDpi(setup.output.dpi ?? 150); setJpegBackground(setup.output.jpegBackground ?? "#FFFFFF");
+        setFilenameColumnId(setup.output.filenameColumnId ?? "");
+      }).catch(reason => { if (current) setError(reason instanceof Error ? reason.message : "تنظیم اجرای تازه بارگیری نشد."); });
+    return () => { current = false; };
+  }, []);
 
   useEffect(() => {
     void Promise.all([
@@ -153,26 +173,48 @@ export function GenerationSetupPage() {
   useEffect(() => {
     let current = true;
     setDocument(null); setDataset(null); setValidation(null); setMappings({});
-    if (documentId) void loadDocument(documentId).then(value => { if (current) setDocument(value); }).catch(() => { if (current) setError("سند انتخاب‌شده بارگیری نشد."); });
+    if (documentId) void (async () => {
+      const value = await loadDocument(documentId);
+      if (rerunSetup?.documentId === documentId) {
+        const revisionResponse = await fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/revisions/${encodeURIComponent(rerunSetup.documentRevisionId)}`, { credentials: "include", cache: "no-store" });
+        if (!revisionResponse.ok) throw new Error();
+        const revision = await revisionResponse.json() as { id: string; design: DocresaDocumentV1 };
+        value.currentRevisionId = revision.id; value.design = revision.design;
+      }
+      if (current) setDocument(value);
+    })().catch(() => { if (current) setError("سند انتخاب‌شده بارگیری نشد."); });
     if (datasetId) void loadDataset(datasetId).then(value => {
       if (!current) return;
-      setDataset(value);
-      setSelectedRows(new Set());
-      setFilenameColumnId("");
+      if (rerunSetup?.datasetId === datasetId) {
+        void fetch(`/api/v1/datasets/${encodeURIComponent(datasetId)}/revisions/${encodeURIComponent(rerunSetup.datasetRevisionId)}`, { credentials: "include", cache: "no-store" })
+          .then(async response => { if (!response.ok) throw new Error(); return await response.json() as { id: string; data: DatasetDocument["data"] }; })
+          .then(revision => { if (current) setDataset({ ...value, currentRevisionId: revision.id, data: revision.data }); })
+          .catch(() => { if (current) setError("نسخهٔ مجموعه‌داده برای اجرای تازه بارگیری نشد."); });
+      } else { setDataset(value); setSelectedRows(new Set()); setFilenameColumnId(""); }
     }).catch(() => { if (current) setError("مجموعه‌دادهٔ انتخاب‌شده بارگیری نشد."); });
     return () => { current = false; };
-  }, [documentId, datasetId]);
+  }, [documentId, datasetId, rerunSetup]);
 
   const variables = useMemo(() => document ? referencedVariables(document.design) : [], [document]);
 
   useEffect(() => {
     if (!dataset || variables.length === 0) return;
+    if (rerunSetup?.documentId === documentId && rerunSetup.datasetId === datasetId) {
+      const saved = new Map(rerunSetup.bindings.map(binding => [binding.variableId, binding]));
+      setMappings(Object.fromEntries(variables.map(variable => {
+        const binding = saved.get(variable.id);
+        return [variable.id, binding?.source === "column" && binding.columnId
+          ? { source: "column", columnId: binding.columnId, confirmed: true }
+          : { source: "default", columnId: null, confirmed: true }];
+      })));
+      return;
+    }
     setMappings(Object.fromEntries(variables.map(variable => {
       const columnId = suggest(variable, dataset);
       return [variable.id, columnId ? { source: "column", columnId, confirmed: false } :
         { source: "default", columnId: null, confirmed: false }];
     })));
-  }, [dataset, variables]);
+  }, [dataset, variables, rerunSetup, documentId, datasetId]);
 
   function updateMapping(variableId: string, next: Mapping) {
     setMappings(current => ({ ...current, [variableId]: next })); setValidation(null);
@@ -206,7 +248,7 @@ export function GenerationSetupPage() {
   }
 
   return <>
-    <Heading title="تنظیم تولید" description="نسخه‌های ذخیره‌شده را انتخاب کنید، اتصال ستون‌ها را تأیید کنید و همهٔ ردیف‌ها را در سرور اعتبارسنجی کنید." />
+    <Heading title="تنظیم تولید" description={rerunSetup ? "تنظیم‌ها از نسخه‌های تغییرناپذیر اجرای پیشین بارگیری شدند؛ پیش از ارسال، ردیف‌ها و خروجی را بررسی کنید." : "نسخه‌های ذخیره‌شده را انتخاب کنید، اتصال ستون‌ها را تأیید کنید و همهٔ ردیف‌ها را در سرور اعتبارسنجی کنید."} />
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
       <section className="generation-section"><h2>سند و مجموعه‌داده</h2><div className="generation-selects">
