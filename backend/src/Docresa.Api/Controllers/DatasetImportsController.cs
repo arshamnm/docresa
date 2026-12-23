@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using CsvHelper;
@@ -544,8 +545,10 @@ public sealed record DatasetImportVersionRequest(long ExpectedVersion);
 public sealed record CommitDatasetImportRequest(long ExpectedVersion, string? Name = null, Guid? DatasetId = null,
     bool ReplaceExisting = false, string? IfMatch = null, Guid? ClientSaveId = null, JsonElement? Data = null);
 public sealed record DatasetImportCommitResponse(Guid DatasetId, Guid RevisionId, long ImportVersion);
-public sealed record DatasetWorksheetDescriptor(string Name, bool Hidden);
-public sealed record DatasetImportDiagnostic(string Code, string Severity, int? FileRow);
-public sealed record DatasetImportReport(IReadOnlyList<DatasetImportDiagnostic> Entries);
+public sealed record DatasetWorksheetDescriptor([property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("hidden")] bool Hidden);
+public sealed record DatasetImportDiagnostic([property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("severity")] string Severity, [property: JsonPropertyName("fileRow")] int? FileRow);
+public sealed record DatasetImportReport([property: JsonPropertyName("entries")] IReadOnlyList<DatasetImportDiagnostic> Entries);
 public sealed record DatasetImportResponse(Guid Id, string FileName, string State, long Version, DateTimeOffset ExpiresAt,
     JsonElement Worksheets, JsonElement Report, Guid? DatasetId, Guid? RevisionId);
