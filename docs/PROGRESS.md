@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Continue 1G/G05: implement queued/running cancellation, partial/all-failed behavior, polling/status/items UI, expiry and explicit rerun setup. Verify implementation through hosted Full Verify and commit/push the checkpoint; keep gate checks `not_run`.
+Continue 1G/G05: rerun Full Verify on synchronized batch status/cancellation contracts, then complete expiry and rerun snapshot setup. Keep gate checks `not_run`.
 
 ## Phase 1 final acceptance
 
