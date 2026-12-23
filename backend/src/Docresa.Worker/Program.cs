@@ -1,6 +1,7 @@
 using Docresa.Infrastructure.Configuration;
 using Docresa.Infrastructure.Persistence;
 using Docresa.Infrastructure.Storage;
+using Docresa.Worker;
 using Docresa.Worker.Rendering;
 
 var builder = Host.CreateApplicationBuilder(args);
