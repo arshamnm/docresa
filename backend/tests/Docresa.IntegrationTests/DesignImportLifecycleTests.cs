@@ -116,6 +116,51 @@ public sealed class DesignImportLifecycleTests
     }
 
     [Fact]
+    public async Task Worker_sanitizes_supported_svg_into_an_acknowledgeable_vector_fallback()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"svg-import-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var svg = Encoding.UTF8.GetBytes("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"><rect x=\"1\" y=\"1\" width=\"18\" height=\"8\" fill=\"#336699\"/></svg>");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/design-imports/upload?format=svg") { Content = new ByteArrayContent(svg) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AddSecurity(request, csrf);
+        using var upload = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+        var session = await upload.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(45);
+        while (session.State is "queued" or "running" && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+            using var status = await client.GetAsync($"/api/v1/design-imports/{session.Id}");
+            session = await status.Content.ReadFromJsonAsync<DesignImportResponse>();
+            Assert.NotNull(session);
+        }
+        Assert.Equal("needs_review", session.State);
+        Assert.Contains("svg_sanitized_vector_fallback", session.ReportJson, StringComparison.Ordinal);
+        using var preview = await client.GetAsync($"/api/v1/design-imports/{session.Id}/preview");
+        using var draft = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        var assetId = draft.RootElement.GetProperty("elements")[0].GetProperty("assetId").GetGuid();
+        using var asset = await client.GetAsync($"/api/v1/assets/{assetId}");
+        Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+        Assert.Equal("image/svg+xml", asset.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
     public async Task Import_session_is_owned_versioned_fenced_and_commits_once()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

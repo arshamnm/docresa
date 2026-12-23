@@ -11,7 +11,7 @@ namespace Docresa.Worker;
 
 /// <summary>Consumes supported design-import sessions; all image normalization runs in the bounded Node child process.</summary>
 public sealed class DesignImportQueueService(IServiceScopeFactory scopes, WorkerIdentity identity, DocresaOptions options,
-    IPrivateFileStore files, ILogger<DesignImportQueueService> logger) : BackgroundService
+    IPrivateFileStore files, SvgAssetSanitizer svgSanitizer, ILogger<DesignImportQueueService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -50,6 +50,21 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 .Select(asset => asset.StorageKey).SingleAsync(cancellationToken))), cancellationToken);
             var maximumArchiveBytes = checked(options.Limits.DesignUploadMiB * 1024 * 1024);
             var sourceBytes = await ReadBoundedAsync(source, maximumArchiveBytes, cancellationToken);
+            if (lease.Format == "svg")
+            {
+                var sanitized = svgSanitizer.Sanitize(sourceBytes, options.Limits.MaxElements, options.Limits.MaxGroupDepth);
+                var assetId = Guid.NewGuid();
+                await using var vectorStream = new MemoryStream(sanitized.Bytes, writable: false);
+                var vectorKey = await files.StageAsync(vectorStream, PrivateStorageArea.Staging, lease.OwnerId, assetId,
+                    maximumArchiveBytes, cancellationToken);
+                var vectorAsset = (vectorKey, sanitized.Width, sanitized.Height, (long)sanitized.Bytes.Length);
+                await PromoteAsync(database, lease.OwnerId, assetId, vectorAsset, promoted, cancellationToken, "image/svg+xml");
+                var rasterDraft = RasterDocumentDraftBuilder.Build(sanitized.Width, sanitized.Height, assetId, "SVG vector fallback");
+                var report = "{\"entries\":[{\"id\":\"svg-vector-fallback\",\"code\":\"svg_sanitized_vector_fallback\",\"severity\":\"warning\",\"result\":\"approximated\",\"message\":\"The document was imported as a sanitized bounded SVG image.\",\"sourcePath\":null,\"affectedElementIds\":[]}]}";
+                if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, rasterDraft.DraftJson, report, null, cancellationToken))
+                    await RemoveAssetsAsync(database, lease.OwnerId, promoted, CancellationToken.None);
+                return;
+            }
             if (lease.Format == "psd")
             {
                 await ImportPsdAsync(database, leases, lease, sourceBytes, promoted, cancellationToken);
@@ -101,9 +116,10 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
-            var code = exception.Message == "import_storage_quota_exceeded" ? "storage_quota_exceeded"
+            var code = exception is SvgTextRequiresOutlineException ? "svg_text_requires_outline"
+                : exception.Message == "import_storage_quota_exceeded" ? "storage_quota_exceeded"
                 : lease.Format == "ora" ? "invalid_ora" : lease.Format == "psd" ? "invalid_psd" : "invalid_image";
-            var reportCode = lease.Format == "ora" ? "invalid_ora" : lease.Format == "psd" ? "invalid_psd" : "invalid_image";
+            var reportCode = code;
             await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, null,
                 $"{{\"entries\":[{{\"id\":\"import-blocked\",\"code\":\"{reportCode}\",\"severity\":\"blocking\",\"result\":\"rejected\",\"message\":\"The source file could not be imported within the supported limits.\",\"sourcePath\":null,\"affectedElementIds\":[]}}]}}",
                 code, cancellationToken);
@@ -197,7 +213,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
 
     private async Task<DesignImportLease?> ClaimNextSupportedAsync(DesignImportLeaseService leases, CancellationToken cancellationToken)
     {
-        foreach (var format in new[] { "ora", "png", "jpeg", "psd" })
+        foreach (var format in new[] { "ora", "png", "jpeg", "svg", "psd" })
         {
             var lease = await leases.ClaimNextAsync(identity.WorkerId, TimeSpan.FromMinutes(10), cancellationToken, format);
             if (lease is not null) return lease;
@@ -220,7 +236,8 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
 
     private async Task PromoteAsync(DocresaDbContext database, Guid ownerId, Guid assetId,
         (PrivateFileKey Key, int Width, int Height, long Bytes) normalized,
-        List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken)
+        List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken,
+        string mediaType = "image/png")
     {
         PrivateFileKey? promotedKey = null;
         try
@@ -232,7 +249,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 throw new InvalidDataException("import_storage_quota_exceeded");
             promotedKey = await files.PromoteAsync(normalized.Key, PrivateStorageArea.Assets, cancellationToken);
             database.Assets.Add(new Asset { Id = assetId, OwnerId = ownerId, StorageKey = promotedKey.Value.Value,
-                MediaType = "image/png", ByteSize = normalized.Bytes, Checksum = await ChecksumAsync(promotedKey.Value, cancellationToken),
+                MediaType = mediaType, ByteSize = normalized.Bytes, Checksum = await ChecksumAsync(promotedKey.Value, cancellationToken),
                 Width = normalized.Width, Height = normalized.Height, State = "ready", CreatedAt = DateTimeOffset.UtcNow });
             usage.UsedBytes += normalized.Bytes; usage.Version++; usage.UpdatedAt = DateTimeOffset.UtcNow;
             await database.SaveChangesAsync(cancellationToken);

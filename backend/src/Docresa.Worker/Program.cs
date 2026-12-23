@@ -7,6 +7,7 @@ using Docresa.Worker.Rendering;
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDocresaConfiguration();
 builder.Services.AddSingleton<WorkerRenderCapture>();
+builder.Services.AddSingleton<SvgAssetSanitizer>();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
 builder.Services.AddDocresaPersistence(configuration.Database.ConnectionString);
 if (!string.IsNullOrWhiteSpace(configuration.Storage.RootPath)
