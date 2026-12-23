@@ -59,7 +59,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             DatasetInspection inspection;
             try { inspection = Inspect(bytes, extension); }
             catch (DocresaApiException) { throw; }
-            catch (Exception exception) when (exception is DecoderFallbackException or FormatException or InvalidDataException or CsvHelperException)
+            catch (Exception exception) when (exception is DecoderFallbackException or FormatException or InvalidDataException or CsvFormatException)
             { throw new DocresaApiException(422, "invalid_dataset_file", "ساختار فایل CSV معتبر نیست یا رمزگذاری آن پشتیبانی نمی‌شود."); }
             var now = DateTimeOffset.UtcNow;
             var checksum = Convert.ToHexStringLower(SHA256.HashData(bytes));
@@ -127,7 +127,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
             if (delimiter is not ("," or ";" or "\t")) throw new DocresaApiException(422, "delimiter_required", "جداکنندهٔ CSV را انتخاب کنید.");
             try { parsed = ParseCsv(bytes, delimiter); }
             catch (DocresaApiException) { throw; }
-            catch (Exception exception) when (exception is FormatException or CsvHelperException)
+            catch (Exception exception) when (exception is FormatException or CsvFormatException)
             { throw new DocresaApiException(422, "invalid_csv", "ساختار نقل‌قول‌ها در فایل CSV معتبر نیست."); }
             row.SelectedDelimiter = delimiter;
         }
@@ -299,7 +299,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                     var widths = records.Where(record => record.Length > 1).Select(record => record.Length).Distinct().ToArray();
                     if (widths.Length == 1) candidates.Add((delimiter, widths[0]));
                 }
-                catch (Exception exception) when (exception is CsvHelperException or FormatException) { }
+                catch (Exception exception) when (exception is CsvFormatException or FormatException) { }
             }
             (string Delimiter, int Count)[] best = candidates.Count == 0 ? [] : candidates.Where(item => item.Count == candidates.Max(candidate => candidate.Count)).ToArray();
             var selected = best.Length == 1 && best[0].Count > 1 ? best[0].Delimiter : null;
@@ -364,16 +364,18 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
 
     private static List<string[]> ReadCsv(byte[] bytes, string delimiter, int limit)
     {
-        using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: false);
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        using var csv = CsvReader.Create(bytes, new CsvReaderOptions
         {
-            Delimiter = delimiter, HasHeaderRecord = false, BadDataFound = _ => throw new FormatException("Invalid CSV quoting."),
-            MissingFieldFound = null, DetectColumnCountChanges = false, TrimOptions = TrimOptions.None, IgnoreBlankLines = false
+            Separator = delimiter[0], HasHeader = false, MalformedData = CsvMalformedDataHandling.Throw,
+            SkipEmptyLines = false, AllowLineBreaksInQuotes = true, TrimWhitespace = false, TrackLineNumbers = true,
+            IncludeValuesInExceptions = false, MaxRecordSize = MaxImportBytes
         });
         var records = new List<string[]>();
         while (csv.Read())
         {
-            records.Add(csv.Parser.Record?.ToArray() ?? []);
+            var record = new string[csv.FieldCount];
+            for (var index = 0; index < record.Length; index++) record[index] = csv.GetString(index);
+            records.Add(record);
             if (records.Count > limit) break;
         }
         return records;
@@ -402,12 +404,12 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 if (column is < 0 or >= MaxColumns) throw TooLarge();
                 if (!string.IsNullOrEmpty(cell.CellFormula?.Text))
                     throw new DocresaApiException(422, "formula_not_supported", "فرمول‌های صفحه‌گسترده پشتیبانی نمی‌شوند؛ مقدارها را جای‌گذاری کنید.");
-                var value = cell.DataType?.Value switch
+                var value = cell.DataType?.Value.ToString() switch
                 {
-                    CellValues.SharedString => SharedValue(cell.CellValue?.Text, sharedStrings),
-                    CellValues.InlineString => cell.InlineString?.InnerText ?? string.Empty,
-                    CellValues.Boolean => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
-                    CellValues.Error => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
+                    "SharedString" => SharedValue(cell.CellValue?.Text, sharedStrings),
+                    "InlineString" => cell.InlineString?.InnerText ?? string.Empty,
+                    "Boolean" => cell.CellValue?.Text == "1" ? "TRUE" : "FALSE",
+                    "Error" => throw new DocresaApiException(422, "cell_error", "سلول دارای خطای صفحه‌گسترده است."),
                     _ => cell.CellValue?.Text ?? string.Empty
                 };
                 cells[column] = value;
