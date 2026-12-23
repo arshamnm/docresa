@@ -100,6 +100,26 @@ public sealed class OraArchiveReaderTests
         Assert.Equal("unsupported_blend_mode", report.RootElement.GetProperty("entries")[0].GetProperty("code").GetString());
     }
 
+    [Fact]
+    public void Maps_psd_manifest_groups_text_and_normalized_raster_assets()
+    {
+        using var manifest = JsonDocument.Parse("""
+            {"width":120,"height":90,"layers":[{"kind":"group","name":"Group","visible":true,"opacity":1,"left":0,"top":0,"children":[{"kind":"raster","name":"Photo","visible":true,"opacity":0.8,"left":3,"top":4,"width":24,"height":18,"blendMode":"multiply","fileName":"layer-00001.png"},{"kind":"text","name":"Title","visible":true,"opacity":1,"left":5,"top":6,"element":{"kind":"text","id":"00000000-0000-0000-0000-000000000123","width":40,"height":20,"transform":[1,0,0,1,5,6],"segments":[{"kind":"literal","text":"Hello"}],"fontId":"noto-sans","fontSize":16,"fontWeight":400,"color":"#000000","alignment":"start","direction":"ltr","lineHeight":1.2,"wrap":"none","overflow":"clip"}}]}],"report":[{"code":"font_substitution","severity":"warning"}]}
+            """);
+        var assetId = Guid.NewGuid();
+
+        var result = PsdDocumentDraftBuilder.Build(manifest.RootElement, fileName => fileName == "layer-00001.png" ? assetId : Guid.Empty);
+
+        using var draft = JsonDocument.Parse(result.DraftJson);
+        var group = draft.RootElement.GetProperty("elements")[0];
+        Assert.Equal("group", group.GetProperty("kind").GetString());
+        Assert.Equal(assetId, group.GetProperty("children")[0].GetProperty("assetId").GetGuid());
+        Assert.Equal("text", group.GetProperty("children")[1].GetProperty("kind").GetString());
+        using var report = JsonDocument.Parse(result.ReportJson);
+        Assert.Contains(report.RootElement.GetProperty("entries").EnumerateArray(), entry => entry.GetProperty("code").GetString() == "unsupported_blend_mode");
+        Assert.Contains(report.RootElement.GetProperty("entries").EnumerateArray(), entry => entry.GetProperty("code").GetString() == "font_substitution");
+    }
+
     private static byte[] BuildOra(string xml, bool includeMerged = false)
     {
         using var output = new MemoryStream();

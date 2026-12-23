@@ -50,6 +50,11 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 .Select(asset => asset.StorageKey).SingleAsync(cancellationToken))), cancellationToken);
             var maximumArchiveBytes = checked(options.Limits.DesignUploadMiB * 1024 * 1024);
             var sourceBytes = await ReadBoundedAsync(source, maximumArchiveBytes, cancellationToken);
+            if (lease.Format == "psd")
+            {
+                await ImportPsdAsync(database, leases, lease, sourceBytes, promoted, cancellationToken);
+                return;
+            }
             if (lease.Format is "png" or "jpeg")
             {
                 var assetId = Guid.NewGuid();
@@ -57,8 +62,8 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
                 try
                 {
                     await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, cancellationToken);
-                    var result = RasterDocumentDraftBuilder.Build(normalized.Width, normalized.Height, assetId);
-                    if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, cancellationToken))
+                    var rasterResult = RasterDocumentDraftBuilder.Build(normalized.Width, normalized.Height, assetId);
+                    if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, rasterResult.DraftJson, rasterResult.ReportJson, null, cancellationToken))
                         await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
                 }
                 catch
@@ -97,8 +102,8 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         {
             await RemoveAssetsAsync(database, lease.OwnerId, promoted, cancellationToken);
             var code = exception.Message == "import_storage_quota_exceeded" ? "storage_quota_exceeded"
-                : lease.Format == "ora" ? "invalid_ora" : "invalid_image";
-            var reportCode = lease.Format == "ora" ? "invalid_ora" : "invalid_image";
+                : lease.Format == "ora" ? "invalid_ora" : lease.Format == "psd" ? "invalid_psd" : "invalid_image";
+            var reportCode = lease.Format == "ora" ? "invalid_ora" : lease.Format == "psd" ? "invalid_psd" : "invalid_image";
             await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, null,
                 $"{{\"entries\":[{{\"id\":\"import-blocked\",\"code\":\"{reportCode}\",\"severity\":\"blocking\",\"result\":\"rejected\",\"message\":\"The source file could not be imported within the supported limits.\",\"sourcePath\":null,\"affectedElementIds\":[]}}]}}",
                 code, cancellationToken);
@@ -106,9 +111,93 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
         }
     }
 
+    private async Task ImportPsdAsync(DocresaDbContext database, DesignImportLeaseService leases, DesignImportLease lease,
+        byte[] sourceBytes, List<(Guid Id, PrivateFileKey Key, long Bytes)> promoted, CancellationToken cancellationToken)
+    {
+        using var temporary = Directory.CreateTempSubdirectory("docresa-psd-");
+        var outputDirectory = Path.Combine(temporary.FullName, "layers");
+        var process = new Process { StartInfo = CreatePsdStartInfo(outputDirectory) };
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            if (!process.Start()) throw new InvalidOperationException("PSD importer did not start.");
+            var outputTask = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var errorTask = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.StandardInput.BaseStream.WriteAsync(sourceBytes, timeout.Token);
+            process.StandardInput.Close();
+            await process.WaitForExitAsync(timeout.Token);
+            var manifestText = await outputTask;
+            _ = await errorTask;
+            if (process.ExitCode != 0) throw new InvalidDataException("invalid_psd");
+            using var manifest = JsonDocument.Parse(manifestText);
+            var assetIds = new Dictionary<string, Guid>(StringComparer.Ordinal);
+            foreach (var fileName in EnumeratePsdRasterFiles(manifest.RootElement.GetProperty("layers")))
+            {
+                if (!await leases.RenewAsync(lease.ImportId, lease.LeaseToken, TimeSpan.FromMinutes(10), timeout.Token))
+                    throw new InvalidOperationException("Import lease was lost.");
+                var path = Path.GetFullPath(Path.Combine(outputDirectory, fileName));
+                if (!path.StartsWith(outputDirectory + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(path))
+                    throw new InvalidDataException("PSD importer output path is invalid.");
+                var assetId = Guid.NewGuid();
+                var normalized = await NormalizeAsync(await File.ReadAllBytesAsync(path, timeout.Token), lease.OwnerId, assetId, timeout.Token);
+                await PromoteAsync(database, lease.OwnerId, assetId, normalized, promoted, timeout.Token);
+                assetIds.Add(fileName, assetId);
+            }
+            var result = PsdDocumentDraftBuilder.Build(manifest.RootElement,
+                fileName => assetIds.GetValueOrDefault(fileName));
+            if (!await leases.CompleteAsync(lease.ImportId, lease.LeaseToken, result.DraftJson, result.ReportJson, null, timeout.Token))
+                await RemoveAssetsAsync(database, lease.OwnerId, promoted, CancellationToken.None);
+        }
+        catch
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+            throw;
+        }
+    }
+
+    private ProcessStartInfo CreatePsdStartInfo(string outputDirectory)
+    {
+        var script = FindPsdScript();
+        var memory = checked((long)Math.Max(8192, options.Limits.MaxDecodedImportMiB * 2) * 1024 * 1024);
+        var start = new ProcessStartInfo { FileName = "prlimit", UseShellExecute = false, RedirectStandardInput = true,
+            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        start.ArgumentList.Add($"--as={memory}"); start.ArgumentList.Add("--cpu=90"); start.ArgumentList.Add("--");
+        start.ArgumentList.Add("node"); start.ArgumentList.Add("--max-old-space-size=256"); start.ArgumentList.Add(script);
+        start.ArgumentList.Add(checked(options.Limits.DesignUploadMiB * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        start.ArgumentList.Add(checked(options.Limits.MaxDecodedImportMiB * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        start.ArgumentList.Add(outputDirectory);
+        return start;
+    }
+
+    private static IEnumerable<string> EnumeratePsdRasterFiles(JsonElement layers)
+    {
+        foreach (var layer in layers.EnumerateArray())
+        {
+            if (layer.GetProperty("kind").GetString() == "group")
+            {
+                foreach (var nested in EnumeratePsdRasterFiles(layer.GetProperty("children"))) yield return nested;
+            }
+            else if (layer.GetProperty("kind").GetString() == "raster")
+                yield return layer.GetProperty("fileName").GetString() ?? throw new InvalidDataException("PSD raster output has no file name.");
+        }
+    }
+
+    private static string FindPsdScript()
+    {
+        var current = Path.GetFullPath(Directory.GetCurrentDirectory());
+        for (var i = 0; i < 8; i++)
+        {
+            var candidate = Path.Combine(current, "packages", "design-importer", "src", "import-psd.mjs");
+            if (File.Exists(candidate)) return candidate;
+            current = Directory.GetParent(current)?.FullName ?? current;
+        }
+        throw new FileNotFoundException("Design importer PSD decoder is missing.");
+    }
+
     private async Task<DesignImportLease?> ClaimNextSupportedAsync(DesignImportLeaseService leases, CancellationToken cancellationToken)
     {
-        foreach (var format in new[] { "ora", "png", "jpeg" })
+        foreach (var format in new[] { "ora", "png", "jpeg", "psd" })
         {
             var lease = await leases.ClaimNextAsync(identity.WorkerId, TimeSpan.FromMinutes(10), cancellationToken, format);
             if (lease is not null) return lease;
