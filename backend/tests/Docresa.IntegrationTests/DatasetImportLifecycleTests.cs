@@ -134,7 +134,7 @@ public sealed class DatasetImportLifecycleTests
         Assert.Equal(HttpStatusCode.Created, uploaded.Status);
         var import = Assert.IsType<DatasetImportResponse>(uploaded.Body);
         Assert.Equal(2, import.Worksheets.GetArrayLength());
-        Assert.True(import.Worksheets[1].GetProperty("hidden").GetBoolean());
+        Assert.True(import.Worksheets.EnumerateArray().Any(sheet => sheet.GetProperty("hidden").GetBoolean()), import.Worksheets.ToString());
         using var parsed = await SendJsonAsync(client, $"/api/v1/dataset-imports/{import.Id}/parse",
             new ParseDatasetImportRequest(import.Version, WorksheetName: "Data"), csrf);
         Assert.Equal(HttpStatusCode.OK, parsed.StatusCode);

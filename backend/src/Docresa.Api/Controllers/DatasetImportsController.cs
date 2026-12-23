@@ -316,8 +316,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         using var book = SpreadsheetDocument.Open(source, false);
         var sheets = book.WorkbookPart?.Workbook?.Sheets?.Elements<Sheet>().ToArray() ?? [];
         var descriptors = sheets.Select(sheet => new DatasetWorksheetDescriptor(sheet.Name?.Value ?? string.Empty,
-            string.Equals(sheet.State?.Value.ToString(), "Hidden", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(sheet.State?.Value.ToString(), "VeryHidden", StringComparison.OrdinalIgnoreCase))).ToArray();
+            sheet.State?.Value is SheetStateValues.Hidden or SheetStateValues.VeryHidden)).ToArray();
         if (descriptors.Length == 0) throw new DocresaApiException(422, "no_worksheets", "فایل کاربرگ قابل‌خواندن ندارد.");
         return new(descriptors, null, descriptors.Length > 1 || descriptors.Any(sheet => sheet.Hidden)
             ? [new DatasetImportDiagnostic("worksheet_selection_required", "warning", null)] : []);
