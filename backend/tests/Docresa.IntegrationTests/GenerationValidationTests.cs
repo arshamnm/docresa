@@ -165,8 +165,9 @@ public sealed class GenerationValidationTests
         Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
         var batchItem = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.Equal("row_0001.pdf", batchItem.OutputName);
-        using var unavailableArtifact = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
-        Assert.Equal(HttpStatusCode.NotFound, unavailableArtifact.StatusCode);
+        Assert.Equal("queued", createdBatch.Status);
+        Assert.Equal("renderer-v1", createdBatch.RendererReleaseId);
+        Assert.Equal("docresa-fonts-1", createdBatch.FontReleaseId);
         var batchLeases = new BatchLeaseService(database);
         var firstLease = await batchLeases.ClaimNextAsync("integration-worker-1", "renderer-v1", "docresa-fonts-1",
             TimeSpan.FromSeconds(60), CancellationToken.None);
@@ -181,6 +182,8 @@ public sealed class GenerationValidationTests
         var item = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.False(await batchLeases.BeginItemAsync(createdBatch.Id, firstLease.LeaseToken, item.Id, CancellationToken.None));
         Assert.True(await batchLeases.BeginItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id, CancellationToken.None));
+        using var unavailableArtifact = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
+        Assert.Equal(HttpStatusCode.NotFound, unavailableArtifact.StatusCode);
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new
