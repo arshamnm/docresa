@@ -338,7 +338,7 @@ public sealed class DesignImportLifecycleTests
             database.DesignImports.Add(new DesignImport
             {
                 Id = importId, OwnerId = ownerId, SourceAssetId = source.Id, DetectedFormat = "png", State = "running",
-                LeaseToken = Guid.NewGuid(), LeaseExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-10),
+                LeaseToken = Guid.NewGuid(), LeaseOwner = "interrupted-worker", LeaseExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-10),
                 ReportJson = "{\"entries\":[]}", Version = 2, AcquisitionCount = 1,
                 CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-20), UpdatedAt = DateTimeOffset.UtcNow.AddMinutes(-10),
                 ExpiresAt = DateTimeOffset.UtcNow.AddHours(1)
