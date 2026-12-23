@@ -50,6 +50,9 @@ The commit policy expects a validated `entries` array. Every entry has a unique 
 | `flattened_acknowledgement_required` | The report includes a flattened result and the separate confirmation is missing. |
 | `invalid_import_report` | The report is malformed, oversized, or outside supported bounds. |
 | `svg_text_requires_outline` | Live SVG text is rejected; outline the text before uploading. |
+| `svg_sanitized_vector_fallback` | The supported SVG shape subset was rebuilt as a safe private vector image; review and acknowledge the fallback before commit. |
+| `invalid_ora` | The OpenRaster archive or one of its layer images is invalid or outside supported limits. |
+| `invalid_psd` | The PSD is invalid, unsupported, or outside decoder limits. |
 | `invalid_image` | A raster image is invalid, unsupported, or exceeds normalization limits. |
 
 The PSD CLI also emits fixed parser codes such as `unsupported_psd_version`, `unsupported_psd_color_mode`, `psd_canvas_limit`, `psd_layer_count_limit`, `psd_layer_depth_limit`, `psd_layer_dimensions_limit` and `psd_decoded_bytes_limit`. These are parser diagnostics and are not yet mapped into user-facing session reports.
