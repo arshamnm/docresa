@@ -7,7 +7,7 @@
 
 ## Current reality
 
-The user authorized continuing Phase 1 milestones 1A–1H, requested commits and pushes at appropriate checkpoints, and explicitly postponed reviews until after Phase 1 implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified and review-deferred; 1D-G05 remains blocked for the approved HTML comparison. 1E E01–E08 implementation tasks are verified and the milestone is review-deferred, not accepted. Hosted Verify [S0017-C105](tracking/sessions/S0017.md#s0017-c105) passed import worker, expired-lease recovery, ORA/PSD/PNG/SVG journeys, exact bounded raster pixel checks, cancellation and quota cleanup. 1E gate checks remain `not_run`; broad customer-file/multi-layer composited fidelity and forced live worker termination remain open for the deferred review. Hosted Verify [S0017-C106](tracking/sessions/S0017.md#s0017-c106) verifies F01 dataset persistence, API and contracts. [S0017-C107](tracking/sessions/S0017.md#s0017-c107) verifies F02 import sessions, templates, integration and generated contracts; 1F remains in progress with F03 active.
+The user authorized continuing Phase 1 milestones 1A–1H, requested commits and pushes at appropriate checkpoints, and explicitly postponed reviews until after Phase 1 implementation. Milestones 1A–1C are accepted. 1D D01–D10 are verified and review-deferred; 1D-G05 remains blocked for the approved HTML comparison. 1E E01–E08 implementation tasks are verified and the milestone is review-deferred, not accepted. Hosted Verify [S0017-C105](tracking/sessions/S0017.md#s0017-c105) passed import worker, expired-lease recovery, ORA/PSD/PNG/SVG journeys, exact bounded raster pixel checks, cancellation and quota cleanup. 1E gate checks remain `not_run`; broad customer-file/multi-layer composited fidelity and forced live worker termination remain open for the deferred review. Hosted Verify [S0017-C106](tracking/sessions/S0017.md#s0017-c106) verifies F01 dataset persistence, API and contracts. [S0017-C107](tracking/sessions/S0017.md#s0017-c107) verifies F02 import sessions and templates. [S0017-C108](tracking/sessions/S0017.md#s0017-c108) verifies F03 dataset editor interactions and F04 parser policy fixtures; 1F remains in progress with F05 mapping and authoritative validation active.
 
 ## Start and resume
 
@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Implement F03: build the Farsi dataset list and editor with virtualization, row/column actions, paste, keyboard/undo, save conflict handling and recovery. Keep F04–F07 pending until their dependencies are ready. Record interaction evidence before advancing F03.
+Implement F05: add stable-ID dataset mapping suggestions and confirmation/default-only bindings, explicit row selection, and the authoritative whole-selection validation endpoint. Keep 1F as the only active milestone; do not create a generation job before 1G. Record passing evidence before advancing to F06.
 
 ## Phase 1 final acceptance
 
