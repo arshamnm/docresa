@@ -1,6 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using Docresa.Infrastructure.Storage;
+using Docresa.Worker;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
 using Docresa.Infrastructure.Configuration;
@@ -184,6 +189,44 @@ public sealed class GenerationValidationTests
         Assert.True(await batchLeases.BeginItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id, CancellationToken.None));
         using var unavailableArtifact = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
         Assert.Equal(HttpStatusCode.NotFound, unavailableArtifact.StatusCode);
+        var privateFiles = scope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
+        var renderedBytes = Encoding.UTF8.GetBytes("verified row output");
+        var stagedOutput = await privateFiles.StageAsync(new MemoryStream(renderedBytes), PrivateStorageArea.BatchScratch,
+            createdBatch.OwnerId, item.Id, 1024);
+        var checksum = Convert.ToHexStringLower(SHA256.HashData(renderedBytes));
+        Assert.True(await batchLeases.CompleteItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id,
+            stagedOutput.Value, renderedBytes.LongLength, checksum, CancellationToken.None));
+        Assert.True(await new BatchPublicationService(database, privateFiles, options)
+            .PublishAsync(recoveredLease, CancellationToken.None));
+        var artifact = await database.Artifacts.SingleAsync(row => row.BatchId == createdBatch.Id);
+        Assert.Equal("application/zip", artifact.MediaType);
+        Assert.Equal(0, (await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
+        using (var download = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact"))
+        {
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+            Assert.Equal("application/zip", download.Content.Headers.ContentType?.MediaType);
+            var archiveBytes = await download.Content.ReadAsByteArrayAsync();
+            using var archiveStream = new MemoryStream(archiveBytes);
+            using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
+            Assert.Contains(archive.Entries, entry => entry.FullName == "row_0001.pdf");
+            var manifestEntry = Assert.Single(archive.Entries.Where(entry => entry.FullName == "_docresa_manifest.json"));
+            using var manifestStream = manifestEntry.Open();
+            using var manifest = await JsonDocument.ParseAsync(manifestStream);
+            Assert.Equal(1, manifest.RootElement.GetProperty("succeededCount").GetInt32());
+        }
+        using var otherClient = factory.CreateClient();
+        var otherCsrf = await BootstrapAsync(otherClient);
+        var otherEmail = $"generation-other-{Guid.NewGuid():N}@example.test";
+        using (var registerOther = await SendAsync(otherClient, "/auth/register",
+            new RegisterRequest(otherEmail, "InitialPassword123", "آزمایش دوم", "/workspace"), otherCsrf))
+            Assert.True(registerOther.StatusCode is HttpStatusCode.Accepted or HttpStatusCode.Created or HttpStatusCode.OK,
+                await registerOther.Content.ReadAsStringAsync());
+        otherCsrf = await BootstrapAsync(otherClient);
+        using (var loginOther = await SendAsync(otherClient, "/auth/login",
+            new LoginRequest(otherEmail, "InitialPassword123", "/workspace"), otherCsrf))
+            Assert.Equal(HttpStatusCode.OK, loginOther.StatusCode);
+        using var crossOwnerDownload = await otherClient.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
+        Assert.Equal(HttpStatusCode.NotFound, crossOwnerDownload.StatusCode);
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new
