@@ -323,9 +323,9 @@ public sealed class GenerationValidationTests
             var successfulItem = await partialDb.BatchItems.SingleAsync(row => row.BatchId == partialBatch.Id && row.RowIndex == 0);
             Assert.True(await leases.BeginItemAsync(lease.BatchId, lease.LeaseToken, successfulItem.Id, CancellationToken.None));
             var bytes = Encoding.UTF8.GetBytes("partial batch successful row");
-            var key = await partialFiles.StageAsync(new MemoryStream(bytes), PrivateStorageArea.BatchScratch, batchRow.OwnerId,
+            var stagedKey = await partialFiles.StageAsync(new MemoryStream(bytes), PrivateStorageArea.BatchScratch, batchRow.OwnerId,
                 successfulItem.Id, 1024);
-            Assert.True(await leases.CompleteItemAsync(lease.BatchId, lease.LeaseToken, successfulItem.Id, key.Value,
+            Assert.True(await leases.CompleteItemAsync(lease.BatchId, lease.LeaseToken, successfulItem.Id, stagedKey.Value,
                 bytes.LongLength, Convert.ToHexStringLower(SHA256.HashData(bytes)), CancellationToken.None));
             Assert.True(await new WorkerBatchPublicationService(partialDb, partialFiles, configured).PublishAsync(lease, CancellationToken.None));
             var final = await partialDb.Batches.AsNoTracking().SingleAsync(row => row.Id == partialBatch.Id);
