@@ -230,7 +230,7 @@ public sealed class GenerationValidationTests
         Assert.Equal(HttpStatusCode.NotFound, crossOwnerDownload.StatusCode);
         using (var rerunSetup = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/rerun-setup"))
         {
-            Assert.Equal(HttpStatusCode.OK, rerunSetup.StatusCode, await rerunSetup.Content.ReadAsStringAsync());
+            Assert.True(rerunSetup.StatusCode == HttpStatusCode.OK, await rerunSetup.Content.ReadAsStringAsync());
             var setup = await rerunSetup.Content.ReadFromJsonAsync<BatchRerunSetupResponse>();
             Assert.Equal(createdBatch.DocumentRevisionId, setup?.DocumentRevisionId);
             Assert.Equal(createdBatch.DatasetRevisionId, setup?.DatasetRevisionId);
