@@ -459,7 +459,11 @@ public sealed class DesignImportLifecycleTests
                 stream.Write(bytes);
             }
             Add(archive, "mimetype", Encoding.ASCII.GetBytes("image/openraster"), CompressionLevel.NoCompression);
-            var layers = string.Concat(Enumerable.Range(1, layerCount).Select(index => $"<layer name=\"Raster layer {index}\" src=\"data/layer.png\" x=\"4\" y=\"7\"/>"));
+            var layers = string.Concat(Enumerable.Range(1, layerCount).Select(index =>
+            {
+                var name = layerCount == 1 ? "Raster layer" : $"Raster layer {index}";
+                return $"<layer name=\"{name}\" src=\"data/layer.png\" x=\"4\" y=\"7\"/>";
+            }));
             Add(archive, "stack.xml", Encoding.UTF8.GetBytes($"<image version=\"0.0.1\" w=\"{width}\" h=\"{height}\" name=\"integration\"><stack>{layers}</stack></image>"));
             Add(archive, "data/layer.png", png);
         }
