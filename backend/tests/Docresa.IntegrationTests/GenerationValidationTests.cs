@@ -133,9 +133,10 @@ public sealed class GenerationValidationTests
         var submitted = await Task.WhenAll(submissions.Select(response => response.Content.ReadFromJsonAsync<BatchSubmissionResponse>()));
         Assert.NotNull(submitted[0]);
         Assert.NotNull(submitted[1]);
-        Assert.Equal(submitted[0]!.Id, submitted[1]!.Id);
+        var createdBatchId = submitted[0]!.Id;
+        Assert.Equal(createdBatchId, submitted[1]!.Id);
         Assert.Equal(1, submitted[0].RequestedCount);
-        foreach (var response in submissions) response.Dispose();
+        foreach (var submissionResponse in submissions) submissionResponse.Dispose();
 
         using (var reused = await SendBatchAsync(client, new
         {
@@ -153,7 +154,7 @@ public sealed class GenerationValidationTests
 
         using var scope = factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
-        var createdBatch = await database.Batches.SingleAsync(row => row.Id == submitted[0]!.Id);
+        var createdBatch = await database.Batches.SingleAsync(row => row.Id == createdBatchId);
         Assert.Equal(1, await database.Batches.CountAsync(row => row.Id == createdBatch.Id));
         Assert.Equal(1, await database.BatchSubmissions.CountAsync(row => row.BatchId == createdBatch.Id));
         Assert.Equal(1, await database.BatchItems.CountAsync(row => row.BatchId == createdBatch.Id));
