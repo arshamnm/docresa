@@ -1,18 +1,18 @@
 # Design import support
 
-This page records the behavior implemented in the Phase 1 import foundation. A queued upload is not yet a completed import: the worker does not currently consume queued sessions. Do not use the API or UI status `queued` as evidence that a file has been parsed or that its layers can be edited.
+This page records the behavior implemented in the Phase 1 import foundation. A queued upload is not yet a completed import. The worker consumes ORA sessions only; PSD, SVG, PNG and JPEG sessions remain queued. Do not use `queued` as evidence that a file has been parsed or that its layers can be edited.
 
 ## Current upload behavior
 
 `POST /api/v1/design-imports/upload?format=psd|ora|svg|png|jpeg` accepts a bounded raw source body, checks the selected format signature, reserves account storage quota, and stages the source privately. It returns a queued import session. Raw source assets are not readable through the ordinary asset endpoint. The web route `/workspace/imports/new` provides upload progress, status polling, report display, warning acknowledgement, cancellation, and commit controls. Commit becomes usable only after a parser produces a normalized draft and report.
 
-Current parser capability is limited to the internal PSD CLI and bounded OpenRaster archive reader. Neither is connected to the worker import queue. No user upload can yet complete an end-to-end PSD, ORA, SVG, PNG, or JPEG import.
+Current parser capability includes the internal PSD CLI and bounded OpenRaster archive reader. ORA uploads can complete the worker normalization and review-preview journey. PSD, SVG, PNG and JPEG uploads do not yet complete an end-to-end import.
 
 ## Implemented parser subset
 
 The PSD CLI accepts PSD version 1, RGB, 8-bit files within configured source, canvas, layer-count, nesting, decoded-byte, process-time and process-memory bounds. It reads layer metadata before pixel data, writes generated PNGs for raster layers, preserves group, visibility, opacity and offset metadata, and proposes native text only for a limited horizontal, unwarped style using configured Vazirmatn or Noto Sans. Unsupported text styles are not claimed as editable. PSB and unsupported color modes/bit depths are rejected.
 
-The OpenRaster reader requires `mimetype` and `stack.xml`, disables XML DTDs and external resolution, rejects unsafe or duplicate archive paths, and bounds entry count, archive expansion, compression ratio, canvas, dimensions, nesting and aggregate decoded pixels. It preserves stack hierarchy/order, visibility, opacity and offsets in its parser result. Layer normalization and import-flow wiring are pending.
+The OpenRaster reader requires `mimetype` and `stack.xml`, disables XML DTDs and external resolution, rejects unsafe or duplicate archive paths, and bounds entry count, archive expansion, compression ratio, canvas, dimensions, nesting and aggregate decoded pixels. It preserves stack hierarchy/order, visibility, opacity and offsets in its parser result. The worker normalizes each ORA layer, promotes the result to private assets with quota accounting, and exposes the mapped document draft through an owner-scoped review endpoint. The hosted integration journey verifies upload, processing, preview and authenticated asset access. Save/reopen/render fidelity is not yet verified.
 
 The existing SVG asset sanitizer rebuilds a bounded supported-shape subset. Live SVG text fails with `svg_text_requires_outline`; native SVG text conversion is not implemented. The existing raster normalization CLI is available for ordinary asset uploads, but is not wired into the design-import session pipeline.
 
@@ -56,4 +56,4 @@ The PSD CLI also emits fixed parser codes such as `unsupported_psd_version`, `un
 
 ## Fidelity evidence and gaps
 
-Hosted Verify covers PSD CLI resource-limit fixtures, OpenRaster archive bounds and generated stack fixtures, import report policy, upload privacy, and session expiry behavior. These checks establish parser and API foundations only. There is no completed editable-layer/save/reopen/render journey, no representative supported PSD/ORA customer-file fidelity evidence, no worker interruption or normalized-output cleanup journey, and no native SVG text conversion. Phase 1E fidelity and security acceptance remains open until those paths are connected and exercised.
+Hosted Verify covers PSD CLI resource-limit fixtures, OpenRaster archive bounds and generated stack fixtures, import report policy, upload privacy, ORA worker normalization and review-preview journey, and session expiry behavior. These checks establish an ORA review path, but not save/reopen/render fidelity. There is no representative supported PSD/ORA customer-file fidelity evidence, no worker interruption or normalized-output cleanup journey, and no native SVG text conversion. Phase 1E fidelity and security acceptance remains open until those paths are connected and exercised.
