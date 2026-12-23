@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { DocresaDocumentV1, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
+import { renderDocument } from "../../../../packages/renderer/src/index";
+import fontManifest from "../../../../packages/renderer/fonts/manifest.json";
 import { DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
 import { loadDocument, PersistedDocument } from "../api/documents";
 import { validateGeneration, GenerationBinding, GenerationValidation } from "./api/generation";
@@ -40,6 +42,84 @@ const messages: Record<string, string> = {
   missing_asset: "یکی از تصویرهای سند آماده نیست.", unused_column: "ستونی استفاده‌نشده در مجموعه‌داده وجود دارد.",
   default_substitution: "برای این ردیف از مقدار پیش‌فرض استفاده می‌شود.", text_clipping_possible: "متن با حالت برش ذخیره شده؛ این بررسی جای پیش‌نمایش چیدمان را نمی‌گیرد.",
 };
+
+type FontEntry = { id: string; codePointRanges: [number, number][] };
+const fonts = fontManifest.fonts as unknown as FontEntry[];
+
+async function resolvePreviewAsset(assetId: string): Promise<{ mediaType: string; dataUrl: string }> {
+  const response = await fetch(`/api/v1/assets/${encodeURIComponent(assetId)}`, { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new Error("دارایی نسخهٔ ذخیره‌شده در دسترس نیست.");
+  const blob = await response.blob();
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("خواندن دارایی انجام نشد."));
+    reader.onerror = () => reject(new Error("خواندن دارایی انجام نشد."));
+    reader.readAsDataURL(blob);
+  });
+  return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
+}
+
+function GenerationPreview({ document, dataset, variables, mappings, rowIndices }: {
+  document: PersistedDocument;
+  dataset: DatasetDocument;
+  variables: Variable[];
+  mappings: Record<string, Mapping>;
+  rowIndices: number[];
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState(0);
+  const [status, setStatus] = useState("");
+  useEffect(() => { setPosition(0); }, [rowIndices.join(","), document.currentRevisionId, dataset.currentRevisionId]);
+  const rowIndex = rowIndices[Math.min(position, Math.max(rowIndices.length - 1, 0))];
+
+  useEffect(() => {
+    let current = true;
+    const host = hostRef.current;
+    if (!host || rowIndex === undefined) return;
+    host.replaceChildren(); setStatus("");
+    const row = dataset.data.rows[rowIndex] ?? [];
+    const columnIndex = new Map(dataset.data.columns.map((column, index) => [column.id, index]));
+    const values = Object.fromEntries(variables.map(variable => {
+      const mapping = mappings[variable.id];
+      const value = mapping?.source === "column" && mapping.columnId
+        ? row[columnIndex.get(mapping.columnId) ?? -1] ?? ""
+        : variable.defaultValue ?? "";
+      return [variable.id, value];
+    }));
+    void renderDocument(document.design, values, {
+      supportedFontIds: new Set(fonts.map(font => font.id)),
+      fontCodePointRanges: Object.fromEntries(fonts.map(font => [font.id, font.codePointRanges])),
+      assets: { resolve: resolvePreviewAsset },
+    }).then(async result => {
+      if (!current) return;
+      host.replaceChildren(result.svg);
+      result.svg.style.width = "100%";
+      result.svg.style.height = "auto";
+      await globalThis.document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!current) return;
+      const overflowing = [...result.svg.querySelectorAll<HTMLElement>("[data-overflow-policy]")]
+        .filter(element => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+      setStatus(overflowing.length > 0 ? `ردیف ${rowIndex + 1}: متن از محدودهٔ طراحی بیرون می‌زند.` : `پیش‌نمایش ردیف ${rowIndex + 1} آماده است.`);
+    }).catch(reason => {
+      if (current) setStatus(reason instanceof Error ? `پیش‌نمایش آماده نشد: ${reason.message}` : "پیش‌نمایش آماده نشد.");
+    });
+    return () => { current = false; };
+  }, [dataset, document, mappings, rowIndex, variables]);
+
+  if (rowIndices.length === 0) return null;
+  return <section className="generation-section"><h2>پیش‌نمایش ردیف انتخاب‌شده</h2>
+    <div className="generation-preview-controls">
+      <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(0)}>نخستین</button>
+      <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(value => Math.max(0, value - 1))}>قبلی</button>
+      <label>ردیف<select value={rowIndex} onChange={event => setPosition(Number(event.target.selectedOptions[0].dataset.position))}>{rowIndices.map((index, itemPosition) => <option key={index} value={index} data-position={itemPosition}>ردیف اصلی {index + 1}</option>)}</select></label>
+      <button className="button secondary" type="button" disabled={position >= rowIndices.length - 1} onClick={() => setPosition(value => Math.min(rowIndices.length - 1, value + 1))}>بعدی</button>
+      <span>{position + 1} از {rowIndices.length} ردیف انتخاب‌شده</span>
+    </div>
+    <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${rowIndex + 1}`} />
+    {status && <p aria-live="polite">{status}</p>}
+  </section>;
+}
 
 export function GenerationSetupPage() {
   const [documents, setDocuments] = useState<Array<{ id: string; title: string }>>([]);
@@ -159,8 +239,10 @@ export function GenerationSetupPage() {
           <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
           {validation.diagnosticsTruncated && <Notice>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
           {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
-          {validation.canGenerate && <Notice>اعتبارسنجی انجام شد. پیش‌نمایش چیدمان و ارسال کار تولید در گام‌های بعدی فعال می‌شوند.</Notice>}
+          {validation.canGenerate && <Notice>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
         </section>}
+        {validation && <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
+          rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />}
       </>}
     </div>
   </>;
