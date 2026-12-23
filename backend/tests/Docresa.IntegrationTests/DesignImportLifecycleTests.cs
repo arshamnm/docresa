@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using Docresa.Api.Controllers;
 using Docresa.Api.Infrastructure;
@@ -17,6 +19,55 @@ namespace Docresa.IntegrationTests;
 
 public sealed class DesignImportLifecycleTests
 {
+    [Fact]
+    public async Task Worker_imports_openraster_layers_and_exposes_owner_scoped_review_preview()
+    {
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExceptionHandler>();
+            services.AddSingleton<IExceptionHandler, TestExceptionHandler>();
+        }));
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"ora-import-{Guid.NewGuid():N}@example.test";
+        using (var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf))
+            Assert.True(registration.IsSuccessStatusCode, await registration.Content.ReadAsStringAsync());
+        csrf = await BootstrapAsync(client);
+        using (var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf))
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+
+        var png = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "fixtures", "asset-raster.png"));
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(16, 4));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(20, 4));
+        var oraBytes = BuildOra(png, checked((int)width), checked((int)height));
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/design-imports/upload?format=ora") { Content = new ByteArrayContent(oraBytes) };
+        request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+        AddSecurity(request, csrf);
+        using var upload = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Accepted, upload.StatusCode);
+        var session = await upload.Content.ReadFromJsonAsync<DesignImportResponse>();
+        Assert.NotNull(session);
+
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(45);
+        while (session.State is "queued" or "running" && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(250);
+            using var status = await client.GetAsync($"/api/v1/design-imports/{session.Id}");
+            session = await status.Content.ReadFromJsonAsync<DesignImportResponse>();
+            Assert.NotNull(session);
+        }
+        Assert.Equal("needs_review", session.State);
+        using var preview = await client.GetAsync($"/api/v1/design-imports/{session.Id}/preview");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        using var draft = JsonDocument.Parse(await preview.Content.ReadAsStringAsync());
+        var element = draft.RootElement.GetProperty("elements").EnumerateArray().Single();
+        Assert.Equal("image", element.GetProperty("kind").GetString());
+        Assert.Equal("Raster layer", element.GetProperty("name").GetString());
+        using var asset = await client.GetAsync($"/api/v1/assets/{element.GetProperty("assetId").GetGuid()}");
+        Assert.Equal(HttpStatusCode.OK, asset.StatusCode);
+    }
+
     [Fact]
     public async Task Import_session_is_owned_versioned_fenced_and_commits_once()
     {
@@ -151,6 +202,22 @@ public sealed class DesignImportLifecycleTests
     }
 
     private static string Design() => JsonSerializer.Serialize(new { schemaVersion = 1, page = new { width = 210, height = 297, unit = "mm", background = new { kind = "color", color = "#ffffff" } }, elements = Array.Empty<object>(), variables = Array.Empty<object>(), guides = Array.Empty<object>() });
+    private static byte[] BuildOra(byte[] png, int width, int height)
+    {
+        using var output = new MemoryStream();
+        using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            static void Add(ZipArchive target, string name, byte[] bytes, CompressionLevel level = CompressionLevel.Optimal)
+            {
+                using var stream = target.CreateEntry(name, level).Open();
+                stream.Write(bytes);
+            }
+            Add(archive, "mimetype", Encoding.ASCII.GetBytes("image/openraster"), CompressionLevel.NoCompression);
+            Add(archive, "stack.xml", Encoding.UTF8.GetBytes($"<image version=\"0.0.1\" w=\"{width}\" h=\"{height}\" name=\"integration\"><stack><layer name=\"Raster layer\" src=\"data/layer.png\" x=\"4\" y=\"7\"/></stack></image>"));
+            Add(archive, "data/layer.png", png);
+        }
+        return output.ToArray();
+    }
     private static async Task<string> BootstrapAsync(HttpClient client) { using var response = await client.GetAsync("/auth/csrf"); return (await response.Content.ReadFromJsonAsync<CsrfBootstrapResponse>())!.RequestToken; }
     private static async Task<HttpResponseMessage> SendAsync<T>(HttpClient client, string path, T value, string csrf)
     {
