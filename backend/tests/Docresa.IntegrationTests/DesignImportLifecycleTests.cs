@@ -363,8 +363,7 @@ public sealed class DesignImportLifecycleTests
         using (var scope = factory.Services.CreateScope())
         {
             var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
-            Assert.Equal("deletion_pending", await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.State).SingleAsync());
-            Assert.Null(await database.Assets.Where(asset => asset.Id == orphan.Id).Select(asset => asset.DesignImportId).SingleAsync());
+            Assert.False(await database.Assets.AnyAsync(asset => asset.Id == orphan.Id), "The retry must remove stale output from the interrupted attempt.");
             var importedAssetId = JsonDocument.Parse(await database.DesignImports.Where(item => item.Id == importId).Select(item => item.NormalizedDraftJson!).SingleAsync())
                 .RootElement.GetProperty("elements")[0].GetProperty("assetId").GetGuid();
             var importedAsset = await database.Assets.SingleAsync(asset => asset.Id == importedAssetId);
