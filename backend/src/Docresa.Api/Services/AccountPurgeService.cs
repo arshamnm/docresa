@@ -111,12 +111,43 @@ public sealed class AccountPurgeService(
             }
         }
 
+        if (files is not null)
+        {
+            var datasetImports = await database.DatasetImports.AsNoTracking()
+                .Where(row => row.ExpiresAt <= now || (row.State == "canceled" || row.State == "committed" || row.State == "failed") && row.UpdatedAt <= now.AddMinutes(-5))
+                .OrderBy(row => row.CreatedAt).Take(100)
+                .Select(row => new { row.Id, row.OwnerId, row.SourceAssetId }).ToListAsync(cancellationToken);
+            foreach (var candidate in datasetImports)
+            {
+                await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+                var import = await database.DatasetImports.FromSqlInterpolated(
+                    $"SELECT * FROM \"DatasetImport\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.Id} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (import is null || import.ExpiresAt > now && (import.State is not ("canceled" or "committed" or "failed")
+                    || import.UpdatedAt > now.AddMinutes(-5))) continue;
+                var asset = await database.Assets.FromSqlInterpolated(
+                    $"SELECT * FROM \"Asset\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.SourceAssetId} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (asset is not null)
+                {
+                    await files.RemoveAsync(new PrivateFileKey(asset.StorageKey), cancellationToken);
+                    database.DatasetImports.Remove(import);
+                    database.Assets.Remove(asset);
+                    await new DocumentQuotaService(database, configuration).RemoveBytesAsync(asset.OwnerId, asset.ByteSize, cancellationToken);
+                    await database.SaveChangesAsync(cancellationToken);
+                }
+                else database.DatasetImports.Remove(import);
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+
         if (files is null) return;
         var staleAssets = await database.Assets.AsNoTracking()
             .Where(asset => asset.State == "staging" && asset.CreatedAt <= now.AddHours(-configuration.Retention.UnreferencedAssetGraceHours)
                 && asset.DesignImportId == null
                 && !database.DocumentRevisionAssets.Any(reference => reference.OwnerId == asset.OwnerId && reference.AssetId == asset.Id)
-                && !database.DesignImports.Any(import => import.OwnerId == asset.OwnerId && import.SourceAssetId == asset.Id))
+                && !database.DesignImports.Any(import => import.OwnerId == asset.OwnerId && import.SourceAssetId == asset.Id)
+                && !database.DatasetImports.Any(import => import.OwnerId == asset.OwnerId && import.SourceAssetId == asset.Id))
             .OrderBy(asset => asset.CreatedAt).Take(100).Select(asset => new { asset.Id, asset.OwnerId, asset.StorageKey }).ToListAsync(cancellationToken);
         foreach (var asset in staleAssets)
         {

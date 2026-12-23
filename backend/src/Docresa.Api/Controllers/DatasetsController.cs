@@ -21,7 +21,6 @@ namespace Docresa.Api.Controllers;
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class DatasetsController(DocresaDbContext database, DocresaOptions options) : ControllerBase
 {
-    private const string EmptyData = "{\"schemaVersion\":1,\"columns\":[],\"rows\":[]}";
 
     [HttpGet]
     [ProducesResponseType<DatasetListResponse>(StatusCodes.Status200OK)]
@@ -51,9 +50,21 @@ public sealed class DatasetsController(DocresaDbContext database, DocresaOptions
     {
         var ownerId = CurrentOwnerId();
         var name = NormalizeName(request.Name);
-        if (request.SourceDocumentId is { } sourceId && !await database.Documents.AsNoTracking()
-            .AnyAsync(row => row.OwnerId == ownerId && row.Id == sourceId && row.DeletedAt == null, HttpContext.RequestAborted))
-            return NotFound();
+        var initialColumns = new List<DatasetColumnV1>();
+        if (request.SourceDocumentId is { } sourceId)
+        {
+            var source = await database.Documents.AsNoTracking().SingleOrDefaultAsync(
+                row => row.OwnerId == ownerId && row.Id == sourceId && row.DeletedAt == null, HttpContext.RequestAborted);
+            if (source is null) return NotFound();
+            var sourceRevision = await database.DocumentRevisions.AsNoTracking().SingleAsync(
+                row => row.OwnerId == ownerId && row.DocumentId == sourceId && row.Id == source.CurrentRevisionId, HttpContext.RequestAborted);
+            using var design = JsonDocument.Parse(sourceRevision.DesignJson);
+            if (design.RootElement.TryGetProperty("variables", out var variables))
+                foreach (var variable in variables.EnumerateArray())
+                    initialColumns.Add(new DatasetColumnV1(Guid.NewGuid(), variable.GetProperty("key").GetString() ?? string.Empty));
+        }
+        if (initialColumns.Count == 0)
+            initialColumns.Add(new DatasetColumnV1(Guid.NewGuid(), "ستون ۱"));
         if (await database.Datasets.CountAsync(row => row.OwnerId == ownerId && row.DeletedAt == null, HttpContext.RequestAborted)
             >= options.Limits.MaxDatasetsPerUser)
             throw new DocresaApiException(StatusCodes.Status409Conflict, "dataset_limit_reached", "تعداد مجموعه‌داده‌ها به سقف مجاز رسیده است.");
@@ -65,7 +76,8 @@ public sealed class DatasetsController(DocresaDbContext database, DocresaOptions
             Id = Guid.NewGuid(), OwnerId = ownerId, Name = name, SourceDocumentId = request.SourceDocumentId,
             CurrentRevisionId = revisionId, Version = 1, CreatedAt = now, UpdatedAt = now
         };
-        var revision = NewRevision(dataset, revisionId, 1, 1, EmptyData, 0, 0, null, now);
+        var initialData = DatasetTableV1Policy.Serialize(new DatasetTableV1(1, initialColumns, []));
+        var revision = NewRevision(dataset, revisionId, 1, 1, initialData, initialColumns.Count, 0, null, now);
         await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         await database.Database.ExecuteSqlRawAsync("SET CONSTRAINTS \"FK_Dataset_CurrentRevision\" DEFERRED", HttpContext.RequestAborted);
         database.Datasets.Add(dataset);
@@ -113,12 +125,19 @@ public sealed class DatasetsController(DocresaDbContext database, DocresaOptions
         var ownerId = CurrentOwnerId();
         if (request.ClientSaveId == Guid.Empty)
             throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_save_id", "شناسهٔ ذخیره معتبر نیست.");
-        var json = request.Data.GetRawText();
+        var validation = DatasetTableV1Policy.NormalizeAndValidate(request.Data, options.Limits.MaxColumns,
+            options.Limits.MaxRows, options.Limits.MaxCellCharacters);
+        if (validation.Table is null)
+            throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_dataset", "ساختار مجموعه‌داده معتبر نیست.",
+                fieldErrors: new Dictionary<string, string[]> { ["data"] = validation.Errors.ToArray() });
+        var table = validation.Table;
+        var json = DatasetTableV1Policy.Serialize(table);
         var checksum = Checksum(json);
         var bytes = Encoding.UTF8.GetByteCount(json);
         if (bytes > (long)options.Limits.DatasetJsonMiB * 1024 * 1024)
             throw new DocresaApiException(StatusCodes.Status413PayloadTooLarge, "dataset_too_large", "حجم مجموعه‌داده از حد مجاز بیشتر است.");
-        var (columnCount, rowCount) = ValidateData(request.Data);
+        var columnCount = table.Columns.Count;
+        var rowCount = table.Rows.Count;
 
         await using var transaction = await database.Database.BeginTransactionAsync(HttpContext.RequestAborted);
         var dataset = await database.Datasets.FromSqlInterpolated(
@@ -207,28 +226,6 @@ public sealed class DatasetsController(DocresaDbContext database, DocresaOptions
         if (normalized.Length is < 1 or > 200)
             throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_dataset_name", "نام مجموعه‌داده باید بین ۱ تا ۲۰۰ نویسه باشد.");
         return normalized;
-    }
-
-    private static (int Columns, int Rows) ValidateData(JsonElement data)
-    {
-        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("schemaVersion", out var version)
-            || version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var schemaVersion) || schemaVersion != 1
-            || !data.TryGetProperty("columns", out var columns) || columns.ValueKind != JsonValueKind.Array
-            || !data.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
-            throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_dataset", "ساختار مجموعه‌داده معتبر نیست.");
-        foreach (var column in columns.EnumerateArray())
-        {
-            if (column.ValueKind != JsonValueKind.Object || !column.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String
-                || !Guid.TryParse(id.GetString(), out _) || !column.TryGetProperty("header", out var header) || header.ValueKind != JsonValueKind.String)
-                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_dataset", "ستون مجموعه‌داده معتبر نیست.");
-        }
-        foreach (var row in rows.EnumerateArray())
-        {
-            if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() != columns.GetArrayLength()
-                || row.EnumerateArray().Any(cell => cell.ValueKind != JsonValueKind.String))
-                throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_dataset", "ردیف مجموعه‌داده معتبر نیست.");
-        }
-        return (columns.GetArrayLength(), rows.GetArrayLength());
     }
 
     private static DatasetRevision NewRevision(Dataset dataset, Guid id, int number, long version, string json,
