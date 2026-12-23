@@ -270,7 +270,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
     private void RequireVersion(DatasetImport row, long version) { if (version != row.Version) throw new DocresaApiException(412, "import_version_conflict", "نسخهٔ واردسازی تغییر کرده است.", currentVersion: row.Version); }
     private void SetEtag(DatasetImport row) => Response.Headers.ETag = $"\"dataset-import-{row.Id:D}-v{row.Version}\"";
     private static DocresaApiException Conflict(string code) => new(409, code, "وضعیت واردسازی اجازهٔ این عملیات را نمی‌دهد.");
-    private static DocresaApiException TooLarge() => new(413, "dataset_too_large", "حجم فایل یا جدول از حد مجاز بیشتر است.");
+    private static DocresaApiException TooLarge(string code = "dataset_too_large") => new(413, code, "حجم فایل یا جدول از حد مجاز بیشتر است.");
     private static DatasetImportResponse ToResponse(DatasetImport row) => new(row.Id, row.FileName, row.State, row.Version, row.ExpiresAt,
         JsonDocument.Parse(row.WorksheetDescriptorsJson).RootElement.Clone(), JsonDocument.Parse(row.ReportJson).RootElement.Clone(), row.ResultingDatasetId, row.ResultingRevisionId);
     private async Task<byte[]> ReadSourceAsync(PrivateFileKey key, CancellationToken cancellationToken)
@@ -444,14 +444,14 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 var row = reader.LoadCurrentElement() as Row
                     ?? throw new DocresaApiException(422, "invalid_xlsx", "سطر کاربرگ معتبر نیست.");
                 var fileRow = row.RowIndex?.Value ?? (uint)(rows.Count + 1);
-                if (fileRow > MaxRows + 1 || rows.Count >= MaxRows + 1) throw TooLarge();
+                if (fileRow > MaxRows + 1 || rows.Count >= MaxRows + 1) throw TooLarge("xlsx_row_limit");
                 var cells = new SortedDictionary<int, string>();
                 foreach (var cell in row.Elements<Cell>())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (++scans > (MaxRows + 1) * MaxColumns) throw TooLarge();
+                    if (++scans > (MaxRows + 1) * MaxColumns) throw TooLarge("xlsx_cell_limit");
                     var column = ColumnIndex(cell.CellReference?.Value);
-                    if (column is < 0 or >= MaxColumns) throw TooLarge();
+                    if (column is < 0 or >= MaxColumns) throw TooLarge("xlsx_column_limit");
                     if (!string.IsNullOrEmpty(cell.CellFormula?.Text))
                         throw new DocresaApiException(422, "formula_not_supported", "فرمول‌های صفحه‌گسترده پشتیبانی نمی‌شوند؛ مقدارها را جای‌گذاری کنید.");
                     var value = cell.DataType?.InnerText switch
@@ -473,7 +473,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
         if (headerPosition < 0) throw new DocresaApiException(422, "empty_worksheet", "کاربرگ داده‌ای ندارد.");
         var headerRow = rows[headerPosition];
         var width = headerRow.Cells.Count == 0 ? 0 : headerRow.Cells.Keys.Max() + 1;
-        if (width is < 1 or > MaxColumns) throw TooLarge();
+        if (width is < 1 or > MaxColumns) throw TooLarge("xlsx_column_limit");
         var headerValues = Enumerable.Range(0, width).Select(index => headerRow.Cells.GetValueOrDefault(index, string.Empty)).ToList();
         while (headerValues.Count > 0 && headerValues[^1].Length == 0) headerValues.RemoveAt(headerValues.Count - 1);
         width = headerValues.Count;
@@ -538,7 +538,7 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        if (archive.Entries.Count > 1000) throw TooLarge();
+        if (archive.Entries.Count > 1000) throw TooLarge("xlsx_archive_too_large");
         long expanded = 0;
         foreach (var entry in archive.Entries)
         {
@@ -550,10 +550,10 @@ public sealed class DatasetImportsController(DocresaDbContext database, DocresaO
                 throw new DocresaApiException(422, "unsafe_xlsx", "فایل XLSX شامل بخش پشتیبانی‌نشده است.");
             expanded = checked(expanded + entry.Length);
             if (expanded > 100L * 1024 * 1024 || entry.Length > 1024 * 1024 && entry.CompressedLength > 0 && entry.Length / entry.CompressedLength > 100)
-                throw TooLarge();
+                throw TooLarge("xlsx_archive_too_large");
             if (name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
             {
-                if (entry.Length > 1024 * 1024) throw TooLarge();
+                if (entry.Length > 1024 * 1024) throw TooLarge("xlsx_archive_too_large");
                 using var relationship = entry.Open();
                 using var reader = new StreamReader(relationship, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
                 var xml = reader.ReadToEnd();
