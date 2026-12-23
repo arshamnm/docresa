@@ -29,7 +29,9 @@ public sealed class GenerationPreviewFlowTests
         await page.GetByRole(AriaRole.Button, new() { Name = "ساخت حساب" }).ClickAsync();
         await page.WaitForURLAsync("**/workspace");
 
-        var revisionsJson = await page.EvaluateAsync<string>("""async () => {
+        var revisionsJson = await page.EvaluateAsync<string>(
+            """
+            async () => {
           const csrf = await fetch('/auth/csrf', { credentials: 'include', cache: 'no-store' }).then(response => response.json());
           async function post(path, body, etag) {
             const headers = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.requestToken };
@@ -56,7 +58,8 @@ public sealed class GenerationPreviewFlowTests
           }, dataset.eTag);
           return JSON.stringify({ documentId: document.id, datasetId: dataset.id, variableId, columnId,
             documentRevisionId: savedDocument.revisionId, datasetRevisionId: savedDataset.revisionId });
-        }""");
+            }
+          """);
         using var revisions = JsonDocument.Parse(revisionsJson);
         var root = revisions.RootElement;
         await page.GotoAsync("http://127.0.0.1:3000/workspace/generation", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
