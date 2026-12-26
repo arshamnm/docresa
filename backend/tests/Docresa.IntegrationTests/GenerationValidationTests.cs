@@ -212,16 +212,20 @@ public sealed class GenerationValidationTests
         var publishFailureStore = new RecordingPromotionFileStore(privateFiles);
         var functionName = $"reject_artifact_{Guid.NewGuid():N}";
         var triggerName = $"reject_artifact_insert_{Guid.NewGuid():N}";
+#pragma warning disable EF1002 // DDL identifiers are generated only from Guid's lowercase hexadecimal N format.
         await database.Database.ExecuteSqlRawAsync($"CREATE FUNCTION \"{functionName}\"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected publication commit failure'; END; $$");
         await database.Database.ExecuteSqlRawAsync($"CREATE TRIGGER \"{triggerName}\" BEFORE INSERT ON \"Artifact\" FOR EACH ROW EXECUTE FUNCTION \"{functionName}\"()");
+#pragma warning restore EF1002
         var injectedFailure = await Assert.ThrowsAsync<DbUpdateException>(() => new WorkerBatchPublicationService(database, publishFailureStore, options)
             .PublishAsync(recoveredLease, CancellationToken.None));
         Assert.IsType<PostgresException>(injectedFailure.InnerException);
         Assert.False(await database.Artifacts.AnyAsync(row => row.BatchId == createdBatch.Id));
         Assert.NotNull(publishFailureStore.LastPromotedKey);
         await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(publishFailureStore.LastPromotedKey!.Value));
+#pragma warning disable EF1002 // DDL identifiers are the same generated lowercase hexadecimal values.
         await database.Database.ExecuteSqlRawAsync($"DROP TRIGGER \"{triggerName}\" ON \"Artifact\"");
         await database.Database.ExecuteSqlRawAsync($"DROP FUNCTION \"{functionName}\"()");
+#pragma warning restore EF1002
         database.ChangeTracker.Clear();
         Assert.True(await new WorkerBatchPublicationService(database, privateFiles, options)
             .PublishAsync(recoveredLease, CancellationToken.None));
