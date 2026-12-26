@@ -71,15 +71,17 @@ function tokenFromMessage(message) {
 }
 
 async function waitForBatch(batchId) {
+  let lastStatus = null;
   for (let attempt = 0; attempt < 180; attempt++) {
     const response = await request(`/api/v1/batches/${batchId}`);
     const status = await expect(response, 200, 'Batch status');
+    lastStatus = status;
     if (status.succeededCount === 1 && status.failedCount === 0) return status;
     if (status.failedCount > 0 || status.canceledCount > 0)
       throw new Error(`Batch ended with status ${status.status}`);
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
-  throw new Error('Worker did not finish the production generation smoke batch in 180 seconds.');
+  throw new Error(`Worker did not finish the production generation smoke batch in 180 seconds: ${JSON.stringify(lastStatus)}`);
 }
 
 async function assertZip(response, label) {
