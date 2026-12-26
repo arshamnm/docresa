@@ -27,7 +27,7 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
                 row.CancelRequestedAt != null, row.RetainUntil)).ToListAsync(HttpContext.RequestAborted);
         var batchIds = rows.Select(row => row.Id).ToArray();
         var expiry = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId)
-                && row.DeletedAt == null).ToDictionaryAsync(row => row.BatchId, row => row.ExpiresAt, HttpContext.RequestAborted);
+                ).ToDictionaryAsync(row => row.BatchId, row => row.ExpiresAt, HttpContext.RequestAborted);
         return Ok(rows.Select(row => row with { ArtifactExpiresAt = expiry.GetValueOrDefault(row.Id) }).ToArray());
     }
 
@@ -40,7 +40,7 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
             HttpContext.RequestAborted);
         if (batch is null) return NotFound();
         var artifactExpiresAt = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && row.BatchId == id
-                && row.DeletedAt == null).Select(row => (DateTimeOffset?)row.ExpiresAt).SingleOrDefaultAsync(HttpContext.RequestAborted);
+                ).Select(row => (DateTimeOffset?)row.ExpiresAt).SingleOrDefaultAsync(HttpContext.RequestAborted);
         var itemCounts = await database.BatchItems.AsNoTracking().Where(row => row.OwnerId == ownerId && row.BatchId == id)
             .GroupBy(row => row.Status).Select(group => new { Status = group.Key, Count = group.Count() }).ToDictionaryAsync(
                 group => group.Status, group => group.Count, HttpContext.RequestAborted);
@@ -137,9 +137,9 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
     {
         var ownerId = CurrentOwnerId();
         var artifact = await database.Artifacts.AsNoTracking().SingleOrDefaultAsync(row => row.OwnerId == ownerId
-            && row.BatchId == id && row.DeletedAt == null, HttpContext.RequestAborted);
+            && row.BatchId == id, HttpContext.RequestAborted);
         if (artifact is null) return NotFound();
-        if (artifact.ExpiresAt <= DateTimeOffset.UtcNow) return StatusCode(StatusCodes.Status410Gone);
+        if (artifact.DeletedAt is not null || artifact.ExpiresAt <= DateTimeOffset.UtcNow) return StatusCode(StatusCodes.Status410Gone);
         var stream = await files.OpenReadAsync(new PrivateFileKey(artifact.StorageKey), HttpContext.RequestAborted);
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["X-Content-Type-Options"] = "nosniff";

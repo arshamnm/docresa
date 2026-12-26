@@ -30,6 +30,7 @@ public sealed class AccountPurgeService(
         var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
         var files = scope.ServiceProvider.GetService<IPrivateFileStore>();
         var now = DateTimeOffset.UtcNow;
+        await CleanupBatchesAsync(database, files, now, cancellationToken);
         var dueBefore = now.AddHours(-configuration.Retention.AccountPurgeHours);
         var ownerIds = await database.Users.AsNoTracking()
             .Where(user => user.AccountState == "deletion_pending" && user.DeletionRequestedAt <= dueBefore)
@@ -37,6 +38,8 @@ public sealed class AccountPurgeService(
 
         foreach (var ownerId in ownerIds)
         {
+            if (!await PrepareAccountBatchPurgeAsync(database, files, ownerId, now, cancellationToken))
+                continue;
             var keys = await database.Assets.AsNoTracking().Where(asset => asset.OwnerId == ownerId)
                 .Select(asset => asset.StorageKey).ToListAsync(cancellationToken);
             if (files is not null)
@@ -155,6 +158,158 @@ public sealed class AccountPurgeService(
             await database.Assets.Where(row => row.Id == asset.Id && row.OwnerId == asset.OwnerId && row.State == "staging")
                 .ExecuteDeleteAsync(cancellationToken);
             logger.LogInformation("Removed stale unreferenced staging asset {AssetId}.", asset.Id);
+        }
+
+        await ReconcileStorageUsageAsync(database, cancellationToken);
+    }
+
+    private async Task CleanupBatchesAsync(DocresaDbContext database, IPrivateFileStore? files, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (files is null) return;
+        var expiredArtifacts = await database.Artifacts.AsNoTracking().Where(row => row.DeletedAt == null && row.ExpiresAt <= now)
+            .OrderBy(row => row.ExpiresAt).Take(100).Select(row => row.Id).ToListAsync(cancellationToken);
+        foreach (var id in expiredArtifacts)
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            var artifact = await database.Artifacts.FromSqlInterpolated($"SELECT * FROM \"Artifact\" WHERE \"Id\" = {id} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken);
+            if (artifact is null || artifact.DeletedAt is not null || artifact.ExpiresAt > DateTimeOffset.UtcNow) continue;
+            await files.RemoveAsync(new PrivateFileKey(artifact.StorageKey), cancellationToken);
+            artifact.DeletedAt = now;
+            await database.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        var staleItems = await database.BatchItems.AsNoTracking().Where(item => item.TemporaryOutputKey != null
+                && database.Batches.Any(batch => batch.OwnerId == item.OwnerId && batch.Id == item.BatchId
+                    && batch.Status != "queued" && batch.Status != "running" && batch.UpdatedAt <= now.AddHours(-1)))
+            .OrderBy(item => item.UpdatedAt).Take(200)
+            .Select(item => new { item.Id, item.OwnerId, item.TemporaryOutputKey }).ToListAsync(cancellationToken);
+        foreach (var item in staleItems)
+        {
+            var key = item.TemporaryOutputKey!;
+            await files.RemoveAsync(new PrivateFileKey(key), cancellationToken);
+            await database.BatchItems.Where(row => row.Id == item.Id && row.OwnerId == item.OwnerId && row.TemporaryOutputKey == key)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.TemporaryOutputKey, (string?)null), cancellationToken);
+        }
+
+        var expiredBatches = await database.Batches.AsNoTracking().Where(batch => batch.Status != "queued" && batch.Status != "running"
+                && batch.RetainUntil <= now).OrderBy(batch => batch.RetainUntil).Take(50)
+            .Select(batch => new { batch.Id, batch.OwnerId }).ToListAsync(cancellationToken);
+        foreach (var candidate in expiredBatches)
+        {
+            await RemoveBatchFilesAsync(database, files, candidate.OwnerId, candidate.Id, cancellationToken);
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchSubmission\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Artifact\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchItem\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
+            await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Batch\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"Id\" = {candidate.Id} AND \"Status\" NOT IN ('queued', 'running')", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+    }
+
+    private async Task<bool> PrepareAccountBatchPurgeAsync(DocresaDbContext database, IPrivateFileStore? files, Guid ownerId,
+        DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using (var transaction = await database.Database.BeginTransactionAsync(cancellationToken))
+        {
+            var active = await database.Batches.FromSqlInterpolated($"SELECT * FROM \"Batch\" WHERE \"OwnerId\" = {ownerId} AND \"Status\" IN ('queued', 'running') FOR UPDATE")
+                .ToListAsync(cancellationToken);
+            if (active.Count > 0)
+            {
+                var queuedReservation = active.Where(batch => batch.Status == "queued").Sum(batch => batch.ReservedBytes);
+                var usage = await database.UserStorageUsages.FromSqlInterpolated($"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {ownerId} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                foreach (var batch in active)
+                {
+                    await database.BatchItems.Where(item => item.OwnerId == ownerId && item.BatchId == batch.Id
+                            && (item.Status == "pending" || item.Status == "running"))
+                        .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, "canceled")
+                            .SetProperty(item => item.UpdatedAt, now), cancellationToken);
+                    if (batch.Status == "queued")
+                    {
+                        batch.CanceledCount = batch.RequestedCount - batch.SucceededCount - batch.FailedCount;
+                        batch.Status = "canceled";
+                        batch.ReservedBytes = 0;
+                        batch.Version++;
+                        batch.UpdatedAt = now;
+                    }
+                    else
+                    {
+                        batch.CancelRequestedAt ??= now;
+                        batch.Version++;
+                        batch.UpdatedAt = now;
+                    }
+                }
+                if (usage is not null && queuedReservation > 0)
+                {
+                    usage.ReservedBytes = Math.Max(0, usage.ReservedBytes - queuedReservation);
+                    usage.Version++;
+                    usage.UpdatedAt = now;
+                }
+                await database.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                if (active.Any(batch => batch.Status == "running")) return false;
+            }
+            else await transaction.CommitAsync(cancellationToken);
+        }
+
+        var batches = await database.Batches.AsNoTracking().Where(batch => batch.OwnerId == ownerId)
+            .Select(batch => batch.Id).ToListAsync(cancellationToken);
+        foreach (var batchId in batches) await RemoveBatchFilesAsync(database, files, ownerId, batchId, cancellationToken);
+        await using var purgeTransaction = await database.Database.BeginTransactionAsync(cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchSubmission\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Artifact\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchItem\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Batch\" WHERE \"OwnerId\" = {ownerId}", cancellationToken);
+        await purgeTransaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    private async Task RemoveBatchFilesAsync(DocresaDbContext database, IPrivateFileStore? files, Guid ownerId, Guid batchId,
+        CancellationToken cancellationToken)
+    {
+        if (files is null) return;
+        var keys = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && row.BatchId == batchId)
+            .Select(row => row.StorageKey).Concat(database.BatchItems.AsNoTracking()
+                .Where(row => row.OwnerId == ownerId && row.BatchId == batchId && row.TemporaryOutputKey != null)
+                .Select(row => row.TemporaryOutputKey!)).ToListAsync(cancellationToken);
+        foreach (var key in keys) await files.RemoveAsync(new PrivateFileKey(key), cancellationToken);
+    }
+
+    private async Task ReconcileStorageUsageAsync(DocresaDbContext database, CancellationToken cancellationToken)
+    {
+        var ownerIds = await database.UserStorageUsages.AsNoTracking().Select(row => row.OwnerId).ToListAsync(cancellationToken);
+        foreach (var ownerId in ownerIds)
+        {
+            await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            var usage = await database.UserStorageUsages.FromSqlInterpolated($"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {ownerId} FOR UPDATE")
+                .SingleOrDefaultAsync(cancellationToken);
+            if (usage is null) continue;
+            var assetBytes = await database.Assets.AsNoTracking().Where(row => row.OwnerId == ownerId && row.State != "deletion_pending")
+                .SumAsync(row => (long?)row.ByteSize, cancellationToken) ?? 0;
+            var artifactBytes = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && row.DeletedAt == null)
+                .SumAsync(row => (long?)row.ByteSize, cancellationToken) ?? 0;
+            var batchReservations = await database.Batches.AsNoTracking().Where(row => row.OwnerId == ownerId)
+                .GroupBy(row => row.Status).Select(group => new { Status = group.Key, Bytes = group.Sum(batch => batch.ReservedBytes) })
+                .ToDictionaryAsync(group => group.Status, group => group.Bytes, cancellationToken);
+            var allBatchReserved = batchReservations.Values.Sum();
+            var activeBatchReserved = batchReservations.GetValueOrDefault("queued") + batchReservations.GetValueOrDefault("running");
+            var otherReserved = Math.Max(0, usage.ReservedBytes - allBatchReserved);
+            var expectedReserved = checked(otherReserved + activeBatchReserved);
+            await database.Batches.Where(row => row.OwnerId == ownerId && row.Status != "queued" && row.Status != "running"
+                    && row.ReservedBytes > 0)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.ReservedBytes, 0L), cancellationToken);
+            if (usage.UsedBytes != checked(assetBytes + artifactBytes) || usage.ReservedBytes != expectedReserved)
+            {
+                usage.UsedBytes = checked(assetBytes + artifactBytes);
+                usage.ReservedBytes = expectedReserved;
+                usage.Version++;
+                usage.UpdatedAt = DateTimeOffset.UtcNow;
+                await database.SaveChangesAsync(cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
         }
     }
 }

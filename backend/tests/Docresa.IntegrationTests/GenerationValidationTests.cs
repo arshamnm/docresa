@@ -357,6 +357,34 @@ public sealed class GenerationValidationTests
             Assert.False(await failedDb.Artifacts.AnyAsync(row => row.BatchId == failedBatch.Id));
             Assert.Equal(0, (await failedDb.UserStorageUsages.SingleAsync(row => row.OwnerId == final.OwnerId)).ReservedBytes);
         }
+
+        var terminalBatch = await database.Batches.SingleAsync(row => row.Id == thirdBatch.Id);
+        terminalBatch.RetainUntil = DateTimeOffset.UtcNow.AddDays(-1);
+        terminalBatch.ReservedBytes = 23;
+        var usageToReconcile = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
+        usageToReconcile.ReservedBytes = 23;
+        usageToReconcile.UsedBytes = 987654;
+        await database.SaveChangesAsync();
+        using (var cleanupScope = factory.Services.CreateScope())
+        {
+            var services = cleanupScope.ServiceProvider;
+            var cleanup = new Docresa.Api.Services.AccountPurgeService(services.GetRequiredService<IServiceScopeFactory>(),
+                services.GetRequiredService<DocresaOptions>(),
+                services.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Docresa.Api.Services.AccountPurgeService>>());
+            await cleanup.RunOnceAsync(CancellationToken.None);
+        }
+        database.ChangeTracker.Clear();
+        Assert.False(await database.Batches.AnyAsync(row => row.Id == thirdBatch.Id));
+        var remainingArtifactBytes = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == createdBatch.OwnerId
+            && row.DeletedAt == null).SumAsync(row => (long?)row.ByteSize) ?? 0;
+        var reconciled = await database.UserStorageUsages.AsNoTracking().SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
+        Assert.Equal(remainingArtifactBytes, reconciled.UsedBytes);
+        Assert.Equal(0, reconciled.ReservedBytes);
+        var expiredArtifact = await database.Artifacts.AsNoTracking().SingleAsync(row => row.BatchId == createdBatch.Id);
+        Assert.NotNull(expiredArtifact.DeletedAt);
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(new PrivateFileKey(expiredArtifact.StorageKey)));
+        using var cleanedDownload = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
+        Assert.Equal(HttpStatusCode.Gone, cleanedDownload.StatusCode);
     }
 
     private static string Design(Guid variableId) => JsonSerializer.Serialize(new
