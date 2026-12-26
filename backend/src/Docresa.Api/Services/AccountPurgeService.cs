@@ -161,6 +161,50 @@ public sealed class AccountPurgeService(
         }
 
         await ReconcileStorageUsageAsync(database, cancellationToken);
+        await PruneUnpinnedRevisionsAsync(database, now, cancellationToken);
+    }
+
+    private async Task PruneUnpinnedRevisionsAsync(DocresaDbContext database, DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var cutoff = now.AddDays(-configuration.Retention.UnpinnedRevisionDays);
+        var keepRecent = Math.Max(1, configuration.Retention.KeepRecentUnpinnedRevisions);
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH candidates AS (
+                SELECT revision."OwnerId", revision."Id",
+                    ROW_NUMBER() OVER (PARTITION BY revision."OwnerId", revision."DocumentId"
+                        ORDER BY revision."RevisionNumber" DESC, revision."CreatedAt" DESC, revision."Id") AS recent_rank
+                FROM "DocumentRevision" revision
+                WHERE revision."CreatedAt" <= {cutoff}
+                    AND NOT EXISTS (SELECT 1 FROM "Document" current_doc
+                        WHERE current_doc."OwnerId" = revision."OwnerId" AND current_doc."Id" = revision."DocumentId"
+                            AND current_doc."CurrentRevisionId" = revision."Id")
+                    AND NOT EXISTS (SELECT 1 FROM "Batch" batch
+                        WHERE batch."OwnerId" = revision."OwnerId" AND batch."DocumentRevisionId" = revision."Id")
+            )
+            DELETE FROM "DocumentRevision" revision USING candidates
+            WHERE revision."OwnerId" = candidates."OwnerId" AND revision."Id" = candidates."Id"
+                AND candidates.recent_rank > {keepRecent}
+            """, cancellationToken);
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+            WITH candidates AS (
+                SELECT revision."OwnerId", revision."Id",
+                    ROW_NUMBER() OVER (PARTITION BY revision."OwnerId", revision."DatasetId"
+                        ORDER BY revision."RevisionNumber" DESC, revision."CreatedAt" DESC, revision."Id") AS recent_rank
+                FROM "DatasetRevision" revision
+                WHERE revision."CreatedAt" <= {cutoff}
+                    AND NOT EXISTS (SELECT 1 FROM "Dataset" current_dataset
+                        WHERE current_dataset."OwnerId" = revision."OwnerId" AND current_dataset."Id" = revision."DatasetId"
+                            AND current_dataset."CurrentRevisionId" = revision."Id")
+                    AND NOT EXISTS (SELECT 1 FROM "Batch" batch
+                        WHERE batch."OwnerId" = revision."OwnerId" AND batch."DatasetRevisionId" = revision."Id")
+                    AND NOT EXISTS (SELECT 1 FROM "DatasetImport" import
+                        WHERE import."OwnerId" = revision."OwnerId" AND import."ResultingRevisionId" = revision."Id")
+            )
+            DELETE FROM "DatasetRevision" revision USING candidates
+            WHERE revision."OwnerId" = candidates."OwnerId" AND revision."Id" = candidates."Id"
+                AND candidates.recent_rank > {keepRecent}
+            """, cancellationToken);
     }
 
     private async Task CleanupBatchesAsync(DocresaDbContext database, IPrivateFileStore? files, DateTimeOffset now,

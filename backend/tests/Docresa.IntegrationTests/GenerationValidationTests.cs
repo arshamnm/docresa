@@ -364,7 +364,30 @@ public sealed class GenerationValidationTests
         var usageToReconcile = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
         usageToReconcile.ReservedBytes = 23;
         usageToReconcile.UsedBytes = 987654;
+        var oldestDocumentRevision = new DocumentRevision
+        {
+            Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DocumentId = document.Id, RevisionNumber = 90,
+            DesignJson = "{}", ContentChecksum = "old-doc-90", CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
+        };
+        var newestDocumentRevision = new DocumentRevision
+        {
+            Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DocumentId = document.Id, RevisionNumber = 91,
+            DesignJson = "{}", ContentChecksum = "old-doc-91", CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
+        };
+        var oldestDatasetRevision = new DatasetRevision
+        {
+            Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DatasetId = dataset.Id, RevisionNumber = 90,
+            DataJson = "{}", ContentChecksum = "old-data-90", CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
+        };
+        var newestDatasetRevision = new DatasetRevision
+        {
+            Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DatasetId = dataset.Id, RevisionNumber = 91,
+            DataJson = "{}", ContentChecksum = "old-data-91", CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
+        };
+        database.DocumentRevisions.AddRange(oldestDocumentRevision, newestDocumentRevision);
+        database.DatasetRevisions.AddRange(oldestDatasetRevision, newestDatasetRevision);
         await database.SaveChangesAsync();
+        options.Retention.KeepRecentUnpinnedRevisions = 1;
         using (var cleanupScope = factory.Services.CreateScope())
         {
             var services = cleanupScope.ServiceProvider;
@@ -380,6 +403,10 @@ public sealed class GenerationValidationTests
         var reconciled = await database.UserStorageUsages.AsNoTracking().SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
         Assert.Equal(remainingArtifactBytes, reconciled.UsedBytes);
         Assert.Equal(0, reconciled.ReservedBytes);
+        Assert.False(await database.DocumentRevisions.AnyAsync(row => row.Id == oldestDocumentRevision.Id));
+        Assert.True(await database.DocumentRevisions.AnyAsync(row => row.Id == newestDocumentRevision.Id));
+        Assert.False(await database.DatasetRevisions.AnyAsync(row => row.Id == oldestDatasetRevision.Id));
+        Assert.True(await database.DatasetRevisions.AnyAsync(row => row.Id == newestDatasetRevision.Id));
         var expiredArtifact = await database.Artifacts.AsNoTracking().SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.NotNull(expiredArtifact.DeletedAt);
         await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(new PrivateFileKey(expiredArtifact.StorageKey)));
