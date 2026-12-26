@@ -114,8 +114,10 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
         while (item.AttemptCount < Math.Clamp(options.Worker.MaxItemAttempts, 1, 3))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            RenderDiagnostic($"batch item {lease.BatchId}/{item.Id} entering BeginItemAsync");
             if (!await leases.BeginItemAsync(lease.BatchId, lease.LeaseToken, item.Id, cancellationToken))
                 throw new OperationCanceledException("Batch lease was lost.", cancellationToken);
+            RenderDiagnostic($"batch item {lease.BatchId}/{item.Id} returned from BeginItemAsync");
             item.AttemptCount++;
             try
             {
