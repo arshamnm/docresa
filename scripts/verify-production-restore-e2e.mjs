@@ -67,7 +67,8 @@ async function waitForBatch(batchId) {
   for (let attempt = 0; attempt < 180; attempt++) {
     const status = await requireStatus(await request(`/api/v1/batches/${batchId}`), 200, 'Restored batch status');
     lastStatus = status;
-    if (status.status === 'succeeded' && status.succeededCount === 1 && status.failedCount === 0) return status;
+    if (status.status === 'completed' && status.succeededCount === 1 && status.failedCount === 0
+      && status.artifactExpiresAt) return status;
     if (status.failedCount > 0 || status.canceledCount > 0)
       throw new Error(`Restored generation ended with status ${status.status}: ${JSON.stringify(status)}`);
     await new Promise(resolve => setTimeout(resolve, 1000));
