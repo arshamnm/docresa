@@ -108,19 +108,26 @@ public sealed class WorkerRenderCapture
 
     public async Task<RenderCaptureResult> CaptureAsync(RenderCaptureRequest request, CancellationToken cancellationToken = default)
     {
+        Diagnostic("capture request entered WorkerRenderCapture.CaptureAsync");
         ValidateRequest(request);
+        Diagnostic("capture request validated");
         if (!File.Exists(_rendererBundlePath)) throw new FileNotFoundException("Renderer bundle is missing. Build packages/renderer first.", _rendererBundlePath);
+        Diagnostic("renderer bundle exists");
         var manifestPath = Path.Combine(_fontRoot, "manifest.json");
         using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
+        Diagnostic("font manifest loaded");
         var fontFiles = ReadFonts(manifest.RootElement);
+        Diagnostic($"font manifest parsed with {fontFiles.Count} files");
         var document = request.Document;
         var page = document.GetProperty("page");
         var widthCssPx = PagePixels(page.GetProperty("width").GetDouble(), page.GetProperty("unit").GetString()!);
         var heightCssPx = PagePixels(page.GetProperty("height").GetDouble(), page.GetProperty("unit").GetString()!);
+        Diagnostic($"page dimensions resolved to {widthCssPx}x{heightCssPx} CSS pixels");
         var (widthPx, heightPx) = RasterDimensions(widthCssPx, heightCssPx, request.Dpi);
         var outputMegapixels = (long)widthPx * heightPx / 1_000_000d;
         if (request.Format is not RenderOutputFormat.Pdf && outputMegapixels > request.MaxOutputMegapixels)
             throw new InvalidOperationException("output_pixel_limit_exceeded");
+        Diagnostic($"raster dimensions resolved to {widthPx}x{heightPx} pixels");
 
         Diagnostic($"starting Playwright for {request.Format} capture");
         _logger?.LogInformation("Starting Playwright for {Format} capture.", request.Format);
