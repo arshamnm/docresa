@@ -185,7 +185,12 @@ jobs:
             if curl --fail --silent http://127.0.0.1:13000/privacy >/dev/null; then ready=true; break; fi
             sleep 1
           done
-          if [ "$ready" != true ]; then echo 'Production web container did not serve /privacy'; exit 1; fi
+          if [ "$ready" != true ]; then
+            echo 'Production web container did not serve /privacy from the host';
+            docker port docresa-web-smoke || true
+            docker exec docresa-web-smoke node --input-type=module -e "try { const response = await fetch('http://127.0.0.1:3000/privacy'); console.log('Container route status:', response.status); console.log((await response.text()).slice(0, 2000)); } catch (error) { console.error(error); process.exitCode = 1; }" || true
+            exit 1
+          fi
           curl --fail --silent http://127.0.0.1:13000/privacy > "$RUNNER_TEMP/docresa-privacy.html"
           curl --fail --silent http://127.0.0.1:13000/acceptable-use > "$RUNNER_TEMP/docresa-acceptable-use.html"
           grep -Fq 'حریم خصوصی' "$RUNNER_TEMP/docresa-privacy.html"
