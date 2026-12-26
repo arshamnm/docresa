@@ -227,8 +227,19 @@ public sealed class GenerationValidationTests
         await database.Database.ExecuteSqlRawAsync($"DROP FUNCTION \"{functionName}\"()");
 #pragma warning restore EF1002
         database.ChangeTracker.Clear();
-        Assert.True(await new WorkerBatchPublicationService(database, privateFiles, options)
+        await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+        var staleLeaseStore = new RecordingPromotionFileStore(privateFiles);
+        Assert.False(await new WorkerBatchPublicationService(database, staleLeaseStore, options)
             .PublishAsync(recoveredLease, CancellationToken.None));
+        Assert.NotNull(staleLeaseStore.LastPromotedKey);
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(staleLeaseStore.LastPromotedKey!.Value));
+        database.ChangeTracker.Clear();
+        var retryLease = await batchLeases.ClaimNextAsync("integration-worker-3", "integration-renderer", "docresa-fonts-1",
+            TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.NotNull(retryLease);
+        Assert.True(await new WorkerBatchPublicationService(database, privateFiles, options)
+            .PublishAsync(retryLease, CancellationToken.None));
         var artifact = await database.Artifacts.SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.Equal("application/zip", artifact.MediaType);
         Assert.Equal(0, (await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
