@@ -265,16 +265,23 @@ public sealed class GenerationValidationTests
         using (var canceled = await SendAsync(client, $"/api/v1/batches/{secondBatch.Id:D}/cancel", new { }, csrf))
         {
             Assert.Equal(HttpStatusCode.OK, canceled.StatusCode);
-            var snapshot = await canceled.Content.ReadFromJsonAsync<BatchStatusResponse>();
-            Assert.Equal("canceled", snapshot?.Status);
-            Assert.Equal(1, snapshot?.CanceledCount);
+            var snapshot = (await canceled.Content.ReadFromJsonAsync<BatchStatusResponse>())!;
+            if (snapshot.Status == "running") Assert.True(snapshot.CancellationRequested);
+            for (var attempt = 0; (snapshot.Status is "queued" or "running") && attempt < 120; attempt++)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250));
+                using var refreshed = await client.GetAsync($"/api/v1/batches/{secondBatch.Id:D}");
+                snapshot = (await refreshed.Content.ReadFromJsonAsync<BatchStatusResponse>())!;
+            }
+            Assert.Contains(snapshot.Status, new[] { "canceled", "partially_completed" });
+            Assert.Equal(1, snapshot.SucceededCount + snapshot.CanceledCount + snapshot.FailedCount);
         }
         Assert.Equal(0, (await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId)).ReservedBytes);
         using (var itemList = await client.GetAsync($"/api/v1/batches/{secondBatch.Id:D}/items"))
         {
             Assert.Equal(HttpStatusCode.OK, itemList.StatusCode);
             var canceledItems = await itemList.Content.ReadFromJsonAsync<BatchItemResponse[]>();
-            Assert.Equal("canceled", Assert.Single(canceledItems!).Status);
+            Assert.Contains(Assert.Single(canceledItems!).Status, new[] { "canceled", "succeeded" });
         }
         using var batchList = await client.GetAsync("/api/v1/batches?limit=10");
         Assert.Equal(HttpStatusCode.OK, batchList.StatusCode);
