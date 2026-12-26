@@ -84,7 +84,7 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Reason: The API needs the original HTTPS scheme for secure antiforgery cookies while keeping forwarded-header trust narrow.
 - Consequences: Deployment operators must choose an unused private subnet and keep `DOCRESA_TRUSTED_PROXY_ADDRESS` inside it. The production runbook documents both values.
 - Affected files: `backend/src/Docresa.Api/Program.cs`, `compose.production.yaml`, `docs/runbooks/PRODUCTION.md`.
-- Verification: Pending production-like Compose run with CSRF bootstrap and API restart/key reuse.
+- Verification: Production-like Compose passed CSRF bootstrap and key reuse after API restart in [S0017-C187](tracking/sessions/S0017.md#s0017-c187).
 
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 

@@ -43,7 +43,7 @@ Append issues using this format and the next unused ID. Link the issue from its 
 
 ## ISS-0004 — Production CSRF bootstrap fails with InvalidOperationException
 
-- State: open
+- State: resolved
 - Severity: high
 - Blocks gate: yes
 - Milestone/task: 1H/H04
@@ -51,8 +51,8 @@ Append issues using this format and the next unused ID. Link the issue from its 
 - Symptom and reproduction: In production-like Compose, complete migrations and start API, Worker, web and TLS proxy; GET `/auth/csrf` through the proxy. The API returns 500 with an `InvalidOperationException` after successfully creating a Data Protection key file. Run 51959971720 records the observed sequence.
 - Expected behavior: The production API returns a CSRF bootstrap response and persists/reuses its protected Data Protection key across an API restart.
 - Impact: CSRF-protected account and mutation flows cannot be verified through the production proxy; key reuse across restart is not yet proven.
-- Next action: Rerun production Compose with the explicit trusted-proxy forwarded-header fix, verify CSRF bootstrap, and complete the API restart/key reuse assertion.
-- Resolution: none.
+- Next action: none.
+- Resolution: Configured `UseForwardedHeaders` with only the fixed private proxy address in `KnownProxies`, assigned the proxy a reserved high address on the private Compose subnet, and verified CSRF bootstrap plus protected key reuse after API restart in [S0017-C187](sessions/S0017.md#s0017-c187).
 
 ## ISS-0005 — Integration cancellation check can time out
 
