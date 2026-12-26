@@ -31,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && apt-get install -y --no-install-recommends "aspnetcore-runtime-10.0=${ASPNETCORE_RUNTIME_VERSION}-1" \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 10001 --create-home docresa \
-    && install -d -o docresa -g docresa /app /var/lib/docresa /var/tmp/docresa
+    && install -d -o docresa -g docresa /app /var/lib/docresa /var/lib/docresa-keys /var/tmp/docresa
 WORKDIR /app
 COPY --from=importer-deps --chown=docresa:docresa /workspace/node_modules ./node_modules
 COPY --from=importer-deps --chown=docresa:docresa /workspace/packages/design-importer ./packages/design-importer

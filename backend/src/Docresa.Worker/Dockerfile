@@ -12,9 +12,22 @@ COPY packages/renderer/package.json packages/renderer/package.json
 RUN pnpm install --prod --frozen-lockfile --filter @docresa/design-importer
 COPY packages/design-importer/src packages/design-importer/src
 
+FROM node:24.24.0-bookworm-slim AS renderer-build
+WORKDIR /workspace
+RUN npm install --global pnpm@10.34.10
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY packages/design-importer/package.json packages/design-importer/package.json
+COPY packages/renderer/package.json packages/renderer/package.json
+COPY packages/document-schema/package.json packages/document-schema/package.json
+RUN pnpm install --frozen-lockfile --filter @docresa/renderer...
+COPY packages/renderer packages/renderer
+COPY packages/document-schema packages/document-schema
+RUN pnpm --filter @docresa/renderer run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS worker-build
 WORKDIR /src
 COPY . .
+COPY --from=renderer-build /workspace/packages/renderer/dist packages/renderer/dist
 RUN dotnet publish backend/src/Docresa.Worker/Docresa.Worker.csproj --configuration Release --output /out
 
 FROM node:24.24.0-bookworm-slim AS runtime

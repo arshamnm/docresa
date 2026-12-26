@@ -1,0 +1,118 @@
+services:
+  db:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_DB: ${DOCRESA_DB_NAME:?Set DOCRESA_DB_NAME}
+      POSTGRES_USER: ${DOCRESA_DB_ADMIN_USER:?Set DOCRESA_DB_ADMIN_USER}
+      POSTGRES_PASSWORD: ${DOCRESA_DB_ADMIN_PASSWORD:?Set DOCRESA_DB_ADMIN_PASSWORD}
+    volumes:
+      - docresa-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [private]
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/src/Docresa.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOCRESA_CONFIG_FILE: /run/docresa/config.json
+      DOCRESA_SECRETS_FILE: /run/docresa/secrets.json
+    volumes:
+      - ${DOCRESA_CONFIG_FILE:?Set DOCRESA_CONFIG_FILE}:/run/docresa/config.json:ro
+      - ${DOCRESA_SECRETS_FILE:?Set DOCRESA_SECRETS_FILE}:/run/docresa/secrets.json:ro
+      - docresa-storage:/var/lib/docresa
+      - docresa-temp:/var/tmp/docresa
+      - docresa-keyring:/var/lib/docresa-keys
+      - ${DOCRESA_KEY_CERT:?Set DOCRESA_KEY_CERT}:/run/docresa/key-encryption.pfx:ro
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:5080/health/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [private, egress]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/src/Docresa.Worker/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      DOCRESA_CONFIG_FILE: /run/docresa/config.json
+      DOCRESA_SECRETS_FILE: /run/docresa/secrets.json
+    volumes:
+      - ${DOCRESA_CONFIG_FILE:?Set DOCRESA_CONFIG_FILE}:/run/docresa/config.json:ro
+      - ${DOCRESA_SECRETS_FILE:?Set DOCRESA_SECRETS_FILE}:/run/docresa/secrets.json:ro
+      - docresa-storage:/var/lib/docresa
+      - docresa-temp:/var/tmp/docresa
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2g
+    cpus: 2.0
+    pids_limit: 128
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [private]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 96
+    networks: [private]
+    restart: unless-stopped
+
+  proxy:
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    environment:
+      DOCRESA_PUBLIC_HOST: ${DOCRESA_PUBLIC_HOST:?Set DOCRESA_PUBLIC_HOST}
+      NGINX_ENVSUBST_FILTER: ^DOCRESA_PUBLIC_HOST$
+    ports: ["80:8080", "443:8443"]
+    volumes:
+      - ./deploy/nginx/docresa.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${DOCRESA_TLS_DIR:?Set DOCRESA_TLS_DIR}:/run/tls:ro
+    read_only: true
+    tmpfs: [/tmp:rw,noexec,nosuid,size=32m,mode=1777]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    depends_on: [api, web]
+    networks: [private]
+    restart: unless-stopped
+
+volumes:
+  docresa-db:
+  docresa-storage:
+  docresa-temp:
+  docresa-keyring:
+
+networks:
+  private:
+    internal: true
+  egress: {}

@@ -156,6 +156,19 @@ jobs:
           test -s "$RUNNER_TEMP/docresa-normalized.png"
           docker run --rm --entrypoint dpkg-query docresa-api:c05 -W libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libjpeg62-turbo libgif7 librsvg2-2 util-linux
           docker run --rm --entrypoint sh docresa-api:c05 -ec 'for package in libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libjpeg62-turbo libgif7 librsvg2-2 util-linux; do test -s "/usr/share/doc/$package/copyright"; done'
+      - name: Validate and build production Compose images
+        env:
+          DOCRESA_DB_NAME: docresa
+          DOCRESA_DB_ADMIN_USER: docresa_admin
+          DOCRESA_DB_ADMIN_PASSWORD: ci-placeholder-only
+          DOCRESA_CONFIG_FILE: /tmp/docresa-config.json
+          DOCRESA_SECRETS_FILE: /tmp/docresa-secrets.json
+          DOCRESA_KEY_CERT: /tmp/docresa-key-encryption.pfx
+          DOCRESA_TLS_DIR: /tmp/docresa-tls
+          DOCRESA_PUBLIC_HOST: docresa.example.invalid
+        run: |
+          docker compose -f compose.production.yaml config --quiet
+          docker compose -f compose.production.yaml build
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -1,0 +1,35 @@
+{
+  "ConfigVersion": "phase1-v1",
+  "Site": { "PublicOrigin": "https://replace-with-deployment-host", "DisplayTimeZone": "Asia/Tehran" },
+  "Accounts": { "RegistrationEnabled": false, "RequireConfirmedEmail": true, "RecoveryEnabled": true, "PublicBeta": false },
+  "Processing": { "BatchAdmissionEnabled": true, "DesignImportAdmissionEnabled": true },
+  "Limits": {
+    "DesignUploadMiB": 50, "ImageUploadMiB": 25, "SvgUploadMiB": 2,
+    "DatasetUploadMiB": 10, "DocumentJsonMiB": 2, "DatasetJsonMiB": 8,
+    "MaxElements": 100, "MaxGroupDepth": 5, "MaxVariables": 100,
+    "MaxRows": 500, "MaxColumns": 100, "MaxCellCharacters": 4000,
+    "MaxTextCharacters": 10000, "MaxImageMegapixels": 25,
+    "MaxOutputMegapixels": 25, "MaxArchiveEntries": 1000,
+    "MaxExpandedArchiveMiB": 200, "MaxExpansionRatio": 100,
+    "MaxDecodedImportMiB": 256, "MaxActiveBatchesPerUser": 1,
+    "MaxActiveImportsPerUser": 1, "MaxQueuedBatchesGlobal": 100,
+    "MaxStoredBytesPerUserMiB": 2048, "MaxArtifactMiB": 512,
+    "MaxBatchScratchMiB": 1024, "MinFreeStorageMiB": 2048,
+    "MaxDocumentsPerUser": 100, "MaxDatasetsPerUser": 100,
+    "MaxImportsPerUserPerHour": 10, "MaxBatchesPerUserPerHour": 20
+  },
+  "Worker": {
+    "MaxConcurrentBatches": 1, "MaxConcurrentItems": 1,
+    "PollSeconds": 2, "HeartbeatSeconds": 10, "LeaseSeconds": 60,
+    "MaxLeaseAcquisitions": 3, "MaxItemAttempts": 3,
+    "RenderTimeoutSeconds": 30, "ImportTimeoutSeconds": 60,
+    "CleanupIntervalMinutes": 15
+  },
+  "Retention": {
+    "ArtifactsHours": 24, "BatchMetadataDays": 30,
+    "ImportSessionHours": 24, "UnreferencedAssetGraceHours": 24,
+    "UnpinnedRevisionDays": 7, "KeepRecentUnpinnedRevisions": 20,
+    "AccountPurgeHours": 24
+  },
+  "Output": { "DefaultDpi": 150, "AllowedDpi": [72, 96, 150, 300], "JpegQuality": 90, "JpegBackground": "#ffffff" }
+}

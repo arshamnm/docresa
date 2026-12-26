@@ -1,0 +1,36 @@
+# Production deployment and operations
+
+This runbook is a deployment template. It contains no domain, SMTP credential, TLS certificate, encryption certificate, operator contact or backup destination. Supply and verify those values before opening registration or inviting external testers.
+
+## Prepare host and configuration
+
+1. Install the pinned Docker Engine/Compose versions supported by the host. Reserve persistent, monitored storage for PostgreSQL, private files, temporary work and the Identity Data Protection key ring.
+2. Copy `config/docresa.production.example.json` to a protected deployment config file. Set `Site.PublicOrigin` and `DOCRESA_PUBLIC_HOST` to the same HTTPS host. Keep `Accounts.PublicBeta` false and registration disabled until notices and contact details are approved.
+3. Create a private secrets file based on `config/docresa.secrets.example.json`. Set the runtime DB connection to `Host=db;Port=5432;Database=<name>;Username=<runtime-role>;Password=<runtime-password>`; do not use the bootstrap administrator for API/Worker. Create separate runtime and migration roles from the bootstrap DB account. Give the runtime role only connect, schema usage, table DML and sequence usage; give the migration role schema ownership needed by EF. Set absolute storage roots `/var/lib/docresa` and `/var/tmp/docresa`, key ring `/var/lib/docresa-keys`, and mounted encryption certificate path `/run/docresa/key-encryption.pfx`. Configure an authenticated TLS SMTP relay before enabling confirmation or recovery. Keep the file and certificates outside Git and readable only by the deployment operator and service.
+4. Create a mode-restricted environment file for the Compose variables. Set `DOCRESA_DB_ADMIN_USER`, `DOCRESA_DB_ADMIN_PASSWORD`, `DOCRESA_DB_NAME`, `DOCRESA_CONFIG_FILE`, `DOCRESA_SECRETS_FILE`, `DOCRESA_KEY_CERT`, `DOCRESA_TLS_DIR`, and `DOCRESA_PUBLIC_HOST`. The bootstrap DB credentials are used only by the database container health check and operator provisioning. Install `fullchain.pem` and `privkey.pem` in the TLS directory. Protect the environment file and keep it out of shell history.
+5. Validate configuration without printing secret contents: `docker compose --env-file <protected-env-file> -f compose.production.yaml config --quiet`. Inspect the rendered service names and mount paths using a redacted review method.
+
+## Deploy and migrate
+
+Build images before maintenance. Put the proxy in maintenance mode, stop API, Worker and cleanup writes, and confirm no active import/batch lease remains. Apply the checked-in EF migrations once with the migration-only database credential using the pinned .NET SDK and `pnpm db:migrate`; the runtime DB role must not have schema-owner privileges. Then start DB, API, Worker, web and proxy, verify `/health/live`, `/health/ready`, same-origin capabilities, Worker heartbeat/generation health, and one synthetic document/dataset/import/batch/download journey. Remove the migration credential from the execution environment afterward.
+
+Routine rollback is allowed only when the old image supports the current schema. Do not downgrade the database to roll back an image. For incompatible schema changes, restore the complete previous backup set into an isolated environment and rehearse the rollback before production use.
+
+## Alerts and routine checks
+
+- Investigate a Worker heartbeat older than 30 seconds. Do not manually reassign a job before its lease expires.
+- Escalate a queue age above 10 minutes, lease recovery exhaustion, repeated cleanup/finalization errors, low free storage, or an unready DB.
+- Use application status and read-only database queries to inspect stuck batches/imports. Cancel through the owner flow or supported service procedure, then wait for fencing/recovery. Never set job status directly in SQL.
+- Check artifact expiry and cleanup counters, quota reconciliation results and account purge progress. A deleted account may remain in encrypted backups until those backups expire.
+- On SMTP failure, disable new account confirmation/recovery actions if delivery is unavailable; do not log or copy token-bearing links. Test relay connectivity with a synthetic account after recovery.
+- Before renderer/font upgrades, disable admission, drain active work, verify no active leases, deploy the matching web/API/Worker release and manifests, then re-enable admission.
+
+## Backup target
+
+The target is nightly backups, RPO 24 hours, RTO 4 hours, and 14-day retention. These are operational targets, not service guarantees. Use an off-host backup destination with access controls and encryption configured at the backup system.
+
+For consistency, enable maintenance response at the proxy, stop API/Worker/cleanup writes, wait for bounded work or fence expired leases, and then capture PostgreSQL, private storage, Data Protection keys, image/config manifests and the minimum private config required to decrypt data. Do not include SMTP passwords or TLS private keys unless the backup system specifically requires them; store those through the separate secret-management recovery procedure.
+
+## Restore drill
+
+Restore into a fresh isolated host/volume set, never over production. Record the backup identifier and start/end times. Restore PostgreSQL and private files, mount the matching key ring and required config, apply compatible migrations, verify artifact references/checksums and run quota reconciliation. Authenticate a synthetic account, reopen one document and dataset, create a new batch and download/inspect its ZIP. Capture elapsed time, observed data age, failures and cleanup. If elapsed restore time exceeds four hours, record the RTO target as unmet and update the recovery procedure before claiming readiness.
