@@ -38,6 +38,10 @@ public sealed class AccountManagementTests
         var canceledAssetId = Guid.NewGuid();
         using var canceledSource = new MemoryStream(sourceBytes);
         var canceledSourceKey = await files.StageAsync(canceledSource, PrivateStorageArea.Staging, user.Id, canceledAssetId, 100);
+        var retainedAssetId = Guid.NewGuid();
+        var retainedBytes = new byte[100];
+        using var retainedSource = new MemoryStream(retainedBytes);
+        var retainedKey = await files.StageAsync(retainedSource, PrivateStorageArea.Staging, user.Id, retainedAssetId, 200);
         var created = DateTimeOffset.UtcNow.AddHours(-49);
         var database = services.GetRequiredService<DocresaDbContext>();
         database.Assets.Add(new Asset
@@ -51,6 +55,12 @@ public sealed class AccountManagementTests
             Id = canceledAssetId, OwnerId = user.Id, StorageKey = canceledSourceKey.Value, MediaType = "application/vnd.adobe.photoshop",
             ByteSize = sourceBytes.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(sourceBytes)),
             State = "staging", CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-10)
+        });
+        database.Assets.Add(new Asset
+        {
+            Id = retainedAssetId, OwnerId = user.Id, StorageKey = retainedKey.Value, MediaType = "application/octet-stream",
+            ByteSize = retainedBytes.LongLength, Checksum = Convert.ToHexStringLower(SHA256.HashData(retainedBytes)),
+            State = "staging", CreatedAt = DateTimeOffset.UtcNow
         });
         database.UserStorageUsages.Add(new UserStorageUsage
         {

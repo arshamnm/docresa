@@ -196,11 +196,24 @@ public sealed class AccountPurgeService(
 
         var expiredBatches = await database.Batches.AsNoTracking().Where(batch => batch.Status != "queued" && batch.Status != "running"
                 && batch.RetainUntil <= now).OrderBy(batch => batch.RetainUntil).Take(50)
-            .Select(batch => new { batch.Id, batch.OwnerId }).ToListAsync(cancellationToken);
+            .Select(batch => new { batch.Id, batch.OwnerId, batch.ReservedBytes }).ToListAsync(cancellationToken);
         foreach (var candidate in expiredBatches)
         {
             await RemoveBatchFilesAsync(database, files, candidate.OwnerId, candidate.Id, cancellationToken);
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
+            if (candidate.ReservedBytes > 0)
+            {
+                var usage = await database.UserStorageUsages.FromSqlInterpolated(
+                        $"SELECT * FROM \"UserStorageUsage\" WHERE \"OwnerId\" = {candidate.OwnerId} FOR UPDATE")
+                    .SingleOrDefaultAsync(cancellationToken);
+                if (usage is not null)
+                {
+                    usage.ReservedBytes = Math.Max(0, usage.ReservedBytes - candidate.ReservedBytes);
+                    usage.Version++;
+                    usage.UpdatedAt = now;
+                    await database.SaveChangesAsync(cancellationToken);
+                }
+            }
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchSubmission\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"Artifact\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
             await database.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"BatchItem\" WHERE \"OwnerId\" = {candidate.OwnerId} AND \"BatchId\" = {candidate.Id}", cancellationToken);
