@@ -340,6 +340,8 @@ jobs:
           test -s "$RUNNER_TEMP/docresa-backup-drill/storage.tar"
           test -s "$RUNNER_TEMP/docresa-backup-drill/keyring.tar"
           "${compose[@]}" stop api worker web proxy
+          export DOCRESA_PRIVATE_SUBNET=10.241.0.0/24
+          export DOCRESA_TRUSTED_PROXY_ADDRESS=10.241.0.254
           restore=(docker compose --project-name docresa-restore-smoke -f compose.production.yaml -f "$RUNNER_TEMP/docresa-smtp-overlay.yaml")
           "${restore[@]}" up --detach --wait db smtp
           "${restore[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" <<'SQL'
