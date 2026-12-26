@@ -275,6 +275,10 @@ jobs:
               echo "Worker Chromium sandbox setting: $(${compose[@]} exec -T worker printenv DOCRESA_CHROMIUM_SANDBOX 2>/dev/null || true)"
               echo "Worker render diagnostics setting: $(${compose[@]} exec -T worker printenv DOCRESA_RENDER_DIAGNOSTICS 2>/dev/null || true)"
               echo "Worker diagnostic code marker: $(${compose[@]} exec -T worker node -e "const fs=require('fs');const image=fs.readFileSync('/app/worker/Docresa.Worker.dll');process.stdout.write(image.includes(Buffer.from('docresa-render-diagnostics.log','utf16le'))?'present':'absent')" 2>/dev/null || true)"
+              echo "Packaged Playwright Node version: $(${compose[@]} exec -T worker sh -c 'driver=$(find /app/worker/.playwright/node -type f -name node -print -quit); timeout 5 "$driver" --version' 2>&1 || true)"
+              echo "Packaged Playwright CLI version: $(${compose[@]} exec -T worker timeout 5 node /app/worker/.playwright/package/cli.js --version 2>&1 || true)"
+              echo "Worker dotnet/node processes:"
+              "${compose[@]}" exec -T worker node -e "const fs=require('fs');for(const pid of fs.readdirSync('/proc')){if(!/^\\d+$/.test(pid))continue;try{const command=fs.readFileSync('/proc/'+pid+'/cmdline').toString().replace(/\\0/g,' ').trim();if(/dotnet|playwright|node/i.test(command))console.log(pid,command)}catch{}}" || true
               echo "Worker diagnostic file:"
               "${compose[@]}" exec -T worker sh -c 'cat /tmp/docresa-render-diagnostics.log 2>/dev/null || true'
               "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "Status", "TerminalErrorCode", "AcquisitionCount", "LeaseOwner", "LeaseExpiresAt", "RequestedCount", "SucceededCount", "FailedCount" FROM "Batch" ORDER BY "CreatedAt" DESC LIMIT 3' || true
