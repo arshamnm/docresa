@@ -208,6 +208,11 @@ jobs:
           compose=(docker compose --project-name docresa-production-smoke -f compose.production.yaml)
           cleanup_compose() {
             local result=$?
+            if [ "$result" -ne 0 ]; then
+              "${compose[@]}" ps || true
+              "${compose[@]}" logs --no-color --tail 80 api worker proxy || true
+              "${compose[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys' || true
+            fi
             "${compose[@]}" down --volumes --remove-orphans || true
             return "$result"
           }
@@ -238,8 +243,10 @@ jobs:
           "${compose[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; for (const [path, text] of [['/privacy', 'حریم خصوصی'], ['/acceptable-use', 'استفاده مجاز']]) { const response = await fetch('https://proxy:8443' + path, { headers: { host: 'docresa.example.invalid' } }); const body = await response.text(); if (!response.ok || !body.includes(text)) throw new Error(path + ' returned ' + response.status + ' or missed its Farsi title'); console.log(path + ' served through the private proxy'); }"
           worker_ready=$("${compose[@]}" exec -T db psql -qAt -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c "SELECT CASE WHEN EXISTS (SELECT 1 FROM \"WorkerHeartbeat\" WHERE \"HealthCode\" = 'healthy' AND \"GenerationHealthCode\" = 'healthy' AND \"LastHeartbeatAt\" > now() - interval '45 seconds') THEN 1 ELSE 0 END")
           test "$worker_ready" = 1
+          echo 'Worker generation readiness passed'
           "${compose[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/auth/csrf', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) throw new Error('API CSRF bootstrap returned ' + response.status);"
           "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
+          echo 'Data Protection key created'
           "${compose[@]}" restart api
           ready=false
           for attempt in {1..30}; do
@@ -247,7 +254,9 @@ jobs:
             sleep 1
           done
           test "$ready" = true
+          echo 'API readiness passed after restart'
           "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
+          echo 'Data Protection key persisted across restart'
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
