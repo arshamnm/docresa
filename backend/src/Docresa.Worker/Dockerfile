@@ -20,6 +20,7 @@ COPY packages/design-importer/package.json packages/design-importer/package.json
 COPY packages/renderer/package.json packages/renderer/package.json
 COPY packages/document-schema/package.json packages/document-schema/package.json
 RUN pnpm install --frozen-lockfile --filter @docresa/renderer...
+COPY scripts/build-renderer.mjs scripts/build-renderer.mjs
 COPY packages/renderer packages/renderer
 COPY packages/document-schema packages/document-schema
 RUN pnpm --filter @docresa/renderer run build
