@@ -147,10 +147,12 @@ public sealed class GenerationValidationTests
         Assert.Equal(1, submittedBatch.RequestedCount);
         using var scope = factory.Services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+        var staleLeaseExpiry = DateTimeOffset.UtcNow.AddSeconds(-1);
         await database.Batches.Where(row => row.Id == createdBatchId)
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.RendererReleaseId, "integration-renderer")
-                .SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+                .SetProperty(row => row.LeaseExpiresAt,
+                    row => row.Status == "running" ? staleLeaseExpiry : (DateTimeOffset?)null));
         foreach (var submissionResponse in submissions) submissionResponse.Dispose();
 
         using (var reused = await SendBatchAsync(client, new
