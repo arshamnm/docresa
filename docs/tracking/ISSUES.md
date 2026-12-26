@@ -54,6 +54,19 @@ Append issues using this format and the next unused ID. Link the issue from its 
 - Next action: Rerun production Compose with stack-only exception diagnostics, identify and fix the production CSRF failure, then rerun the restart assertion.
 - Resolution: none.
 
+## ISS-0005 — Integration cancellation check can time out
+
+- State: open
+- Severity: medium
+- Blocks gate: yes
+- Milestone/task: 1H/H01
+- First observed: [S0017-C183](sessions/S0017.md#s0017-c183)
+- Symptom and reproduction: Run the full PostgreSQL integration suite. `GenerationValidationTests.Validation_checks_all_selected_rows_and_stable_id_bindings_without_creating_a_batch` requests cancellation of its second batch and polls for up to 30 seconds, but one Verify run observed the batch remain `running` for the whole window.
+- Expected behavior: A canceled queued/running batch reaches a terminal state within the integration test's bounded wait and releases its reservation.
+- Impact: The full integration suite is intermittent or exposes a cancellation liveness defect; the H01 suite cannot be marked passing until resolved.
+- Next action: Rerun the failed integration job to distinguish a transient runner delay from a cancellation defect; if repeated, inspect cancellation worker logs/state and correct the underlying behavior.
+- Resolution: none.
+
 ```text
 ## ISS-0001 — Concrete title
 - State: open | resolved
