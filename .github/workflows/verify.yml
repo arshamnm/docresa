@@ -276,6 +276,7 @@ jobs:
               "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "WorkerId", "HealthCode", "GenerationHealthCode", "LastHeartbeatAt" FROM "WorkerHeartbeat"' || true
               "${compose[@]}" ps || true
               "${compose[@]}" logs --no-color --tail 80 api worker proxy smtp || true
+              "${compose[@]}" logs --no-color --since 5m worker 2>&1 | rg 'Rendering batch item|Chromium capture completed|Starting Playwright|Launching Chromium|Chromium launched|Chromium page created|Renderer page loaded|Rendering document in Chromium|Document rendered in Chromium|rendering batch item .* failed' || true
               "${compose[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys' || true
             fi
             if [ ${#restore[@]} -gt 0 ]; then "${restore[@]}" down --volumes --remove-orphans || true; fi
