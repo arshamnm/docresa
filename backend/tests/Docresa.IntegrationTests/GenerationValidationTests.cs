@@ -182,10 +182,11 @@ public sealed class GenerationValidationTests
                 TimeSpan.FromSeconds(60), CancellationToken.None);
         }
         var competingClaims = await Task.WhenAll(CompetingClaimAsync("integration-worker-1"), CompetingClaimAsync("integration-worker-racer"));
-        var firstLease = Assert.IsType<BatchLease>(Assert.Single(competingClaims.Where(lease => lease is not null)));
-        Assert.Single(competingClaims.Where(lease => lease is null));
+        var firstLease = Assert.IsType<BatchLease>(Assert.Single(competingClaims, lease => lease is not null));
+        Assert.Null(Assert.Single(competingClaims, lease => lease is null));
         Assert.NotNull(firstLease);
         Assert.Equal(createdBatch.Id, firstLease.BatchId);
+        var batchLeases = new BatchLeaseService(database);
         createdBatch.LeaseExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
         await database.SaveChangesAsync();
         var recoveredLease = await batchLeases.ClaimNextAsync("integration-worker-2", "renderer-v1", "docresa-fonts-1",
