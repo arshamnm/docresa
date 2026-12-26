@@ -372,17 +372,17 @@ jobs:
           test "$recovery_seconds" -lt 14400
           echo "Synthetic isolated backup and restore passed in ${recovery_seconds}s (RTO target < 14400s); DB, storage, and keyring restored."
           du -h "$RUNNER_TEMP/docresa-backup-drill"/*
-          "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
+          "${restore[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
           echo 'Data Protection key created'
-          "${compose[@]}" restart api
+          "${restore[@]}" restart api
           ready=false
           for attempt in {1..30}; do
-            if "${compose[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/health/ready', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) process.exit(1);" 2>/dev/null; then ready=true; break; fi
+            if "${restore[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/health/ready', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) process.exit(1);" 2>/dev/null; then ready=true; break; fi
             sleep 1
           done
           test "$ready" = true
           echo 'API readiness passed after restart'
-          "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
+          "${restore[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
           echo 'Data Protection key persisted across restart'
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
