@@ -41,6 +41,19 @@
 
 Append issues using this format and the next unused ID. Link the issue from its milestone/session; preserve resolved history.
 
+## ISS-0004 — Production CSRF bootstrap fails with InvalidOperationException
+
+- State: open
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H04
+- First observed: [S0017-C182](sessions/S0017.md#s0017-c182)
+- Symptom and reproduction: In production-like Compose, complete migrations and start API, Worker, web and TLS proxy; GET `/auth/csrf` through the proxy. The API returns 500 with an `InvalidOperationException` after successfully creating a Data Protection key file. Run 51959971720 records the observed sequence.
+- Expected behavior: The production API returns a CSRF bootstrap response and persists/reuses its protected Data Protection key across an API restart.
+- Impact: CSRF-protected account and mutation flows cannot be verified through the production proxy; key reuse across restart is not yet proven.
+- Next action: Rerun production Compose with stack-only exception diagnostics, identify and fix the production CSRF failure, then rerun the restart assertion.
+- Resolution: none.
+
 ```text
 ## ISS-0001 — Concrete title
 - State: open | resolved

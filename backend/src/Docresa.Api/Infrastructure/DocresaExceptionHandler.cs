@@ -18,8 +18,8 @@ public sealed class DocresaExceptionHandler(ILogger<DocresaExceptionHandler> log
         };
 
         if (status == StatusCodes.Status500InternalServerError)
-            logger.LogError("Unhandled API exception. CorrelationId {CorrelationId}; exception type {ExceptionType}.",
-                httpContext.TraceIdentifier, exception.GetType().Name);
+            logger.LogError("Unhandled API exception. CorrelationId {CorrelationId}; exception type {ExceptionType}; stack trace {StackTrace}.",
+                httpContext.TraceIdentifier, exception.GetType().Name, exception.StackTrace);
 
         httpContext.Response.StatusCode = status;
         httpContext.Response.ContentType = "application/problem+json";
