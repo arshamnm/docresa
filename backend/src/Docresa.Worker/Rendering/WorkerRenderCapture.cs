@@ -61,7 +61,11 @@ public sealed class WorkerRenderCapture
     private void Diagnostic(string message)
     {
         if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            File.AppendAllText(Path.Combine(Path.GetTempPath(), "docresa-render-diagnostics.log"),
+                $"{DateTimeOffset.UtcNow:O} {message}{Environment.NewLine}");
             _logger?.LogWarning("render-diagnostic: {Message}", message);
+        }
     }
 
     public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true,
