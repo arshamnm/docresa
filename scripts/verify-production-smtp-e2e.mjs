@@ -1,7 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import process from 'node:process';
 
-const origin = 'https://127.0.0.1';
+const origin = process.env.DOCRESA_SMOKE_ORIGIN || 'https://127.0.0.1';
 const host = process.env.DOCRESA_PUBLIC_HOST;
 const messageDirectory = process.env.DOCRESA_SMTP_MESSAGE_DIRECTORY;
 if (!host || !messageDirectory) throw new Error('Smoke-test host and SMTP message directory must be set.');

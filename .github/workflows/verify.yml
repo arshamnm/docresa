@@ -244,6 +244,14 @@ jobs:
                 interval: 2s
                 timeout: 2s
                 retries: 15
+            web:
+              environment:
+                DOCRESA_PUBLIC_HOST: docresa.example.invalid
+                DOCRESA_SMOKE_ORIGIN: https://proxy:8443
+                DOCRESA_SMTP_MESSAGE_DIRECTORY: /var/lib/docresa-smtp
+              volumes:
+                - ./scripts/verify-production-smtp-e2e.mjs:/tmp/verify-production-smtp-e2e.mjs:ro
+                - ${DOCRESA_SMTP_MESSAGE_DIRECTORY}:/var/lib/docresa-smtp:ro
           YAML
           compose=(docker compose --project-name docresa-production-smoke -f compose.production.yaml -f "$RUNNER_TEMP/docresa-smtp-overlay.yaml")
           cleanup_compose() {
@@ -294,7 +302,7 @@ jobs:
           test "$worker_ready" = 1
           echo 'Worker generation readiness passed'
           "${compose[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/auth/csrf', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) throw new Error('API CSRF bootstrap returned ' + response.status);"
-          NODE_TLS_REJECT_UNAUTHORIZED=0 node scripts/verify-production-smtp-e2e.mjs
+          "${compose[@]}" exec -T -e NODE_TLS_REJECT_UNAUTHORIZED=0 web node /tmp/verify-production-smtp-e2e.mjs
           "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
           echo 'Data Protection key created'
           "${compose[@]}" restart api
