@@ -6,7 +6,9 @@ using Docresa.Worker.Rendering;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddDocresaConfiguration();
-builder.Services.AddSingleton<WorkerRenderCapture>();
+var chromiumSandboxValue = Environment.GetEnvironmentVariable("DOCRESA_CHROMIUM_SANDBOX");
+var chromiumSandbox = chromiumSandboxValue is null || bool.Parse(chromiumSandboxValue);
+builder.Services.AddSingleton(new WorkerRenderCapture(chromiumSandbox: chromiumSandbox));
 builder.Services.AddSingleton<SvgAssetSanitizer>();
 var configuration = DocresaConfigurationLoader.LoadFromEnvironment();
 builder.Services.AddDocresaPersistence(configuration.Database.ConnectionString);

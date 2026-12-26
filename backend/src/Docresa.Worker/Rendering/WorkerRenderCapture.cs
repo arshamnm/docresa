@@ -54,13 +54,15 @@ public sealed class WorkerRenderCapture
     private readonly string _rendererBundlePath;
     private readonly string _fontRoot;
     private readonly string _pdfInfoExecutable;
+    private readonly bool _chromiumSandbox;
 
-    public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo")
+    public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true)
     {
         var root = assetRoot ?? Path.Combine(AppContext.BaseDirectory, "rendering");
         _rendererBundlePath = Path.Combine(root, "renderer.iife.js");
         _fontRoot = Path.Combine(root, "fonts");
         _pdfInfoExecutable = pdfInfoExecutable;
+        _chromiumSandbox = chromiumSandbox;
     }
 
     public string CheckGenerationReadiness(string? browserRootOverride = null, string? sandboxPathOverride = null)
@@ -110,7 +112,7 @@ public sealed class WorkerRenderCapture
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
-            ChromiumSandbox = true,
+            ChromiumSandbox = _chromiumSandbox,
             Timeout = request.TimeoutMilliseconds,
         });
         var isPdf = request.Format is RenderOutputFormat.Pdf;
@@ -271,7 +273,7 @@ public sealed class WorkerRenderCapture
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
-            ChromiumSandbox = true,
+            ChromiumSandbox = _chromiumSandbox,
             Timeout = CaptureTimeoutMilliseconds,
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -309,7 +311,7 @@ public sealed class WorkerRenderCapture
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
-            ChromiumSandbox = true,
+            ChromiumSandbox = _chromiumSandbox,
             Timeout = CaptureTimeoutMilliseconds,
         });
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions

@@ -57,6 +57,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       DOCRESA_CONFIG_FILE: /run/docresa/config.json
       DOCRESA_SECRETS_FILE: /run/docresa/secrets.json
+      DOCRESA_CHROMIUM_SANDBOX: ${DOCRESA_CHROMIUM_SANDBOX:-true}
     volumes:
       - ${DOCRESA_CONFIG_FILE:?Set DOCRESA_CONFIG_FILE}:/run/docresa/config.json:ro
       - ${DOCRESA_SECRETS_FILE:?Set DOCRESA_SECRETS_FILE}:/run/docresa/secrets.json:ro

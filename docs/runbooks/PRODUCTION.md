@@ -10,6 +10,8 @@ This runbook is a deployment template. It contains no domain, SMTP credential, T
 4. Create a mode-restricted environment file for the Compose variables. Set `DOCRESA_DB_ADMIN_USER`, `DOCRESA_DB_ADMIN_PASSWORD`, `DOCRESA_DB_NAME`, `DOCRESA_CONFIG_FILE`, `DOCRESA_SECRETS_FILE`, `DOCRESA_KEY_CERT`, `DOCRESA_TLS_DIR`, and `DOCRESA_PUBLIC_HOST`. Choose an unused private Docker subnet in `DOCRESA_PRIVATE_SUBNET` and assign the proxy's fixed private address in `DOCRESA_TRUSTED_PROXY_ADDRESS` within that subnet; the API trusts forwarded scheme and client address headers only from that proxy address. The defaults are `172.30.0.0/24` and `172.30.0.254`, outside the low addresses assigned dynamically to other services. The bootstrap DB credentials are used only by the database container health check and operator provisioning. Install `fullchain.pem` and `privkey.pem` in the TLS directory. Protect the environment file and keep it out of shell history.
 5. Validate configuration without printing secret contents: `docker compose --env-file <protected-env-file> -f compose.production.yaml config --quiet`. Inspect the rendered service names and mount paths using a redacted review method.
 
+The Worker enables Chromium's sandbox by default. On container hosts where the setuid sandbox cannot run, set `DOCRESA_CHROMIUM_SANDBOX=false` for the Worker only. Keep the Worker non-root, read-only, capability-dropped, resource-limited and on the private network; verify a rendered batch after changing this setting.
+
 ## Provision database roles
 
 Open an interactive administrative `psql` session inside the database container:

@@ -98,6 +98,18 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `scripts/ci-smtp.Dockerfile`, `scripts/ci-smtp-server.cjs`, `scripts/ci-smtp/package.json`, `scripts/ci-smtp/package-lock.json`, `scripts/verify-production-smtp-e2e.mjs`, `.github/workflows/verify.yml`.
 - Verification: Production Compose authenticated SMTP confirmation/recovery, password reset, account deletion and access denial passed in [S0017-C190](tracking/sessions/S0017.md#s0017-c190).
 
+## DEC-0011 — Make Chromium sandbox use configurable for isolated workers
+
+- Date: 2026-12-26
+- Status: active
+- Source: 1H/H04 production Compose render verification in [S0017](tracking/sessions/S0017.md).
+- Problem: The confined production Compose Worker claimed one render item and kept it running indefinitely with Chromium sandboxing enabled, while its generation readiness heartbeat remained healthy. Both PDF and PNG smoke outputs reproduced the stall.
+- Decision: Keep Chromium sandboxing enabled by default and allow an explicit Worker-only `DOCRESA_CHROMIUM_SANDBOX=false` setting for container hosts where the sandbox cannot run. Use that setting in the isolated CI Compose smoke, where the Worker remains non-root, read-only, capability-dropped, resource-limited and network-isolated.
+- Reason: Some container runtimes do not support Chromium's setuid sandbox even when the helper is installed. The Worker container still supplies separate process, filesystem, network and resource boundaries for the browser.
+- Consequences: Production deployments should retain the default unless a real rendered batch proves sandbox startup is unsupported on that host. Any override requires rechecking an actual batch and documenting the host-specific reason.
+- Affected files: `backend/src/Docresa.Worker/Program.cs`, `backend/src/Docresa.Worker/Rendering/WorkerRenderCapture.cs`, `compose.production.yaml`, `.github/workflows/verify.yml`, `docs/runbooks/PRODUCTION.md`.
+- Verification: Pending a successful production Compose render and restore drill.
+
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 
 - Date: 2026-12-21

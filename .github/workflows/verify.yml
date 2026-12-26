@@ -221,6 +221,9 @@ jobs:
           export DOCRESA_TRUSTED_PROXY_ADDRESS=10.240.0.254
           cat > "$RUNNER_TEMP/docresa-smtp-overlay.yaml" <<'YAML'
           services:
+            worker:
+              environment:
+                DOCRESA_CHROMIUM_SANDBOX: "false"
             api:
               environment:
                 SSL_CERT_FILE: /run/docresa/smtp-ca.pem
