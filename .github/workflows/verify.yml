@@ -181,6 +181,71 @@ jobs:
           }
           trap cleanup EXIT
           docker exec docresa-web-smoke node --input-type=module -e "let ready = false; for (let attempt = 0; attempt < 30; attempt++) { try { const response = await fetch('http://127.0.0.1:3000/privacy'); if (response.ok) { ready = true; break; } } catch {} await new Promise(resolve => setTimeout(resolve, 1000)); } if (!ready) throw new Error('Production web container did not serve /privacy'); for (const [path, text] of [['/privacy', 'حریم خصوصی'], ['/acceptable-use', 'استفاده مجاز']]) { const response = await fetch('http://127.0.0.1:3000' + path); const body = await response.text(); if (!response.ok || !body.includes(text)) throw new Error(path + ' returned ' + response.status + ' or missed its Farsi title'); console.log(path + ' served with expected Farsi title'); }"
+          docker rm --force docresa-web-smoke >/dev/null 2>&1 || true
+          trap - EXIT
+          mkdir -p "$DOCRESA_TLS_DIR"
+          chmod 755 "$DOCRESA_TLS_DIR"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$DOCRESA_PUBLIC_HOST" -keyout "$DOCRESA_TLS_DIR/privkey.pem" -out "$DOCRESA_TLS_DIR/fullchain.pem" >/dev/null 2>&1
+          openssl pkcs12 -export -out "$DOCRESA_KEY_CERT" -inkey "$DOCRESA_TLS_DIR/privkey.pem" -in "$DOCRESA_TLS_DIR/fullchain.pem" -passout pass:ci-ephemeral-only >/dev/null 2>&1
+          chmod 644 "$DOCRESA_KEY_CERT" "$DOCRESA_TLS_DIR/privkey.pem" "$DOCRESA_TLS_DIR/fullchain.pem"
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const config = JSON.parse(readFileSync('config/docresa.production.example.json', 'utf8'));
+          config.Site.PublicOrigin = `https://${process.env.DOCRESA_PUBLIC_HOST}`;
+          config.Accounts = { RegistrationEnabled: false, RequireConfirmedEmail: false, RecoveryEnabled: false, PublicBeta: false };
+          writeFileSync(process.env.DOCRESA_CONFIG_FILE, JSON.stringify(config));
+          const secrets = JSON.parse(readFileSync('config/docresa.secrets.example.json', 'utf8'));
+          secrets.Database.ConnectionString = 'Host=db;Port=5432;Database=docresa;Username=docresa_runtime;Password=ci-runtime-only';
+          secrets.Storage.RootPath = '/var/lib/docresa';
+          secrets.Storage.TemporaryRootPath = '/var/tmp/docresa';
+          secrets.Identity.KeyRingPath = '/var/lib/docresa-keys';
+          secrets.Identity.KeyEncryptionCertificatePath = '/run/docresa/key-encryption.pfx';
+          secrets.Identity.KeyEncryptionCertificatePassword = 'ci-ephemeral-only';
+          secrets.Smtp = { Host: '', Port: 0, Username: '', Password: '', FromAddress: '', DevelopmentSinkPath: '' };
+          writeFileSync(process.env.DOCRESA_SECRETS_FILE, JSON.stringify(secrets));
+          NODE
+          chmod 644 "$DOCRESA_CONFIG_FILE" "$DOCRESA_SECRETS_FILE"
+          cat > "$RUNNER_TEMP/docresa-compose-runtime.yaml" <<'YAML'
+          services:
+            db:
+              ports:
+                - "127.0.0.1:15432:5432"
+            proxy:
+              ports:
+                - "127.0.0.1:18443:8443"
+          YAML
+          compose=(docker compose --project-name docresa-production-smoke -f compose.production.yaml -f "$RUNNER_TEMP/docresa-compose-runtime.yaml")
+          cleanup_compose() {
+            local result=$?
+            "${compose[@]}" down --volumes --remove-orphans || true
+            return "$result"
+          }
+          trap cleanup_compose EXIT
+          "${compose[@]}" up --detach --wait db
+          "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" <<'SQL'
+          CREATE ROLE docresa_migrator LOGIN PASSWORD 'ci-migrator-only';
+          CREATE ROLE docresa_runtime LOGIN PASSWORD 'ci-runtime-only';
+          GRANT CONNECT ON DATABASE docresa TO docresa_migrator, docresa_runtime;
+          ALTER SCHEMA public OWNER TO docresa_migrator;
+          GRANT USAGE ON SCHEMA public TO docresa_runtime;
+          SQL
+          DOCRESA_EF_CONNECTION_STRING='Host=127.0.0.1;Port=15432;Database=docresa;Username=docresa_migrator;Password=ci-migrator-only' pnpm db:migrate
+          "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" <<'SQL'
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO docresa_runtime;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO docresa_runtime;
+          ALTER DEFAULT PRIVILEGES FOR ROLE docresa_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO docresa_runtime;
+          ALTER DEFAULT PRIVILEGES FOR ROLE docresa_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO docresa_runtime;
+          SQL
+          "${compose[@]}" up --detach api worker web proxy
+          ready=false
+          for attempt in {1..45}; do
+            if curl --fail --insecure --silent --resolve "$DOCRESA_PUBLIC_HOST:18443:127.0.0.1" "https://$DOCRESA_PUBLIC_HOST:18443/health/ready" >/dev/null; then ready=true; break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then "${compose[@]}" ps; "${compose[@]}" logs --no-color --tail 100 api worker proxy; exit 1; fi
+          curl --fail --insecure --silent --resolve "$DOCRESA_PUBLIC_HOST:18443:127.0.0.1" "https://$DOCRESA_PUBLIC_HOST:18443/privacy" | grep -Fq 'حریم خصوصی'
+          curl --fail --insecure --silent --resolve "$DOCRESA_PUBLIC_HOST:18443:127.0.0.1" "https://$DOCRESA_PUBLIC_HOST:18443/acceptable-use" | grep -Fq 'استفاده مجاز'
+          "${compose[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c "SELECT 1 FROM \"WorkerHeartbeat\" WHERE \"HealthCode\" = 'healthy' AND \"GenerationHealthCode\" = 'healthy' AND \"LastHeartbeatAt\" > now() - interval '45 seconds'"
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
