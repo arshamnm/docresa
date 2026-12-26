@@ -45,10 +45,14 @@ Routine rollback is allowed only when the old image supports the current schema.
 ## Alerts and routine checks
 
 - The Worker image installs Playwright-pinned Chromium and its required libraries at build time. The Worker stays non-root with all Linux capabilities dropped; its Chromium sandbox helper is the only setuid binary, and the Worker omits `no-new-privileges` so Chromium can use that sandbox. Never add `--no-sandbox`. Verify one rendered batch on the target host before opening admission.
+- Before changing config, install the new file atomically with operator-only permissions and run `docker compose ... config --quiet` using the protected environment file. Restart only the affected API/Worker services; do not rely on startup to run migrations. Confirm readiness, capabilities and generation heartbeat before enabling new work.
+- To disable registration, set `Accounts.RegistrationEnabled` false and restart API. Keep public beta disabled until confirmed email, recovery, privacy/acceptable-use details and operational contact are in place.
 - Investigate a Worker heartbeat older than 30 seconds. Do not manually reassign a job before its lease expires.
 - Escalate a queue age above 10 minutes, lease recovery exhaustion, repeated cleanup/finalization errors, low free storage, or an unready DB.
-- Use application status and read-only database queries to inspect stuck batches/imports. Cancel through the owner flow or supported service procedure, then wait for fencing/recovery. Never set job status directly in SQL.
-- Check artifact expiry and cleanup counters, quota reconciliation results and account purge progress. A deleted account may remain in encrypted backups until those backups expire.
+- For stuck batches/imports, correlate service logs by opaque resource ID and inspect status, lease expiry and count fields with read-only SQL. Use owner-scoped status/items APIs for details. Cancel through the owner flow, then wait for fencing/recovery; never set status, counts or lease tokens directly in SQL.
+- Cleanup expires artifact/import metadata and removes files through the Worker. Check cleanup logs/counters and retained storage references before retrying cleanup; never delete files by hand or construct paths from row data. Quota reconciliation derives usage from durable metadata; inspect its reported drift and keep valid referenced files.
+- Account deletion disables access immediately and queues purge after the configured retention period. Check purge status/logs; do not delete account rows or pinned revisions manually. Encrypted backups can retain deleted-account data until their backup retention ends.
+- On low disk, disable batch/import admission, allow bounded work to finish or cancel it and wait for lease expiry. Check the configured storage and temporary mounts plus backup-system retention. Remove only expired backups through the backup system; do not clear active scratch or published files manually.
 - On SMTP failure, disable new account confirmation/recovery actions if delivery is unavailable; do not log or copy token-bearing links. Test relay connectivity with a synthetic account after recovery.
 - Before renderer/font upgrades, disable admission, drain active work, verify no active leases, deploy the matching web/API/Worker release and manifests, then re-enable admission.
 
