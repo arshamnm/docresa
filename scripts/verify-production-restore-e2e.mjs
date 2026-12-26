@@ -78,18 +78,14 @@ await requireStatus(await send('/auth/login', {
 }), 200, 'Login after isolated restore');
 const previousArtifactBytes = await download(state.batchId, 'Restored pre-backup artifact');
 
-const newBatch = await requireStatus(await request('/api/v1/batches', {
-  method: 'POST',
-  body: {
+const newBatch = await requireStatus(await send('/api/v1/batches', {
     documentRevisionId: state.documentRevisionId,
     datasetRevisionId: state.datasetRevisionId,
     rowSelection: { kind: 'all' },
     bindings: [{ variableId: state.variableId, source: 'column', columnId: state.columnId }],
     output: { format: 'png', dpi: 96, jpegBackground: null, filenameColumnId: null },
     acknowledgedWarningCodes: []
-  },
-  extraHeaders: { 'idempotency-key': randomUUID() }
-}), 202, 'Post-restore batch submission');
+  }, { 'idempotency-key': randomUUID() }), 202, 'Post-restore batch submission');
 await waitForBatch(newBatch.id);
 const restoredArtifactBytes = await download(newBatch.id, 'Post-restore generation download');
 
