@@ -16,6 +16,9 @@ importers:
       '@tanstack/react-virtual':
         specifier: 3.15.4
         version: 3.15.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
       immer:
         specifier: 11.2.15
         version: 11.2.15
