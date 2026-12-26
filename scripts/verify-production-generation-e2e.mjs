@@ -116,6 +116,7 @@ const createdDocument = await expect(await send('/api/v1/documents', {
   heightMm: 80,
   backgroundColor: '#ffffff'
 }), 201, 'Document creation');
+const currentDocument = await expect(await request(`/api/v1/documents/${createdDocument.id}`), 200, 'Document reload before revision save');
 const design = {
   schemaVersion: 1,
   page: { width: 120, height: 80, unit: 'mm', background: { kind: 'color', color: '#ffffff' } },
@@ -132,13 +133,14 @@ const design = {
 const savedDocument = await expect(await send(`/api/v1/documents/${createdDocument.id}/revisions`, {
   clientSaveId: randomUUID(),
   design
-}, { 'if-match': createdDocument.etag }), 200, 'Document revision save');
+}, { 'if-match': currentDocument.etag }), 200, 'Document revision save');
 
 const createdDataset = await expect(await send('/api/v1/datasets', {
   name: 'Restore drill data',
   sourceDocumentId: createdDocument.id
 }), 201, 'Dataset creation');
 const columnId = createdDataset.data.columns[0].id;
+const currentDataset = await expect(await request(`/api/v1/datasets/${createdDataset.id}`), 200, 'Dataset reload before revision save');
 const savedDataset = await expect(await send(`/api/v1/datasets/${createdDataset.id}/revisions`, {
   clientSaveId: randomUUID(),
   data: {
@@ -146,7 +148,7 @@ const savedDataset = await expect(await send(`/api/v1/datasets/${createdDataset.
     columns: [{ id: columnId, header: 'name' }],
     rows: [['آزمایش بازیابی']]
   }
-}, { 'if-match': createdDataset.etag }), 200, 'Dataset revision save');
+}, { 'if-match': currentDataset.etag }), 200, 'Dataset revision save');
 
 const batchRequest = {
   documentRevisionId: savedDocument.revisionId,
