@@ -113,6 +113,9 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
             item.AttemptCount++;
             try
             {
+                logger.LogInformation("Rendering batch item {BatchId}/{ItemId} attempt {AttemptCount} as {Format}; Chromium sandbox setting is {ChromiumSandbox}.",
+                    lease.BatchId, item.Id, item.AttemptCount, GetString(output, "Format"),
+                    Environment.GetEnvironmentVariable("DOCRESA_CHROMIUM_SANDBOX") ?? "true");
                 var values = ResolveValues(design, dataset, item.RowIndex, bindings);
                 var root = output;
                 var format = GetString(root, "Format") switch
@@ -126,6 +129,8 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
                     GetInt(root, "Dpi", options.Output.DefaultDpi), GetString(root, "JpegBackground") ?? options.Output.JpegBackground,
                     options.Limits.MaxOutputMegapixels, checked((long)options.Limits.MaxArtifactMiB * 1024 * 1024),
                     checked(options.Worker.RenderTimeoutSeconds * 1000)), cancellationToken);
+                logger.LogInformation("Chromium capture completed for batch item {BatchId}/{ItemId}; staging {ByteCount} bytes.",
+                    lease.BatchId, item.Id, capture.Bytes.LongLength);
                 await using var source = new MemoryStream(capture.Bytes, writable: false);
                 var key = await files.StageAsync(source, PrivateStorageArea.BatchScratch, lease.OwnerId, item.Id,
                     checked((long)options.Limits.MaxArtifactMiB * 1024 * 1024), cancellationToken);
@@ -142,13 +147,17 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
             catch (InvalidDataException exception)
             {
                 var code = SafeCode(exception.Message);
+                logger.LogWarning(exception, "Batch item {BatchId}/{ItemId} rejected with {ErrorCode}.", lease.BatchId, item.Id, code);
                 if (!await leases.FailItemAsync(lease.BatchId, lease.LeaseToken, item.Id, code, false, cancellationToken))
                     throw new OperationCanceledException("Batch lease was lost.", cancellationToken);
                 return;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 var retry = item.AttemptCount < Math.Clamp(options.Worker.MaxItemAttempts, 1, 3);
+                logger.LogWarning(exception,
+                    "Rendering batch item {BatchId}/{ItemId} attempt {AttemptCount} failed; retrying: {Retry}.",
+                    lease.BatchId, item.Id, item.AttemptCount, retry);
                 if (!await leases.FailItemAsync(lease.BatchId, lease.LeaseToken, item.Id, "render_transient_failure", retry, cancellationToken))
                     throw new OperationCanceledException("Batch lease was lost.", cancellationToken);
                 if (!retry) return;
