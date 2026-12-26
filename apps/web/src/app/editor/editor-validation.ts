@@ -1,4 +1,4 @@
-import { validateDocumentV1 } from "../../../../../packages/document-schema/src/validate";
+import { validateDocumentV1 } from "@docresa/document-schema/src/validate";
 import type { DocresaDocumentV1, Element } from "../../../../../packages/document-schema/src/generated/document-v1";
 
 const SUPPORTED_FONTS = new Set(["vazirmatn", "noto-sans"]);
