@@ -288,6 +288,15 @@ jobs:
               "${compose[@]}" logs --no-color --tail 80 api worker proxy smtp || true
               "${compose[@]}" logs --no-color --since 5m worker 2>&1 | rg 'render-diagnostic:|Rendering batch item|Chromium capture completed|Starting Playwright|Launching Chromium|Chromium launched|Chromium page created|Renderer page loaded|Rendering document in Chromium|Document rendered in Chromium|rendering batch item .* failed' || true
               "${compose[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys' || true
+              if [ ${#restore[@]} -gt 0 ]; then
+                echo 'Restored stack failure diagnostics:'
+                "${restore[@]}" ps || true
+                "${restore[@]}" logs --no-color --tail 120 api worker proxy smtp || true
+                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "Status", "TerminalErrorCode", "AcquisitionCount", "LeaseOwner", "LeaseExpiresAt", "RequestedCount", "SucceededCount", "FailedCount" FROM "Batch" ORDER BY "CreatedAt" DESC LIMIT 3' || true
+                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "BatchId", "RowIndex", "Status", "ErrorCode", "AttemptCount" FROM "BatchItem" ORDER BY "CreatedAt" DESC LIMIT 5' || true
+                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "BatchId", "OwnerId", "StorageKey", "DeletedAt", "ExpiresAt" FROM "Artifact" ORDER BY "CreatedAt" DESC LIMIT 5' || true
+                "${restore[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys /var/lib/docresa' || true
+              fi
             fi
             if [ ${#restore[@]} -gt 0 ]; then "${restore[@]}" down --volumes --remove-orphans || true; fi
             "${compose[@]}" down --volumes --remove-orphans || true

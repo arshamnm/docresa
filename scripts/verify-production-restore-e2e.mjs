@@ -52,8 +52,10 @@ async function requireStatus(response, expected, label) {
 
 async function download(batchId, label) {
   const response = await request(`/api/v1/batches/${batchId}/artifact`);
-  if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/zip')
-    throw new Error(`${label} returned ${response.status} or was not a ZIP.`);
+  if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/zip') {
+    const detail = await response.text();
+    throw new Error(`${label} returned ${response.status} or was not a ZIP: ${detail.slice(0, 1000)}`);
+  }
   const bytes = Buffer.from(await response.arrayBuffer());
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b)
     throw new Error(`${label} did not contain a ZIP archive.`);
@@ -61,14 +63,16 @@ async function download(batchId, label) {
 }
 
 async function waitForBatch(batchId) {
+  let lastStatus = null;
   for (let attempt = 0; attempt < 180; attempt++) {
     const status = await requireStatus(await request(`/api/v1/batches/${batchId}`), 200, 'Restored batch status');
-    if (status.succeededCount === 1 && status.failedCount === 0) return;
+    lastStatus = status;
+    if (status.status === 'succeeded' && status.succeededCount === 1 && status.failedCount === 0) return status;
     if (status.failedCount > 0 || status.canceledCount > 0)
-      throw new Error(`Restored generation ended with status ${status.status}`);
+      throw new Error(`Restored generation ended with status ${status.status}: ${JSON.stringify(status)}`);
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
-  throw new Error('Worker did not finish the restored generation in 180 seconds.');
+  throw new Error(`Worker did not finish the restored generation in 180 seconds: ${JSON.stringify(lastStatus)}`);
 }
 
 await requireStatus(await send('/auth/login', {
@@ -86,7 +90,8 @@ const newBatch = await requireStatus(await send('/api/v1/batches', {
     output: { format: 'png', dpi: 96, jpegBackground: null, filenameColumnId: null },
     acknowledgedWarningCodes: []
   }, { 'idempotency-key': randomUUID() }), 202, 'Post-restore batch submission');
-await waitForBatch(newBatch.id);
+const restoredBatch = await waitForBatch(newBatch.id);
+console.log(`Post-restore batch reached terminal status: ${JSON.stringify(restoredBatch)}`);
 const restoredArtifactBytes = await download(newBatch.id, 'Post-restore generation download');
 
 await bootstrap();
