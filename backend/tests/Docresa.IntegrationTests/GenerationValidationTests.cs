@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Xunit;
 using WorkerBatchPublicationService = BatchWorker::Docresa.Worker.BatchPublicationService;
 
@@ -208,6 +209,20 @@ public sealed class GenerationValidationTests
         var checksum = Convert.ToHexStringLower(SHA256.HashData(renderedBytes));
         Assert.True(await batchLeases.CompleteItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id,
             stagedOutput.Value, renderedBytes.LongLength, checksum, CancellationToken.None));
+        var publishFailureStore = new RecordingPromotionFileStore(privateFiles);
+        var functionName = $"reject_artifact_{Guid.NewGuid():N}";
+        var triggerName = $"reject_artifact_insert_{Guid.NewGuid():N}";
+        await database.Database.ExecuteSqlRawAsync($"CREATE FUNCTION \"{functionName}\"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected publication commit failure'; END; $$");
+        await database.Database.ExecuteSqlRawAsync($"CREATE TRIGGER \"{triggerName}\" BEFORE INSERT ON \"Artifact\" FOR EACH ROW EXECUTE FUNCTION \"{functionName}\"()");
+        var injectedFailure = await Assert.ThrowsAsync<DbUpdateException>(() => new WorkerBatchPublicationService(database, publishFailureStore, options)
+            .PublishAsync(recoveredLease, CancellationToken.None));
+        Assert.IsType<PostgresException>(injectedFailure.InnerException);
+        Assert.False(await database.Artifacts.AnyAsync(row => row.BatchId == createdBatch.Id));
+        Assert.NotNull(publishFailureStore.LastPromotedKey);
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(publishFailureStore.LastPromotedKey!.Value));
+        await database.Database.ExecuteSqlRawAsync($"DROP TRIGGER \"{triggerName}\" ON \"Artifact\"");
+        await database.Database.ExecuteSqlRawAsync($"DROP FUNCTION \"{functionName}\"()");
+        database.ChangeTracker.Clear();
         Assert.True(await new WorkerBatchPublicationService(database, privateFiles, options)
             .PublishAsync(recoveredLease, CancellationToken.None));
         var artifact = await database.Artifacts.SingleAsync(row => row.BatchId == createdBatch.Id);
@@ -453,6 +468,34 @@ public sealed class GenerationValidationTests
         columns = new[] { new { id = columnId, header = "name" }, new { id = Guid.NewGuid(), header = "unused" } },
         rows = new[] { new[] { "آناهیتا", "x" }, new[] { "", "y" } }
     });
+
+    private sealed class RecordingPromotionFileStore(IPrivateFileStore inner) : IPrivateFileStore
+    {
+        public PrivateFileKey? LastPromotedKey { get; private set; }
+
+        public Task<PrivateFileKey> StageAsync(Stream source, PrivateStorageArea area, Guid ownerId, Guid resourceId,
+            long maximumBytes, CancellationToken cancellationToken = default) =>
+            inner.StageAsync(source, area, ownerId, resourceId, maximumBytes, cancellationToken);
+
+        public Task<(PrivateFileKey Key, Stream Stream)> CreateStagedWriteAsync(Guid ownerId, Guid resourceId,
+            long maximumBytes, CancellationToken cancellationToken = default) =>
+            inner.CreateStagedWriteAsync(ownerId, resourceId, maximumBytes, cancellationToken);
+
+        public Task<Stream> OpenReadAsync(PrivateFileKey key, CancellationToken cancellationToken = default) =>
+            inner.OpenReadAsync(key, cancellationToken);
+
+        public async Task<PrivateFileKey> PromoteAsync(PrivateFileKey stagedKey, PrivateStorageArea destination,
+            CancellationToken cancellationToken = default)
+        {
+            LastPromotedKey = await inner.PromoteAsync(stagedKey, destination, cancellationToken);
+            return LastPromotedKey.Value;
+        }
+
+        public Task RemoveAsync(PrivateFileKey key, CancellationToken cancellationToken = default) => inner.RemoveAsync(key, cancellationToken);
+        public Task<long> GetSizeAsync(PrivateFileKey key, CancellationToken cancellationToken = default) => inner.GetSizeAsync(key, cancellationToken);
+        public long GetAvailableBytes(PrivateStorageArea area) => inner.GetAvailableBytes(area);
+        public Task<bool> CheckWritableAsync(CancellationToken cancellationToken = default) => inner.CheckWritableAsync(cancellationToken);
+    }
 
     private static async Task<string> BootstrapAsync(HttpClient client)
     {
