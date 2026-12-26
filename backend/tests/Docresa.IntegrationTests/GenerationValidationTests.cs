@@ -196,6 +196,12 @@ public sealed class GenerationValidationTests
         Assert.NotNull(firstLease);
         Assert.Equal(createdBatch.Id, firstLease.BatchId);
         var batchLeases = new BatchLeaseService(database);
+        var item = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
+        Assert.True(await batchLeases.BeginItemAsync(createdBatch.Id, firstLease.LeaseToken, item.Id, CancellationToken.None));
+        var privateFiles = scope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
+        var abandonedRenderedBytes = Encoding.UTF8.GetBytes("rendered before worker interruption");
+        var abandonedRenderedOutput = await privateFiles.StageAsync(new MemoryStream(abandonedRenderedBytes), PrivateStorageArea.BatchScratch,
+            createdBatch.OwnerId, item.Id, 1024);
         await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
         database.Entry(createdBatch).State = EntityState.Detached;
@@ -203,12 +209,13 @@ public sealed class GenerationValidationTests
             TimeSpan.FromSeconds(60), CancellationToken.None);
         Assert.NotNull(recoveredLease);
         Assert.NotEqual(firstLease.LeaseToken, recoveredLease.LeaseToken);
-        var item = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
-        Assert.False(await batchLeases.BeginItemAsync(createdBatch.Id, firstLease.LeaseToken, item.Id, CancellationToken.None));
+        Assert.False(await batchLeases.CompleteItemAsync(createdBatch.Id, firstLease.LeaseToken, item.Id,
+            abandonedRenderedOutput.Value, abandonedRenderedBytes.LongLength,
+            Convert.ToHexStringLower(SHA256.HashData(abandonedRenderedBytes)), CancellationToken.None));
+        await privateFiles.RemoveAsync(abandonedRenderedOutput);
         Assert.True(await batchLeases.BeginItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id, CancellationToken.None));
         using var unavailableArtifact = await client.GetAsync($"/api/v1/batches/{createdBatch.Id:D}/artifact");
         Assert.Equal(HttpStatusCode.NotFound, unavailableArtifact.StatusCode);
-        var privateFiles = scope.ServiceProvider.GetRequiredService<IPrivateFileStore>();
         var renderedBytes = Encoding.UTF8.GetBytes("verified row output");
         var stagedOutput = await privateFiles.StageAsync(new MemoryStream(renderedBytes), PrivateStorageArea.BatchScratch,
             createdBatch.OwnerId, item.Id, 1024);
