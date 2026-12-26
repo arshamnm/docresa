@@ -206,7 +206,7 @@ jobs:
           NODE
           chmod 644 "$DOCRESA_CONFIG_FILE" "$DOCRESA_SECRETS_FILE"
           export DOCRESA_PRIVATE_SUBNET=10.240.0.0/24
-          export DOCRESA_TRUSTED_PROXY_ADDRESS=10.240.0.2
+          export DOCRESA_TRUSTED_PROXY_ADDRESS=10.240.0.254
           compose=(docker compose --project-name docresa-production-smoke -f compose.production.yaml)
           cleanup_compose() {
             local result=$?

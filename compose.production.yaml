@@ -23,7 +23,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       DOCRESA_CONFIG_FILE: /run/docresa/config.json
       DOCRESA_SECRETS_FILE: /run/docresa/secrets.json
-      DOCRESA_TRUSTED_PROXY_ADDRESS: ${DOCRESA_TRUSTED_PROXY_ADDRESS:-172.30.0.2}
+      DOCRESA_TRUSTED_PROXY_ADDRESS: ${DOCRESA_TRUSTED_PROXY_ADDRESS:-172.30.0.254}
     volumes:
       - ${DOCRESA_CONFIG_FILE:?Set DOCRESA_CONFIG_FILE}:/run/docresa/config.json:ro
       - ${DOCRESA_SECRETS_FILE:?Set DOCRESA_SECRETS_FILE}:/run/docresa/secrets.json:ro
@@ -110,7 +110,7 @@ services:
     depends_on: [api, web]
     networks:
       private:
-        ipv4_address: ${DOCRESA_TRUSTED_PROXY_ADDRESS:-172.30.0.2}
+        ipv4_address: ${DOCRESA_TRUSTED_PROXY_ADDRESS:-172.30.0.254}
     restart: unless-stopped
 
 volumes:
