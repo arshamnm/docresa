@@ -272,6 +272,8 @@ jobs:
             local result=$?
             if [ "$result" -ne 0 ]; then
               echo "Worker generation readiness value: ${worker_ready:-unset}"
+              echo "Worker Chromium sandbox setting: $(${compose[@]} exec -T worker printenv DOCRESA_CHROMIUM_SANDBOX 2>/dev/null || true)"
+              echo "Worker render diagnostics setting: $(${compose[@]} exec -T worker printenv DOCRESA_RENDER_DIAGNOSTICS 2>/dev/null || true)"
               "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "Status", "TerminalErrorCode", "AcquisitionCount", "LeaseOwner", "LeaseExpiresAt", "RequestedCount", "SucceededCount", "FailedCount" FROM "Batch" ORDER BY "CreatedAt" DESC LIMIT 3' || true
               "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "BatchId", "RowIndex", "Status", "ErrorCode", "AttemptCount" FROM "BatchItem" ORDER BY "CreatedAt" DESC LIMIT 5' || true
               "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "WorkerId", "HealthCode", "GenerationHealthCode", "LastHeartbeatAt" FROM "WorkerHeartbeat"' || true
