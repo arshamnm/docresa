@@ -170,13 +170,26 @@ jobs:
           docker compose -f compose.production.yaml config --quiet
           docker compose -f compose.production.yaml build
           docker compose -f compose.production.yaml run --detach --no-deps --name docresa-web-smoke --publish 127.0.0.1:13000:3000 web
-          trap 'docker rm --force docresa-web-smoke >/dev/null 2>&1 || true' EXIT
+          cleanup() {
+            local result=$?
+            if [ "$result" -ne 0 ]; then
+              docker inspect --format '{{json .State}}' docresa-web-smoke || true
+              docker logs docresa-web-smoke || true
+            fi
+            docker rm --force docresa-web-smoke >/dev/null 2>&1 || true
+            return "$result"
+          }
+          trap cleanup EXIT
+          ready=false
           for attempt in {1..30}; do
-            if curl --fail --silent http://127.0.0.1:13000/privacy >/dev/null; then break; fi
+            if curl --fail --silent http://127.0.0.1:13000/privacy >/dev/null; then ready=true; break; fi
             sleep 1
           done
-          curl --fail --silent http://127.0.0.1:13000/privacy | grep -q 'حریم خصوصی'
-          curl --fail --silent http://127.0.0.1:13000/acceptable-use | grep -q 'استفاده مجاز'
+          if [ "$ready" != true ]; then echo 'Production web container did not serve /privacy'; exit 1; fi
+          curl --fail --silent http://127.0.0.1:13000/privacy > "$RUNNER_TEMP/docresa-privacy.html"
+          curl --fail --silent http://127.0.0.1:13000/acceptable-use > "$RUNNER_TEMP/docresa-acceptable-use.html"
+          grep -Fq 'حریم خصوصی' "$RUNNER_TEMP/docresa-privacy.html"
+          grep -Fq 'استفاده مجاز' "$RUNNER_TEMP/docresa-acceptable-use.html"
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
