@@ -224,6 +224,8 @@ jobs:
             worker:
               environment:
                 DOCRESA_CHROMIUM_SANDBOX: "false"
+                Logging__LogLevel__Docresa.Worker.BatchQueueService: Information
+                Logging__LogLevel__Docresa.Worker.Rendering.WorkerRenderCapture: Information
             api:
               environment:
                 SSL_CERT_FILE: /run/docresa/smtp-ca.pem
