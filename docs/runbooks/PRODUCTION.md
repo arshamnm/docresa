@@ -46,7 +46,7 @@ Routine rollback is allowed only when the old image supports the current schema.
 
 ## Alerts and routine checks
 
-- The Worker image installs Playwright-pinned Chromium and its required libraries at build time. The Worker stays non-root with all Linux capabilities dropped; its Chromium sandbox helper is the only setuid binary, and the Worker omits `no-new-privileges` so Chromium can use that sandbox. Never add `--no-sandbox`. Verify one rendered batch on the target host before opening admission.
+- The Worker image installs Playwright-pinned Chromium and its required libraries at build time. The Worker stays non-root with all Linux capabilities dropped; its Chromium sandbox helper is the only setuid binary, and the Worker omits `no-new-privileges` so Chromium can use that sandbox. Keep sandboxing enabled unless the host cannot run it; if needed, set `DOCRESA_CHROMIUM_SANDBOX=false` for the Worker only, preserve the other Worker restrictions, and verify one rendered batch on that host before opening admission.
 - Before changing config, install the new file atomically with operator-only permissions and run `docker compose ... config --quiet` using the protected environment file. Restart only the affected API/Worker services; do not rely on startup to run migrations. Confirm readiness, capabilities and generation heartbeat before enabling new work.
 - To disable registration, set `Accounts.RegistrationEnabled` false and restart API. Keep public beta disabled until confirmed email, recovery, privacy/acceptable-use details and operational contact are in place.
 - Investigate a Worker heartbeat older than 30 seconds. Do not manually reassign a job before its lease expires.
