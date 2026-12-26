@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Moveable from "react-moveable";
 import Selecto from "react-selecto";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
@@ -74,7 +74,9 @@ export default function InteractionSandbox() {
   const [elements, setElements] = useState<Element[]>(initialElements);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [zoom, setZoom] = useState(1);
+  const [hydrated, setHydrated] = useState(false);
   const dragBase = useRef<Affine | null>(null);
+  useEffect(() => setHydrated(true), []);
   const selectedElement = useMemo(() => findElement(elements, selectedIds[0] ?? ""), [elements, selectedIds]);
   const target = selectedIds.length === 1 ? (typeof document === "undefined" ? null : document.getElementById(`interaction-item-${selectedIds[0]}`)) : null;
 
@@ -90,7 +92,7 @@ export default function InteractionSandbox() {
   const choose = (id: string) => setSelectedIds([id]);
 
   return (
-    <main className="sandbox-shell" dir="rtl">
+    <main className="sandbox-shell" dir="rtl" data-hydrated={hydrated ? "true" : "false"}>
       <header className="sandbox-toolbar">
         <div>
           <h1>آزمایش تعامل و ماتریس</h1>

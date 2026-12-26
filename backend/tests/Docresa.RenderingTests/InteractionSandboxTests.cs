@@ -26,9 +26,11 @@ public sealed class InteractionSandboxTests
         await page.GotoAsync("http://127.0.0.1:3000/interaction-sandbox", new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
         Assert.Equal("rtl", await page.Locator("main.sandbox-shell").GetAttributeAsync("dir"));
         Assert.Equal("ltr", await page.Locator(".sandbox-stage").GetAttributeAsync("dir"));
+        await page.Locator("main.sandbox-shell[data-hydrated='true']").WaitForAsync();
 
         var title = page.Locator("#interaction-item-sandbox-label");
         await title.ClickAsync();
+        await page.Locator("#interaction-item-sandbox-label[data-selected='true']").WaitForAsync();
         var originalMatrix = await page.Locator("code").InnerTextAsync();
         var titleBox = await title.BoundingBoxAsync();
         Assert.NotNull(titleBox);
