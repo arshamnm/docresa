@@ -86,6 +86,18 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `backend/src/Docresa.Api/Program.cs`, `compose.production.yaml`, `docs/runbooks/PRODUCTION.md`.
 - Verification: Production-like Compose passed CSRF bootstrap and key reuse after API restart in [S0017-C187](tracking/sessions/S0017.md#s0017-c187).
 
+## DEC-0010 — Exercise production SMTP through an isolated authenticated TLS sink
+
+- Date: 2026-12-26
+- Status: active
+- Source: 1H/H01 requirement for SMTP-enabled recovery and account deletion E2E.
+- Problem: Existing account lifecycle integration tests replace `IAccountEmailSender` with an in-memory capturing sender, so they do not verify the production `SmtpClient` TLS/authentication path.
+- Decision: Add a CI-only SMTP sink using pinned `smtp-server@3.15.0` (MIT-0) and an ephemeral self-signed certificate. Configure the production Compose API with registration/confirmation/recovery enabled, trust the ephemeral relay certificate only in that test, and assert delivered confirmation/recovery links, password invalidation and account deletion.
+- Reason: Verify the production email transport and the user-facing recovery flow without sending messages to a real relay or using production credentials.
+- Consequences: The test relay, credentials, certificate and message storage are ephemeral and removed by the workflow cleanup. They are not part of production Compose or deployment config.
+- Affected files: `scripts/ci-smtp.Dockerfile`, `scripts/ci-smtp-server.cjs`, `scripts/ci-smtp/package.json`, `scripts/ci-smtp/package-lock.json`, `scripts/verify-production-smtp-e2e.mjs`, `.github/workflows/verify.yml`.
+- Verification: Pending hosted production Compose run.
+
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 
 - Date: 2026-12-21

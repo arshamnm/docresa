@@ -1,0 +1,8 @@
+{
+  "name": "docresa-ci-smtp",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "smtp-server": "3.15.0"
+  }
+}
