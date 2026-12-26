@@ -10,6 +10,10 @@ using Xunit.Abstractions;
 
 namespace Docresa.RenderingTests;
 
+[CollectionDefinition("Renderer benchmark", DisableParallelization = true)]
+public sealed class RendererBenchmarkCollection { }
+
+[Collection("Renderer benchmark")]
 public sealed class RendererBenchmarkTests(ITestOutputHelper output)
 {
     [RendererBenchmarkFact]
