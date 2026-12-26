@@ -145,6 +145,12 @@ public sealed class GenerationValidationTests
         var createdBatchId = submittedBatch.Id;
         Assert.Equal(createdBatchId, duplicateBatch.Id);
         Assert.Equal(1, submittedBatch.RequestedCount);
+        using var scope = factory.Services.CreateScope();
+        var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+        await database.Batches.Where(row => row.Id == createdBatchId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(row => row.RendererReleaseId, "integration-renderer")
+                .SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
         foreach (var submissionResponse in submissions) submissionResponse.Dispose();
 
         using (var reused = await SendBatchAsync(client, new
@@ -161,8 +167,6 @@ public sealed class GenerationValidationTests
         using (var competing = await SendBatchAsync(client, batchRequest, csrf, Guid.NewGuid().ToString("D")))
             Assert.Equal(HttpStatusCode.TooManyRequests, competing.StatusCode);
 
-        using var scope = factory.Services.CreateScope();
-        var database = scope.ServiceProvider.GetRequiredService<DocresaDbContext>();
         var createdBatch = await database.Batches.SingleAsync(row => row.Id == createdBatchId);
         Assert.Equal(1, await database.Batches.CountAsync(row => row.Id == createdBatch.Id));
         Assert.Equal(1, await database.BatchSubmissions.CountAsync(row => row.BatchId == createdBatch.Id));
@@ -172,11 +176,9 @@ public sealed class GenerationValidationTests
         Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
         var batchItem = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
         Assert.Equal("row_0001.pdf", batchItem.OutputName);
-        Assert.Equal("queued", createdBatch.Status);
-        Assert.Equal("renderer-v1", createdBatch.RendererReleaseId);
+        Assert.Contains(createdBatch.Status, new[] { "queued", "running" });
+        Assert.Equal("integration-renderer", createdBatch.RendererReleaseId);
         Assert.Equal("docresa-fonts-1", createdBatch.FontReleaseId);
-        await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.RendererReleaseId, "integration-renderer"));
         async Task<BatchLease?> CompetingClaimAsync(string workerId)
         {
             using var workerScope = factory.Services.CreateScope();

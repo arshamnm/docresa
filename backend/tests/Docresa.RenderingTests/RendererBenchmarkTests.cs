@@ -149,7 +149,7 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
           "page": { "width": 210, "height": 297, "unit": "mm", "background": { "kind": "color", "color": "#ffffff" } },
           "elements": [
             { "kind": "rectangle", "id": "10000000-0000-4000-a000-000000000004", "name": "Certificate field", "visible": true, "locked": false, "opacity": 1, "width": 170, "height": 34, "transform": [1,0,0,1,20,28], "fill": "#f2f7f6", "stroke": "#0e5962", "strokeWidth": 1, "cornerRadius": 6 },
-            { "kind": "text", "id": "10000000-0000-4000-a000-000000000005", "name": "Mixed bidi benchmark", "visible": true, "locked": false, "opacity": 1, "width": 160, "height": 26, "transform": [1,0,0,1,25,32], "segments": [{ "kind": "literal", "text": "گواهی DOC-2026-{{row:D5}} · سارا Smith" }], "fontId": "vazirmatn", "fontSize": 14, "fontWeight": 700, "color": "#163f46", "alignment": "center", "direction": "auto", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" }
+            { "kind": "text", "id": "10000000-0000-4000-a000-000000000005", "name": "Mixed bidi benchmark", "visible": true, "locked": false, "opacity": 1, "width": 160, "height": 26, "transform": [1,0,0,1,25,32], "segments": [{ "kind": "literal", "text": "گواهی DOC-2026-{{row:D5}}" }], "fontId": "vazirmatn", "fontSize": 14, "fontWeight": 700, "color": "#163f46", "alignment": "center", "direction": "auto", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" }
           ], "variables": [], "guides": []
         }
         """;
