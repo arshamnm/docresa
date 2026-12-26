@@ -9,7 +9,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fa" dir="rtl">
-      <body>{children}</body>
+      <body>
+        {children}
+        <footer className="site-notices" dir="rtl">
+          <a href="/privacy">حریم خصوصی</a>
+          <a href="/acceptable-use">استفاده مجاز</a>
+        </footer>
+      </body>
     </html>
   );
 }

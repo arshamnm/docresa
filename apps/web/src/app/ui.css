@@ -223,3 +223,11 @@ button:disabled { cursor: wait; opacity: .65; }
   color: var(--muted, #5b6c70);
   font-size: 0.9rem;
 }
+
+.site-notices {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+}
