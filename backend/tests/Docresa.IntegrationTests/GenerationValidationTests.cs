@@ -187,8 +187,9 @@ public sealed class GenerationValidationTests
         Assert.NotNull(firstLease);
         Assert.Equal(createdBatch.Id, firstLease.BatchId);
         var batchLeases = new BatchLeaseService(database);
-        createdBatch.LeaseExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
-        await database.SaveChangesAsync();
+        await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
+        database.Entry(createdBatch).State = EntityState.Detached;
         var recoveredLease = await batchLeases.ClaimNextAsync("integration-worker-2", "renderer-v1", "docresa-fonts-1",
             TimeSpan.FromSeconds(60), CancellationToken.None);
         Assert.NotNull(recoveredLease);

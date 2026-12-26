@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Docresa.Worker.Rendering;
 using Microsoft.Playwright;
@@ -33,6 +34,7 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
             foreach (var format in new[] { RenderOutputFormat.Png, RenderOutputFormat.Jpeg, RenderOutputFormat.Pdf })
             {
                 var durations = new List<double>(500);
+                var distinctOutputHashes = new HashSet<string>(StringComparer.Ordinal);
                 long artifactBytes = 0;
                 var serializedFixtureBytes = 0;
                 var batchClock = Stopwatch.StartNew();
@@ -50,6 +52,19 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
                         rowClock.Stop();
                         durations.Add(rowClock.Elapsed.TotalMilliseconds);
                         Assert.True(rendered.Bytes.LongLength <= request.MaxOutputBytes, $"{format}_row_{row}_artifact_limit_exceeded:{rendered.Bytes.LongLength}");
+                        var outputHash = Convert.ToHexStringLower(SHA256.HashData(rendered.Bytes));
+                        Assert.True(distinctOutputHashes.Add(outputHash), $"{format}_row_{row}_duplicate_output");
+                        if (row is 0 or 49 or 99)
+                        {
+                            var sampleRoot = Environment.GetEnvironmentVariable("DOCRESA_BENCH_TMPDIR");
+                            if (!string.IsNullOrWhiteSpace(sampleRoot))
+                            {
+                                var extension = format switch { RenderOutputFormat.Png => "png", RenderOutputFormat.Jpeg => "jpg", _ => "pdf" };
+                                var samplePath = Path.Combine(sampleRoot, "samples", format.ToString().ToLowerInvariant(), $"row_{row + 1:D4}.{extension}");
+                                Directory.CreateDirectory(Path.GetDirectoryName(samplePath)!);
+                                await File.WriteAllBytesAsync(samplePath, rendered.Bytes);
+                            }
+                        }
                         artifactBytes += rendered.Bytes.LongLength;
                     }
                     var checkpoint = new
@@ -61,6 +76,7 @@ public sealed class RendererBenchmarkTests(ITestOutputHelper output)
                         itemsPerSecond = Math.Round(count / batchClock.Elapsed.TotalSeconds, 3),
                         p50ItemMs = Math.Round(Percentile(durations, 0.50), 2),
                         p95ItemMs = Math.Round(Percentile(durations, 0.95), 2),
+                        distinctOutputCount = distinctOutputHashes.Count,
                         warmItemsPerSecond = count > 1 ? (double?)Math.Round((count - 1) / (durations.Skip(1).Sum() / 1000), 3) : null,
                         fixtureBytes = serializedFixtureBytes,
                         cumulativeArtifactBytes = artifactBytes,
