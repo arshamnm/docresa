@@ -36,7 +36,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Verify [S0017-C164](tracking/sessions/S0017.md#s0017-c164), which combines the conditional Worker lease isolation and promotion-failure check with the corrected renderer sample fixture; inspect the new retained samples, then continue remaining publication crash coverage and proceed through 1H. Keep all gate checks `not_run` until reviews after Phase 1.
+Finish benchmark/sample inspection for [S0017-C164](tracking/sessions/S0017.md#s0017-c164) and latest-commit Verify [S0017-C165](tracking/sessions/S0017.md#s0017-c165). Then close remaining G07 publication crash coverage and proceed through 1H. Keep all gate checks `not_run` until reviews after Phase 1.
 
 ## Phase 1 final acceptance
 
