@@ -174,11 +174,13 @@ public sealed class GenerationValidationTests
         Assert.Equal("queued", createdBatch.Status);
         Assert.Equal("renderer-v1", createdBatch.RendererReleaseId);
         Assert.Equal("docresa-fonts-1", createdBatch.FontReleaseId);
+        await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.RendererReleaseId, "integration-renderer"));
         async Task<BatchLease?> CompetingClaimAsync(string workerId)
         {
             using var workerScope = factory.Services.CreateScope();
             var workerDatabase = workerScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
-            return await new BatchLeaseService(workerDatabase).ClaimNextAsync(workerId, "renderer-v1", "docresa-fonts-1",
+            return await new BatchLeaseService(workerDatabase).ClaimNextAsync(workerId, "integration-renderer", "docresa-fonts-1",
                 TimeSpan.FromSeconds(60), CancellationToken.None);
         }
         var competingClaims = await Task.WhenAll(CompetingClaimAsync("integration-worker-1"), CompetingClaimAsync("integration-worker-racer"));
@@ -190,7 +192,7 @@ public sealed class GenerationValidationTests
         await database.Batches.Where(row => row.OwnerId == createdBatch.OwnerId && row.Id == createdBatch.Id)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.LeaseExpiresAt, DateTimeOffset.UtcNow.AddSeconds(-1)));
         database.Entry(createdBatch).State = EntityState.Detached;
-        var recoveredLease = await batchLeases.ClaimNextAsync("integration-worker-2", "renderer-v1", "docresa-fonts-1",
+        var recoveredLease = await batchLeases.ClaimNextAsync("integration-worker-2", "integration-renderer", "docresa-fonts-1",
             TimeSpan.FromSeconds(60), CancellationToken.None);
         Assert.NotNull(recoveredLease);
         Assert.NotEqual(firstLease.LeaseToken, recoveredLease.LeaseToken);
