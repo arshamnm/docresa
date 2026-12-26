@@ -41,6 +41,7 @@ FROM node:24.24.0-bookworm-slim AS runtime
 ARG ASPNETCORE_RUNTIME_VERSION=10.0.16
 ENV DOTNET_EnableDiagnostics=0 NODE_ENV=production
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl util-linux \
+    libatomic1 \
     libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libjpeg62-turbo libgif7 librsvg2-2 \
     && curl -fsSL https://packages.microsoft.com/config/debian/12/packages-microsoft-prod.deb -o /tmp/packages-microsoft-prod.deb \
     && dpkg -i /tmp/packages-microsoft-prod.deb \
