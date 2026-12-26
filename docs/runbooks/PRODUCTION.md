@@ -6,13 +6,39 @@ This runbook is a deployment template. It contains no domain, SMTP credential, T
 
 1. Install the pinned Docker Engine/Compose versions supported by the host. Reserve persistent, monitored storage for PostgreSQL, private files, temporary work and the Identity Data Protection key ring.
 2. Copy `config/docresa.production.example.json` to a protected deployment config file. Set `Site.PublicOrigin` and `DOCRESA_PUBLIC_HOST` to the same HTTPS host. Keep `Accounts.PublicBeta` false and registration disabled until notices and contact details are approved.
-3. Create a private secrets file based on `config/docresa.secrets.example.json`. Set the runtime DB connection to `Host=db;Port=5432;Database=<name>;Username=<runtime-role>;Password=<runtime-password>`; do not use the bootstrap administrator for API/Worker. Create separate runtime and migration roles from the bootstrap DB account. Give the runtime role only connect, schema usage, table DML and sequence usage; give the migration role schema ownership needed by EF. Set absolute storage roots `/var/lib/docresa` and `/var/tmp/docresa`, key ring `/var/lib/docresa-keys`, and mounted encryption certificate path `/run/docresa/key-encryption.pfx`. Configure an authenticated TLS SMTP relay before enabling confirmation or recovery. Keep the file and certificates outside Git and readable only by the deployment operator and service.
+3. Create a private secrets file based on `config/docresa.secrets.example.json`. Set the runtime DB connection to `Host=db;Port=5432;Database=<name>;Username=<runtime-role>;Password=<runtime-password>`; do not use the bootstrap administrator for API/Worker. Create separate runtime and migration roles from the bootstrap DB account. Give the runtime role only connect, schema usage, table DML and sequence usage; give the migration role schema ownership needed by EF. Set absolute storage roots `/var/lib/docresa` and `/var/tmp/docresa`, key ring `/var/lib/docresa-keys`, and mounted encryption certificate path `/run/docresa/key-encryption.pfx`. Ensure the mounted PFX is readable by the API service UID 10001. Configure an authenticated TLS SMTP relay before enabling confirmation or recovery. Keep the file and certificates outside Git and readable only by the deployment operator and service.
 4. Create a mode-restricted environment file for the Compose variables. Set `DOCRESA_DB_ADMIN_USER`, `DOCRESA_DB_ADMIN_PASSWORD`, `DOCRESA_DB_NAME`, `DOCRESA_CONFIG_FILE`, `DOCRESA_SECRETS_FILE`, `DOCRESA_KEY_CERT`, `DOCRESA_TLS_DIR`, and `DOCRESA_PUBLIC_HOST`. The bootstrap DB credentials are used only by the database container health check and operator provisioning. Install `fullchain.pem` and `privkey.pem` in the TLS directory. Protect the environment file and keep it out of shell history.
 5. Validate configuration without printing secret contents: `docker compose --env-file <protected-env-file> -f compose.production.yaml config --quiet`. Inspect the rendered service names and mount paths using a redacted review method.
 
+## Provision database roles
+
+Open an interactive administrative `psql` session inside the database container:
+
+```sh
+docker compose --env-file <protected-env-file> -f compose.production.yaml exec db sh -lc 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Replace the DB and role names below with the exact names selected for this deployment; enter each password at the `\password` prompt, not in a command argument or shell history.
+
+```sql
+CREATE ROLE docresa_migrator LOGIN;
+CREATE ROLE docresa_runtime LOGIN;
+\password docresa_migrator
+\password docresa_runtime
+GRANT CONNECT ON DATABASE docresa TO docresa_migrator, docresa_runtime;
+ALTER SCHEMA public OWNER TO docresa_migrator;
+GRANT USAGE ON SCHEMA public TO docresa_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO docresa_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO docresa_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE docresa_migrator IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO docresa_runtime;
+ALTER DEFAULT PRIVILEGES FOR ROLE docresa_migrator IN SCHEMA public
+  GRANT USAGE, SELECT ON SEQUENCES TO docresa_runtime;
+```
+
 ## Deploy and migrate
 
-Build images before maintenance. Put the proxy in maintenance mode, stop API, Worker and cleanup writes, and confirm no active import/batch lease remains. Apply the checked-in EF migrations once with the migration-only database credential using the pinned .NET SDK and `pnpm db:migrate`; the runtime DB role must not have schema-owner privileges. Then start DB, API, Worker, web and proxy, verify `/health/live`, `/health/ready`, same-origin capabilities, Worker heartbeat/generation health, and one synthetic document/dataset/import/batch/download journey. Remove the migration credential from the execution environment afterward.
+Build images before maintenance. Put the proxy in maintenance mode, stop API, Worker and cleanup writes, and confirm no active import/batch lease remains. Create a temporary migration secrets file with the migration role connection string and point `DOCRESA_SECRETS_FILE` at it for the checked-in EF migrations. Run `pnpm db:migrate` with the pinned .NET SDK; do not use the runtime role for DDL. Then start DB, API, Worker, web and proxy, verify `/health/live`, `/health/ready`, same-origin capabilities, Worker heartbeat/generation health, and one synthetic document/dataset/import/batch/download journey. Remove the temporary migration secrets file after use.
 
 Routine rollback is allowed only when the old image supports the current schema. Do not downgrade the database to roll back an image. For incompatible schema changes, restore the complete previous backup set into an isolated environment and rehearse the rollback before production use.
 
