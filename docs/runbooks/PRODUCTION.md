@@ -44,6 +44,7 @@ Routine rollback is allowed only when the old image supports the current schema.
 
 ## Alerts and routine checks
 
+- The Worker image installs Playwright-pinned Chromium and its required libraries at build time. The Worker stays non-root with all Linux capabilities dropped; its Chromium sandbox helper is the only setuid binary, and the Worker omits `no-new-privileges` so Chromium can use that sandbox. Never add `--no-sandbox`. Verify one rendered batch on the target host before opening admission.
 - Investigate a Worker heartbeat older than 30 seconds. Do not manually reassign a job before its lease expires.
 - Escalate a queue age above 10 minutes, lease recovery exhaustion, repeated cleanup/finalization errors, low free storage, or an unready DB.
 - Use application status and read-only database queries to inspect stuck batches/imports. Cancel through the owner flow or supported service procedure, then wait for fencing/recovery. Never set job status directly in SQL.

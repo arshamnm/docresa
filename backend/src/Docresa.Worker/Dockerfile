@@ -30,6 +30,12 @@ WORKDIR /src
 COPY . .
 COPY --from=renderer-build /workspace/packages/renderer/dist packages/renderer/dist
 RUN dotnet publish backend/src/Docresa.Worker/Docresa.Worker.csproj --configuration Release --output /out
+RUN case "$(uname -m)" in \
+      x86_64) playwright_node=/out/.playwright/node/linux-x64/node ;; \
+      aarch64) playwright_node=/out/.playwright/node/linux-arm64/node ;; \
+      *) echo "Unsupported Playwright build architecture: $(uname -m)" >&2; exit 1 ;; \
+    esac \
+    && PLAYWRIGHT_BROWSERS_PATH=/ms-playwright "$playwright_node" /out/.playwright/package/cli.js install chromium
 
 FROM node:24.24.0-bookworm-slim AS runtime
 ARG ASPNETCORE_RUNTIME_VERSION=10.0.16
@@ -48,5 +54,11 @@ WORKDIR /app
 COPY --from=importer-deps --chown=docresa:docresa /workspace/node_modules ./node_modules
 COPY --from=importer-deps --chown=docresa:docresa /workspace/packages/design-importer ./packages/design-importer
 COPY --from=worker-build --chown=docresa:docresa /out ./worker
+COPY --from=worker-build /ms-playwright /ms-playwright
+RUN node /app/worker/.playwright/package/cli.js install-deps chromium \
+    && sandbox="$(find /ms-playwright -type f \( -name chrome_sandbox -o -name chrome-sandbox \) -print -quit)" \
+    && test -n "$sandbox" \
+    && install -o root -g root -m 4755 "$sandbox" /usr/local/bin/chrome-sandbox-helper
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright CHROME_DEVEL_SANDBOX=/usr/local/bin/chrome-sandbox-helper
 USER 10001:10001
 ENTRYPOINT ["dotnet", "/app/worker/Docresa.Worker.dll"]

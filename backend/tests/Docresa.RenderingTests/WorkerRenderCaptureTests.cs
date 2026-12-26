@@ -12,6 +12,25 @@ namespace Docresa.RenderingTests;
 
 public sealed class WorkerRenderCaptureTests
 {
+    [Fact]
+    public void GenerationReadinessRequiresConfiguredChromiumAndSandboxAssets()
+    {
+        var browserRoot = Path.Combine(Path.GetTempPath(), $"docresa-playwright-{Guid.NewGuid():N}");
+        var sandboxPath = Path.Combine(browserRoot, "chrome-sandbox-helper");
+        try
+        {
+            Assert.Equal("chromium_missing", new WorkerRenderCapture().CheckGenerationReadiness(browserRoot, sandboxPath));
+            Directory.CreateDirectory(Path.Combine(browserRoot, "chromium-1234"));
+            Assert.Equal("chromium_sandbox_missing", new WorkerRenderCapture().CheckGenerationReadiness(browserRoot, sandboxPath));
+            File.WriteAllBytes(sandboxPath, [0]);
+            Assert.Equal("healthy", new WorkerRenderCapture().CheckGenerationReadiness(browserRoot, sandboxPath));
+        }
+        finally
+        {
+            if (Directory.Exists(browserRoot)) Directory.Delete(browserRoot, recursive: true);
+        }
+    }
+
     [RendererBrowserFact]
     public async Task EnforcesTextOverflowPolicyAndRejectsUnsupportedFonts()
     {

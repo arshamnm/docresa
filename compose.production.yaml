@@ -63,7 +63,6 @@ services:
     read_only: true
     tmpfs: [/tmp:rw,noexec,nosuid,size=64m]
     cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
     mem_limit: 2g
     cpus: 2.0
     pids_limit: 128

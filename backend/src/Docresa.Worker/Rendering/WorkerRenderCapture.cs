@@ -63,7 +63,7 @@ public sealed class WorkerRenderCapture
         _pdfInfoExecutable = pdfInfoExecutable;
     }
 
-    public string CheckGenerationReadiness()
+    public string CheckGenerationReadiness(string? browserRootOverride = null, string? sandboxPathOverride = null)
     {
         if (!File.Exists(_rendererBundlePath)) return "renderer_missing";
         var manifestPath = Path.Combine(_fontRoot, "manifest.json");
@@ -76,6 +76,12 @@ public sealed class WorkerRenderCapture
             var fonts = ReadFonts(manifest.RootElement);
             if (!fonts.Any(font => font.Id == "vazirmatn") || !fonts.Any(font => font.Id == "noto-sans")
                 || fonts.Any(font => !File.Exists(Path.Combine(_fontRoot, font.File)))) return "font_files_missing";
+            var browserRoot = browserRootOverride ?? Environment.GetEnvironmentVariable("PLAYWRIGHT_BROWSERS_PATH");
+            if (!string.IsNullOrWhiteSpace(browserRoot)
+                && (!Directory.Exists(browserRoot) || !Directory.EnumerateDirectories(browserRoot, "chromium-*").Any()))
+                return "chromium_missing";
+            var sandboxPath = sandboxPathOverride ?? Environment.GetEnvironmentVariable("CHROME_DEVEL_SANDBOX");
+            if (!string.IsNullOrWhiteSpace(sandboxPath) && !File.Exists(sandboxPath)) return "chromium_sandbox_missing";
             return "healthy";
         }
         catch (Exception exception) when (exception is IOException or JsonException or InvalidOperationException)
