@@ -207,3 +207,19 @@ button:disabled { cursor: wait; opacity: .65; }
   .search-box { width: 100%; }
   .color-field { grid-template-columns: 1fr 54px auto; }
 }
+.public-page {
+  width: min(100% - 2rem, 48rem);
+  margin: 3rem auto;
+  color: var(--ink, #20343b);
+  line-height: 1.9;
+}
+
+.public-page h1,
+.public-page h2 {
+  line-height: 1.4;
+}
+
+.public-page .eyebrow {
+  color: var(--muted, #5b6c70);
+  font-size: 0.9rem;
+}
