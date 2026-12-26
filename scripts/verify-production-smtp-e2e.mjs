@@ -87,11 +87,15 @@ const oldPasswordLogin = await send('/auth/login', { email, password: initialPas
 if (oldPasswordLogin.status !== 401) throw new Error(`Login with the old password returned ${oldPasswordLogin.status}`);
 const login = await send('/auth/login', { email, password, returnTo: '/workspace' });
 if (login.status !== 200) throw new Error(`Login after SMTP recovery returned ${login.status}`);
+await bootstrap();
 const deletion = await request('/api/v1/account', {
   method: 'DELETE',
   body: { password }
 });
-if (deletion.status !== 202) throw new Error(`Confirmed account deletion returned ${deletion.status}`);
+if (deletion.status !== 202) {
+  const problem = await deletion.json();
+  throw new Error(`Confirmed account deletion returned ${deletion.status} (${problem.code || 'no problem code'})`);
+}
 const deletedAccountAccess = await request('/api/v1/account');
 if (deletedAccountAccess.status !== 401) throw new Error(`Deleted account access returned ${deletedAccountAccess.status}`);
 
