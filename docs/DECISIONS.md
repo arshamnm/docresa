@@ -96,7 +96,7 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Reason: Verify the production email transport and the user-facing recovery flow without sending messages to a real relay or using production credentials.
 - Consequences: The test relay, credentials, certificate and message storage are ephemeral and removed by the workflow cleanup. They are not part of production Compose or deployment config.
 - Affected files: `scripts/ci-smtp.Dockerfile`, `scripts/ci-smtp-server.cjs`, `scripts/ci-smtp/package.json`, `scripts/ci-smtp/package-lock.json`, `scripts/verify-production-smtp-e2e.mjs`, `.github/workflows/verify.yml`.
-- Verification: Pending hosted production Compose run from within the private service network.
+- Verification: Production Compose authenticated SMTP confirmation/recovery, password reset, account deletion and access denial passed in [S0017-C190](tracking/sessions/S0017.md#s0017-c190).
 
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 
