@@ -209,6 +209,12 @@ public sealed class GenerationValidationTests
         var checksum = Convert.ToHexStringLower(SHA256.HashData(renderedBytes));
         Assert.True(await batchLeases.CompleteItemAsync(createdBatch.Id, recoveredLease.LeaseToken, item.Id,
             stagedOutput.Value, renderedBytes.LongLength, checksum, CancellationToken.None));
+        var promoteFailureStore = new RecordingPromotionFileStore(privateFiles, failPromotion: true);
+        await Assert.ThrowsAsync<IOException>(() => new WorkerBatchPublicationService(database, promoteFailureStore, options)
+            .PublishAsync(recoveredLease, CancellationToken.None));
+        Assert.NotNull(promoteFailureStore.LastStagedKey);
+        await Assert.ThrowsAsync<FileNotFoundException>(async () => await privateFiles.OpenReadAsync(promoteFailureStore.LastStagedKey!.Value));
+        Assert.False(await database.Artifacts.AnyAsync(row => row.BatchId == createdBatch.Id));
         var publishFailureStore = new RecordingPromotionFileStore(privateFiles);
         var functionName = $"reject_artifact_{Guid.NewGuid():N}";
         var triggerName = $"reject_artifact_insert_{Guid.NewGuid():N}";
@@ -484,17 +490,22 @@ public sealed class GenerationValidationTests
         rows = new[] { new[] { "آناهیتا", "x" }, new[] { "", "y" } }
     });
 
-    private sealed class RecordingPromotionFileStore(IPrivateFileStore inner) : IPrivateFileStore
+    private sealed class RecordingPromotionFileStore(IPrivateFileStore inner, bool failPromotion = false) : IPrivateFileStore
     {
+        public PrivateFileKey? LastStagedKey { get; private set; }
         public PrivateFileKey? LastPromotedKey { get; private set; }
 
         public Task<PrivateFileKey> StageAsync(Stream source, PrivateStorageArea area, Guid ownerId, Guid resourceId,
             long maximumBytes, CancellationToken cancellationToken = default) =>
             inner.StageAsync(source, area, ownerId, resourceId, maximumBytes, cancellationToken);
 
-        public Task<(PrivateFileKey Key, Stream Stream)> CreateStagedWriteAsync(Guid ownerId, Guid resourceId,
-            long maximumBytes, CancellationToken cancellationToken = default) =>
-            inner.CreateStagedWriteAsync(ownerId, resourceId, maximumBytes, cancellationToken);
+        public async Task<(PrivateFileKey Key, Stream Stream)> CreateStagedWriteAsync(Guid ownerId, Guid resourceId,
+            long maximumBytes, CancellationToken cancellationToken = default)
+        {
+            var target = await inner.CreateStagedWriteAsync(ownerId, resourceId, maximumBytes, cancellationToken);
+            LastStagedKey = target.Key;
+            return target;
+        }
 
         public Task<Stream> OpenReadAsync(PrivateFileKey key, CancellationToken cancellationToken = default) =>
             inner.OpenReadAsync(key, cancellationToken);
@@ -502,6 +513,7 @@ public sealed class GenerationValidationTests
         public async Task<PrivateFileKey> PromoteAsync(PrivateFileKey stagedKey, PrivateStorageArea destination,
             CancellationToken cancellationToken = default)
         {
+            if (failPromotion) throw new IOException("injected artifact promotion failure");
             LastPromotedKey = await inner.PromoteAsync(stagedKey, destination, cancellationToken);
             return LastPromotedKey.Value;
         }
