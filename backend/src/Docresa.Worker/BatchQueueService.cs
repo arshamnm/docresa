@@ -119,6 +119,7 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
                 throw new OperationCanceledException("Batch lease was lost.", cancellationToken);
             RenderDiagnostic($"batch item {lease.BatchId}/{item.Id} returned from BeginItemAsync");
             item.AttemptCount++;
+            RenderDiagnostic($"batch item {lease.BatchId}/{item.Id} advanced local attempt count to {item.AttemptCount}");
             try
             {
                 RenderDiagnostic($"batch item {lease.BatchId}/{item.Id} attempt {item.AttemptCount} entered capture");
