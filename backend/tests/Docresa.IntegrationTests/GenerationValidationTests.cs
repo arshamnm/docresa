@@ -374,22 +374,22 @@ public sealed class GenerationValidationTests
         var oldestDocumentRevision = new DocumentRevision
         {
             Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DocumentId = document.Id, RevisionNumber = 90,
-            DesignJson = "{}", SerializedBytes = 2, ContentChecksum = "old-doc-90", CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
+            DesignJson = "{}", SerializedBytes = 2, ContentChecksum = new string('a', 64), CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
         };
         var newestDocumentRevision = new DocumentRevision
         {
             Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DocumentId = document.Id, RevisionNumber = 91,
-            DesignJson = "{}", SerializedBytes = 2, ContentChecksum = "old-doc-91", CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
+            DesignJson = "{}", SerializedBytes = 2, ContentChecksum = new string('b', 64), CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
         };
         var oldestDatasetRevision = new DatasetRevision
         {
             Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DatasetId = dataset.Id, RevisionNumber = 90,
-            DataJson = "{}", SerializedBytes = 2, ContentChecksum = "old-data-90", CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
+            DataJson = "{}", SerializedBytes = 2, ContentChecksum = new string('c', 64), CreatedAt = DateTimeOffset.UtcNow.AddDays(-30)
         };
         var newestDatasetRevision = new DatasetRevision
         {
             Id = Guid.NewGuid(), OwnerId = createdBatch.OwnerId, DatasetId = dataset.Id, RevisionNumber = 91,
-            DataJson = "{}", SerializedBytes = 2, ContentChecksum = "old-data-91", CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
+            DataJson = "{}", SerializedBytes = 2, ContentChecksum = new string('d', 64), CreatedAt = DateTimeOffset.UtcNow.AddDays(-20)
         };
         database.DocumentRevisions.AddRange(oldestDocumentRevision, newestDocumentRevision);
         database.DatasetRevisions.AddRange(oldestDatasetRevision, newestDatasetRevision);
