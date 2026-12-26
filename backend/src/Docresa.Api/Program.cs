@@ -14,6 +14,8 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Net;
 using System.Threading.RateLimiting;
 using System.Security.Cryptography.X509Certificates;
 
@@ -40,6 +42,13 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 });
 builder.Services.AddExceptionHandler<DocresaExceptionHandler>();
 builder.Services.AddProblemDetails();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    var trustedProxyAddress = builder.Configuration["DOCRESA_TRUSTED_PROXY_ADDRESS"];
+    if (IPAddress.TryParse(trustedProxyAddress, out var trustedProxy))
+        options.KnownProxies.Add(trustedProxy);
+});
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddCheck<DocresaReadinessHealthCheck>("readiness", tags: ["ready"]);
 builder.Services.AddDocresaConfiguration();
@@ -198,6 +207,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi("/openapi/v1.json");
 }
+app.UseForwardedHeaders();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();

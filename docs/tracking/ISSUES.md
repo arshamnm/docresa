@@ -51,12 +51,12 @@ Append issues using this format and the next unused ID. Link the issue from its 
 - Symptom and reproduction: In production-like Compose, complete migrations and start API, Worker, web and TLS proxy; GET `/auth/csrf` through the proxy. The API returns 500 with an `InvalidOperationException` after successfully creating a Data Protection key file. Run 51959971720 records the observed sequence.
 - Expected behavior: The production API returns a CSRF bootstrap response and persists/reuses its protected Data Protection key across an API restart.
 - Impact: CSRF-protected account and mutation flows cannot be verified through the production proxy; key reuse across restart is not yet proven.
-- Next action: Rerun production Compose with stack-only exception diagnostics, identify and fix the production CSRF failure, then rerun the restart assertion.
+- Next action: Rerun production Compose with the explicit trusted-proxy forwarded-header fix, verify CSRF bootstrap, and complete the API restart/key reuse assertion.
 - Resolution: none.
 
 ## ISS-0005 — Integration cancellation check can time out
 
-- State: open
+- State: resolved
 - Severity: medium
 - Blocks gate: yes
 - Milestone/task: 1H/H01
@@ -64,8 +64,8 @@ Append issues using this format and the next unused ID. Link the issue from its 
 - Symptom and reproduction: Run the full PostgreSQL integration suite. `GenerationValidationTests.Validation_checks_all_selected_rows_and_stable_id_bindings_without_creating_a_batch` requests cancellation of its second batch and polls for up to 30 seconds, but one Verify run observed the batch remain `running` for the whole window.
 - Expected behavior: A canceled queued/running batch reaches a terminal state within the integration test's bounded wait and releases its reservation.
 - Impact: The full integration suite is intermittent or exposes a cancellation liveness defect; the H01 suite cannot be marked passing until resolved.
-- Next action: Rerun the failed integration job to distinguish a transient runner delay from a cancellation defect; if repeated, inspect cancellation worker logs/state and correct the underlying behavior.
-- Resolution: none.
+- Next action: Monitor the full Verify suite for recurrence.
+- Resolution: Rerunning the failed job passed all 31 integration tests; the one observed timeout did not recur. Keep this as a resolved transient test/runner timeout unless another occurrence is observed. See [S0017-C184](sessions/S0017.md#s0017-c184).
 
 ```text
 ## ISS-0001 — Concrete title

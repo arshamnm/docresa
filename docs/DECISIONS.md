@@ -73,6 +73,19 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Consequences: Add a positive `DocumentVersion` column/check constraint through an explicit EF migration. Existing revisions receive version 1; newly saved revisions record the incremented aggregate version.
 - Verification: Pending hosted migration and C04 integration verification.
 
+## DEC-0009 — Trust forwarded headers only from the fixed private proxy
+
+- Date: 2026-12-26
+- Status: active
+- Source: 1H/H04 production Compose CSRF failure in [S0017-C184](tracking/sessions/S0017.md#s0017-c184).
+- Problem: TLS terminates at Nginx, while the API receives HTTP. Antiforgery's secure-cookie check requires the API to use the original HTTPS scheme.
+- Considered options: Trust forwarded headers from every container/network peer; set a fixed proxy IP on a configurable private Compose subnet and trust only that address.
+- Decision: Set a fixed proxy address on the private Compose network, pass that address to the API, and process forwarded scheme/client address headers only from that known proxy.
+- Reason: The API needs the original HTTPS scheme for secure antiforgery cookies while keeping forwarded-header trust narrow.
+- Consequences: Deployment operators must choose an unused private subnet and keep `DOCRESA_TRUSTED_PROXY_ADDRESS` inside it. The production runbook documents both values.
+- Affected files: `backend/src/Docresa.Api/Program.cs`, `compose.production.yaml`, `docs/runbooks/PRODUCTION.md`.
+- Verification: Pending production-like Compose run with CSRF bootstrap and API restart/key reuse.
+
 ## DEC-0005 — Build JsonSchema.Net from MIT source
 
 - Date: 2026-12-21
