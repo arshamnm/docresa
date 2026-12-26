@@ -58,6 +58,12 @@ public sealed class WorkerRenderCapture
     private readonly bool _chromiumSandbox;
     private readonly ILogger<WorkerRenderCapture>? _logger;
 
+    private static void Diagnostic(string message)
+    {
+        if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
+            Console.Error.WriteLine($"render-diagnostic: {message}");
+    }
+
     public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true,
         ILogger<WorkerRenderCapture>? logger = null)
     {
@@ -112,8 +118,10 @@ public sealed class WorkerRenderCapture
         if (request.Format is not RenderOutputFormat.Pdf && outputMegapixels > request.MaxOutputMegapixels)
             throw new InvalidOperationException("output_pixel_limit_exceeded");
 
+        Diagnostic($"starting Playwright for {request.Format} capture");
         _logger?.LogInformation("Starting Playwright for {Format} capture.", request.Format);
         using var playwright = await Playwright.CreateAsync();
+        Diagnostic($"Playwright ready for {request.Format} capture");
         _logger?.LogInformation("Launching Chromium with sandbox {ChromiumSandbox} for {Format} capture.", _chromiumSandbox, request.Format);
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
@@ -121,6 +129,7 @@ public sealed class WorkerRenderCapture
             ChromiumSandbox = _chromiumSandbox,
             Timeout = request.TimeoutMilliseconds,
         });
+        Diagnostic($"Chromium launched for {request.Format} capture");
         _logger?.LogInformation("Chromium launched for {Format} capture.", request.Format);
         var isPdf = request.Format is RenderOutputFormat.Pdf;
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
@@ -151,10 +160,12 @@ public sealed class WorkerRenderCapture
             await route.AbortAsync("blockedbyclient");
         });
         var browserPage = await context.NewPageAsync();
+        Diagnostic($"Chromium page created for {request.Format} capture");
         _logger?.LogInformation("Chromium page created for {Format} capture.", request.Format);
         browserPage.SetDefaultTimeout(request.TimeoutMilliseconds);
         browserPage.SetDefaultNavigationTimeout(request.TimeoutMilliseconds);
         await browserPage.GotoAsync(RendererOrigin, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
+        Diagnostic($"renderer page loaded for {request.Format} capture");
         _logger?.LogInformation("Renderer page loaded for {Format} capture.", request.Format);
         await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
         {
@@ -194,8 +205,10 @@ public sealed class WorkerRenderCapture
         };
         try
         {
+            Diagnostic($"document render started for {request.Format} capture");
             _logger?.LogInformation("Rendering document in Chromium for {Format} capture.", request.Format);
             await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),fontCodePointRanges:payload.fontCodePointRanges,assets:resolver}); const host=document.getElementById('render-root'); const renderWidth=payload.format==='pdf'?payload.pageWidthPx:payload.rasterWidthPx; const renderHeight=payload.format==='pdf'?payload.pageHeightPx:payload.rasterHeightPx; host.replaceChildren(result.svg); host.style.width=`${renderWidth}px`; host.style.height=`${renderHeight}px`; document.body.style.width=`${renderWidth}px`; document.body.style.height=`${renderHeight}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const fontId of payload.fontIds) await document.fonts.load(`16px \"${fontId}\"`); for (const image of host.querySelectorAll('image')) { const probe=new Image(); probe.src=image.href.baseVal; await probe.decode(); if (probe.naturalWidth===0 || probe.naturalHeight===0) throw new Error('asset_image_decode_failed'); } await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); if (document.fonts.status !== 'loaded') throw new Error('renderer_not_ready'); for (const block of host.querySelectorAll('[data-overflow-policy=error]')) if (block.scrollWidth > block.clientWidth || block.scrollHeight > block.clientHeight) throw new Error('text_overflow'); return true; }", payload);
+            Diagnostic($"document rendered for {request.Format} capture");
             _logger?.LogInformation("Document rendered in Chromium for {Format} capture.", request.Format);
         }
         catch (PlaywrightException exception) when (blockedRequests > 0)
