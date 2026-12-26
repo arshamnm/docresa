@@ -114,7 +114,7 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
             try
             {
                 if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
-                    Console.Error.WriteLine($"render-diagnostic: batch item {lease.BatchId}/{item.Id} attempt {item.AttemptCount} entered capture");
+                    logger.LogWarning("render-diagnostic: batch item {BatchId}/{ItemId} attempt {AttemptCount} entered capture.", lease.BatchId, item.Id, item.AttemptCount);
                 logger.LogInformation("Rendering batch item {BatchId}/{ItemId} attempt {AttemptCount} as {Format}; Chromium sandbox setting is {ChromiumSandbox}.",
                     lease.BatchId, item.Id, item.AttemptCount, GetString(output, "Format"),
                     Environment.GetEnvironmentVariable("DOCRESA_CHROMIUM_SANDBOX") ?? "true");
@@ -132,7 +132,7 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
                     options.Limits.MaxOutputMegapixels, checked((long)options.Limits.MaxArtifactMiB * 1024 * 1024),
                     checked(options.Worker.RenderTimeoutSeconds * 1000)), cancellationToken);
                 if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
-                    Console.Error.WriteLine($"render-diagnostic: batch item {lease.BatchId}/{item.Id} capture completed");
+                    logger.LogWarning("render-diagnostic: batch item {BatchId}/{ItemId} capture completed.", lease.BatchId, item.Id);
                 logger.LogInformation("Chromium capture completed for batch item {BatchId}/{ItemId}; staging {ByteCount} bytes.",
                     lease.BatchId, item.Id, capture.Bytes.LongLength);
                 await using var source = new MemoryStream(capture.Bytes, writable: false);

@@ -58,10 +58,10 @@ public sealed class WorkerRenderCapture
     private readonly bool _chromiumSandbox;
     private readonly ILogger<WorkerRenderCapture>? _logger;
 
-    private static void Diagnostic(string message)
+    private void Diagnostic(string message)
     {
         if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
-            Console.Error.WriteLine($"render-diagnostic: {message}");
+            _logger?.LogWarning("render-diagnostic: {Message}", message);
     }
 
     public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true,
