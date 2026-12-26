@@ -163,7 +163,7 @@ const batchRequest = {
   datasetRevisionId: savedDataset.revisionId,
   rowSelection: { kind: 'all' },
   bindings: [{ variableId, source: 'column', columnId }],
-  output: { format: 'pdf', dpi: null, jpegBackground: null, filenameColumnId: null },
+  output: { format: 'png', dpi: 96, jpegBackground: null, filenameColumnId: null },
   acknowledgedWarningCodes: []
 };
 const batch = await expect(await request('/api/v1/batches', {
@@ -185,4 +185,4 @@ await writeFile(stateFile, JSON.stringify({
   createdAt: new Date().toISOString()
 }), { encoding: 'utf8', mode: 0o600 });
 
-console.log(`Production Compose rendered and downloaded a one-row PDF ZIP (${artifactBytes} bytes); restore context saved.`);
+console.log(`Production Compose rendered and downloaded a one-row PNG ZIP (${artifactBytes} bytes); restore context saved.`);

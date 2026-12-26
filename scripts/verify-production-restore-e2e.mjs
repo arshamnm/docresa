@@ -85,7 +85,7 @@ const newBatch = await requireStatus(await request('/api/v1/batches', {
     datasetRevisionId: state.datasetRevisionId,
     rowSelection: { kind: 'all' },
     bindings: [{ variableId: state.variableId, source: 'column', columnId: state.columnId }],
-    output: { format: 'pdf', dpi: null, jpegBackground: null, filenameColumnId: null },
+    output: { format: 'png', dpi: 96, jpegBackground: null, filenameColumnId: null },
     acknowledgedWarningCodes: []
   },
   extraHeaders: { 'idempotency-key': randomUUID() }
@@ -99,4 +99,4 @@ await requireStatus(deletion, 202, 'Post-restore account deletion');
 const denied = await request('/api/v1/account');
 if (denied.status !== 401) throw new Error(`Post-restore deleted account access returned ${denied.status}`);
 
-console.log(`Isolated restore reopened a ${previousArtifactBytes}-byte backup artifact and generated/downloaded a new ${restoredArtifactBytes}-byte PDF ZIP.`);
+console.log(`Isolated restore reopened a ${previousArtifactBytes}-byte backup artifact and generated/downloaded a new ${restoredArtifactBytes}-byte PNG ZIP.`);
