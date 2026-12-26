@@ -4,7 +4,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
-using Microsoft.Extensions.Logging;
 
 namespace Docresa.Worker.Rendering;
 
@@ -56,27 +55,13 @@ public sealed class WorkerRenderCapture
     private readonly string _fontRoot;
     private readonly string _pdfInfoExecutable;
     private readonly bool _chromiumSandbox;
-    private readonly ILogger<WorkerRenderCapture>? _logger;
-
-    private void Diagnostic(string message)
-    {
-        if (string.Equals(Environment.GetEnvironmentVariable("DOCRESA_RENDER_DIAGNOSTICS"), "true", StringComparison.OrdinalIgnoreCase))
-        {
-            File.AppendAllText(Path.Combine(Path.GetTempPath(), "docresa-render-diagnostics.log"),
-                $"{DateTimeOffset.UtcNow:O} {message}{Environment.NewLine}");
-            _logger?.LogWarning("render-diagnostic: {Message}", message);
-        }
-    }
-
-    public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true,
-        ILogger<WorkerRenderCapture>? logger = null)
+    public WorkerRenderCapture(string? assetRoot = null, string pdfInfoExecutable = "pdfinfo", bool chromiumSandbox = true)
     {
         var root = assetRoot ?? Path.Combine(AppContext.BaseDirectory, "rendering");
         _rendererBundlePath = Path.Combine(root, "renderer.iife.js");
         _fontRoot = Path.Combine(root, "fonts");
         _pdfInfoExecutable = pdfInfoExecutable;
         _chromiumSandbox = chromiumSandbox;
-        _logger = logger;
     }
 
     public string CheckGenerationReadiness(string? browserRootOverride = null, string? sandboxPathOverride = null)
@@ -108,40 +93,27 @@ public sealed class WorkerRenderCapture
 
     public async Task<RenderCaptureResult> CaptureAsync(RenderCaptureRequest request, CancellationToken cancellationToken = default)
     {
-        Diagnostic("capture request entered WorkerRenderCapture.CaptureAsync");
         ValidateRequest(request);
-        Diagnostic("capture request validated");
         if (!File.Exists(_rendererBundlePath)) throw new FileNotFoundException("Renderer bundle is missing. Build packages/renderer first.", _rendererBundlePath);
-        Diagnostic("renderer bundle exists");
         var manifestPath = Path.Combine(_fontRoot, "manifest.json");
         using var manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath, cancellationToken));
-        Diagnostic("font manifest loaded");
         var fontFiles = ReadFonts(manifest.RootElement);
-        Diagnostic($"font manifest parsed with {fontFiles.Count} files");
         var document = request.Document;
         var page = document.GetProperty("page");
         var widthCssPx = PagePixels(page.GetProperty("width").GetDouble(), page.GetProperty("unit").GetString()!);
         var heightCssPx = PagePixels(page.GetProperty("height").GetDouble(), page.GetProperty("unit").GetString()!);
-        Diagnostic($"page dimensions resolved to {widthCssPx}x{heightCssPx} CSS pixels");
         var (widthPx, heightPx) = RasterDimensions(widthCssPx, heightCssPx, request.Dpi);
         var outputMegapixels = (long)widthPx * heightPx / 1_000_000d;
         if (request.Format is not RenderOutputFormat.Pdf && outputMegapixels > request.MaxOutputMegapixels)
             throw new InvalidOperationException("output_pixel_limit_exceeded");
-        Diagnostic($"raster dimensions resolved to {widthPx}x{heightPx} pixels");
 
-        Diagnostic($"starting Playwright for {request.Format} capture");
-        _logger?.LogInformation("Starting Playwright for {Format} capture.", request.Format);
         using var playwright = await Playwright.CreateAsync();
-        Diagnostic($"Playwright ready for {request.Format} capture");
-        _logger?.LogInformation("Launching Chromium with sandbox {ChromiumSandbox} for {Format} capture.", _chromiumSandbox, request.Format);
         await using var browser = await playwright.Chromium.LaunchAsync(new BrowserTypeLaunchOptions
         {
             Headless = true,
             ChromiumSandbox = _chromiumSandbox,
             Timeout = request.TimeoutMilliseconds,
         });
-        Diagnostic($"Chromium launched for {request.Format} capture");
-        _logger?.LogInformation("Chromium launched for {Format} capture.", request.Format);
         var isPdf = request.Format is RenderOutputFormat.Pdf;
         await using var context = await browser.NewContextAsync(new BrowserNewContextOptions
         {
@@ -171,13 +143,9 @@ public sealed class WorkerRenderCapture
             await route.AbortAsync("blockedbyclient");
         });
         var browserPage = await context.NewPageAsync();
-        Diagnostic($"Chromium page created for {request.Format} capture");
-        _logger?.LogInformation("Chromium page created for {Format} capture.", request.Format);
         browserPage.SetDefaultTimeout(request.TimeoutMilliseconds);
         browserPage.SetDefaultNavigationTimeout(request.TimeoutMilliseconds);
         await browserPage.GotoAsync(RendererOrigin, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded });
-        Diagnostic($"renderer page loaded for {request.Format} capture");
-        _logger?.LogInformation("Renderer page loaded for {Format} capture.", request.Format);
         await browserPage.AddStyleTagAsync(new PageAddStyleTagOptions
         {
             Content = "html,body,#render-root{box-sizing:border-box;margin:0;padding:0;width:100%;height:100%;overflow:hidden}svg{display:block;width:100%;height:100%}",
@@ -216,11 +184,7 @@ public sealed class WorkerRenderCapture
         };
         try
         {
-            Diagnostic($"document render started for {request.Format} capture");
-            _logger?.LogInformation("Rendering document in Chromium for {Format} capture.", request.Format);
             await browserPage.EvaluateAsync("async payload => { const resolver={resolve: async id => { const asset=payload.assets[id]; if (!asset) throw new Error('asset_not_found'); return asset; }}; const result=await window.DocresaRenderer.renderDocument(payload.document,payload.values,{supportedFontIds:new Set(payload.fontIds),fontCodePointRanges:payload.fontCodePointRanges,assets:resolver}); const host=document.getElementById('render-root'); const renderWidth=payload.format==='pdf'?payload.pageWidthPx:payload.rasterWidthPx; const renderHeight=payload.format==='pdf'?payload.pageHeightPx:payload.rasterHeightPx; host.replaceChildren(result.svg); host.style.width=`${renderWidth}px`; host.style.height=`${renderHeight}px`; document.body.style.width=`${renderWidth}px`; document.body.style.height=`${renderHeight}px`; document.body.style.background=payload.format==='jpeg'?payload.jpegBackground:'transparent'; await document.fonts.ready; for (const fontId of payload.fontIds) await document.fonts.load(`16px \"${fontId}\"`); for (const image of host.querySelectorAll('image')) { const probe=new Image(); probe.src=image.href.baseVal; await probe.decode(); if (probe.naturalWidth===0 || probe.naturalHeight===0) throw new Error('asset_image_decode_failed'); } await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); if (document.fonts.status !== 'loaded') throw new Error('renderer_not_ready'); for (const block of host.querySelectorAll('[data-overflow-policy=error]')) if (block.scrollWidth > block.clientWidth || block.scrollHeight > block.clientHeight) throw new Error('text_overflow'); return true; }", payload);
-            Diagnostic($"document rendered for {request.Format} capture");
-            _logger?.LogInformation("Document rendered in Chromium for {Format} capture.", request.Format);
         }
         catch (PlaywrightException exception) when (blockedRequests > 0)
         {

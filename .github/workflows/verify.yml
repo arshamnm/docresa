@@ -224,9 +224,6 @@ jobs:
             worker:
               environment:
                 DOCRESA_CHROMIUM_SANDBOX: "false"
-                DOCRESA_RENDER_DIAGNOSTICS: "true"
-                Logging__LogLevel__Docresa.Worker.BatchQueueService: Information
-                Logging__LogLevel__Docresa.Worker.Rendering.WorkerRenderCapture: Information
             api:
               environment:
                 SSL_CERT_FILE: /run/docresa/smtp-ca.pem
@@ -270,34 +267,6 @@ jobs:
           restore=()
           cleanup_compose() {
             local result=$?
-            if [ "$result" -ne 0 ]; then
-              echo "Worker generation readiness value: ${worker_ready:-unset}"
-              echo "Worker Chromium sandbox setting: $(${compose[@]} exec -T worker printenv DOCRESA_CHROMIUM_SANDBOX 2>/dev/null || true)"
-              echo "Worker render diagnostics setting: $(${compose[@]} exec -T worker printenv DOCRESA_RENDER_DIAGNOSTICS 2>/dev/null || true)"
-              echo "Worker diagnostic code marker: $(${compose[@]} exec -T worker node -e "const fs=require('fs');const image=fs.readFileSync('/app/worker/Docresa.Worker.dll');process.stdout.write(image.includes(Buffer.from('docresa-render-diagnostics.log','utf16le'))?'present':'absent')" 2>/dev/null || true)"
-              echo "Packaged Playwright Node version: $(${compose[@]} exec -T worker sh -c 'driver=$(find /app/worker/.playwright/node -type f -name node -print -quit); timeout 5 "$driver" --version' 2>&1 || true)"
-              echo "Packaged Playwright CLI version: $(${compose[@]} exec -T worker timeout 5 node /app/worker/.playwright/package/cli.js --version 2>&1 || true)"
-              echo "Worker dotnet/node processes:"
-              "${compose[@]}" exec -T worker node -e "const fs=require('fs');for(const pid of fs.readdirSync('/proc')){if(!/^\\d+$/.test(pid))continue;try{const command=fs.readFileSync('/proc/'+pid+'/cmdline').toString().replace(/\\0/g,' ').trim();if(/dotnet|playwright|node/i.test(command))console.log(pid,command)}catch{}}" || true
-              echo "Worker diagnostic file:"
-              "${compose[@]}" exec -T worker sh -c 'cat /tmp/docresa-render-diagnostics.log 2>/dev/null || true'
-              "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "Status", "TerminalErrorCode", "AcquisitionCount", "LeaseOwner", "LeaseExpiresAt", "RequestedCount", "SucceededCount", "FailedCount" FROM "Batch" ORDER BY "CreatedAt" DESC LIMIT 3' || true
-              "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "BatchId", "RowIndex", "Status", "ErrorCode", "AttemptCount" FROM "BatchItem" ORDER BY "CreatedAt" DESC LIMIT 5' || true
-              "${compose[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "WorkerId", "HealthCode", "GenerationHealthCode", "LastHeartbeatAt" FROM "WorkerHeartbeat"' || true
-              "${compose[@]}" ps || true
-              "${compose[@]}" logs --no-color --tail 80 api worker proxy smtp || true
-              "${compose[@]}" logs --no-color --since 5m worker 2>&1 | rg 'render-diagnostic:|Rendering batch item|Chromium capture completed|Starting Playwright|Launching Chromium|Chromium launched|Chromium page created|Renderer page loaded|Rendering document in Chromium|Document rendered in Chromium|rendering batch item .* failed' || true
-              "${compose[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys' || true
-              if [ ${#restore[@]} -gt 0 ]; then
-                echo 'Restored stack failure diagnostics:'
-                "${restore[@]}" ps || true
-                "${restore[@]}" logs --no-color --tail 120 api worker proxy smtp || true
-                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "Status", "TerminalErrorCode", "AcquisitionCount", "LeaseOwner", "LeaseExpiresAt", "RequestedCount", "SucceededCount", "FailedCount" FROM "Batch" ORDER BY "CreatedAt" DESC LIMIT 3' || true
-                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "BatchId", "RowIndex", "Status", "ErrorCode", "AttemptCount" FROM "BatchItem" ORDER BY "CreatedAt" DESC LIMIT 5' || true
-                "${restore[@]}" exec -T db psql -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -c 'SELECT "Id", "BatchId", "OwnerId", "StorageKey", "DeletedAt", "ExpiresAt" FROM "Artifact" ORDER BY "CreatedAt" DESC LIMIT 5' || true
-                "${restore[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys /var/lib/docresa' || true
-              fi
-            fi
             if [ ${#restore[@]} -gt 0 ]; then "${restore[@]}" down --volumes --remove-orphans || true; fi
             "${compose[@]}" down --volumes --remove-orphans || true
             rm -rf -- "$RUNNER_TEMP/docresa-smtp-overlay.yaml" "$RUNNER_TEMP/docresa-backup-drill" "$(dirname "$DOCRESA_SMTP_CERT")" "$DOCRESA_SMOKE_STATE_FILE"
