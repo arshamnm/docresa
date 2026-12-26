@@ -170,6 +170,7 @@ jobs:
           DOCRESA_SMTP_KEY: /tmp/docresa-smtp/server.key
           DOCRESA_SMTP_CA_CERT: /tmp/docresa-smtp/ca.crt
           DOCRESA_SMTP_MESSAGE_DIRECTORY: /tmp/docresa-smtp/messages
+          DOCRESA_SMOKE_STATE_FILE: /tmp/docresa-restore-state.json
         run: |
           docker compose -f compose.production.yaml config --quiet
           docker compose -f compose.production.yaml build
@@ -194,6 +195,8 @@ jobs:
           chmod 644 "$DOCRESA_KEY_CERT" "$DOCRESA_TLS_DIR/privkey.pem" "$DOCRESA_TLS_DIR/fullchain.pem"
           mkdir -p "$(dirname "$DOCRESA_SMTP_CERT")" "$DOCRESA_SMTP_MESSAGE_DIRECTORY"
           chmod 777 "$DOCRESA_SMTP_MESSAGE_DIRECTORY"
+          : > "$DOCRESA_SMOKE_STATE_FILE"
+          chmod 666 "$DOCRESA_SMOKE_STATE_FILE"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=docresa-ci-smtp" -addext "subjectAltName=DNS:smtp" -keyout "$DOCRESA_SMTP_KEY" -out "$DOCRESA_SMTP_CERT" >/dev/null 2>&1
           cp "$DOCRESA_SMTP_CERT" "$DOCRESA_SMTP_CA_CERT"
           chmod 644 "$DOCRESA_SMTP_KEY" "$DOCRESA_SMTP_CERT" "$DOCRESA_SMTP_CA_CERT"
@@ -249,11 +252,16 @@ jobs:
                 DOCRESA_PUBLIC_HOST: docresa.example.invalid
                 DOCRESA_SMOKE_ORIGIN: https://proxy:8443
                 DOCRESA_SMTP_MESSAGE_DIRECTORY: /var/lib/docresa-smtp
+                DOCRESA_SMOKE_STATE_FILE: /tmp/docresa-restore-state.json
               volumes:
                 - ./scripts/verify-production-smtp-e2e.mjs:/tmp/verify-production-smtp-e2e.mjs:ro
+                - ./scripts/verify-production-generation-e2e.mjs:/tmp/verify-production-generation-e2e.mjs:ro
+                - ./scripts/verify-production-restore-e2e.mjs:/tmp/verify-production-restore-e2e.mjs:ro
+                - ${DOCRESA_SMOKE_STATE_FILE}:/tmp/docresa-restore-state.json
                 - ${DOCRESA_SMTP_MESSAGE_DIRECTORY}:/var/lib/docresa-smtp:ro
           YAML
           compose=(docker compose --project-name docresa-production-smoke -f compose.production.yaml -f "$RUNNER_TEMP/docresa-smtp-overlay.yaml")
+          restore=()
           cleanup_compose() {
             local result=$?
             if [ "$result" -ne 0 ]; then
@@ -263,8 +271,9 @@ jobs:
               "${compose[@]}" logs --no-color --tail 80 api worker proxy smtp || true
               "${compose[@]}" exec -T api sh -c 'id; ls -la /var/lib/docresa-keys' || true
             fi
+            if [ ${#restore[@]} -gt 0 ]; then "${restore[@]}" down --volumes --remove-orphans || true; fi
             "${compose[@]}" down --volumes --remove-orphans || true
-            rm -rf -- "$RUNNER_TEMP/docresa-smtp-overlay.yaml" "$(dirname "$DOCRESA_SMTP_CERT")"
+            rm -rf -- "$RUNNER_TEMP/docresa-smtp-overlay.yaml" "$RUNNER_TEMP/docresa-backup-drill" "$(dirname "$DOCRESA_SMTP_CERT")" "$DOCRESA_SMOKE_STATE_FILE"
             return "$result"
           }
           trap cleanup_compose EXIT
@@ -303,6 +312,46 @@ jobs:
           echo 'Worker generation readiness passed'
           "${compose[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/auth/csrf', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) throw new Error('API CSRF bootstrap returned ' + response.status);"
           "${compose[@]}" exec -T -e NODE_TLS_REJECT_UNAUTHORIZED=0 web node /tmp/verify-production-smtp-e2e.mjs
+          "${compose[@]}" exec -T -e NODE_TLS_REJECT_UNAUTHORIZED=0 web node /tmp/verify-production-generation-e2e.mjs
+          mkdir -p "$RUNNER_TEMP/docresa-backup-drill"
+          backup_started=$(date +%s)
+          "${compose[@]}" exec -T db pg_dump -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" -Fc > "$RUNNER_TEMP/docresa-backup-drill/database.dump"
+          docker run --rm -v docresa-production-smoke_docresa-storage:/source:ro -v "$RUNNER_TEMP/docresa-backup-drill:/backup" busybox:1.36.1 tar -cf /backup/storage.tar -C /source .
+          docker run --rm -v docresa-production-smoke_docresa-keyring:/source:ro -v "$RUNNER_TEMP/docresa-backup-drill:/backup" busybox:1.36.1 tar -cf /backup/keyring.tar -C /source .
+          test -s "$RUNNER_TEMP/docresa-backup-drill/database.dump"
+          test -s "$RUNNER_TEMP/docresa-backup-drill/storage.tar"
+          test -s "$RUNNER_TEMP/docresa-backup-drill/keyring.tar"
+          "${compose[@]}" stop api worker web proxy
+          restore=(docker compose --project-name docresa-restore-smoke -f compose.production.yaml -f "$RUNNER_TEMP/docresa-smtp-overlay.yaml")
+          "${restore[@]}" up --detach --wait db smtp
+          "${restore[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" <<'SQL'
+          CREATE ROLE docresa_migrator LOGIN PASSWORD 'ci-migrator-only';
+          CREATE ROLE docresa_runtime LOGIN PASSWORD 'ci-runtime-only';
+          GRANT CONNECT ON DATABASE docresa TO docresa_migrator, docresa_runtime;
+          SQL
+          "${restore[@]}" exec -T db pg_restore --no-owner -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" < "$RUNNER_TEMP/docresa-backup-drill/database.dump"
+          "${restore[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U "$DOCRESA_DB_ADMIN_USER" -d "$DOCRESA_DB_NAME" <<'SQL'
+          GRANT USAGE ON SCHEMA public TO docresa_runtime;
+          GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO docresa_runtime;
+          GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO docresa_runtime;
+          SQL
+          docker run --rm -v docresa-restore-smoke_docresa-storage:/target -v "$RUNNER_TEMP/docresa-backup-drill:/backup:ro" busybox:1.36.1 tar -xf /backup/storage.tar -C /target
+          docker run --rm -v docresa-restore-smoke_docresa-keyring:/target -v "$RUNNER_TEMP/docresa-backup-drill:/backup:ro" busybox:1.36.1 tar -xf /backup/keyring.tar -C /target
+          docker run --rm -v docresa-restore-smoke_docresa-storage:/target busybox:1.36.1 chown -R 10001:10001 /target
+          docker run --rm -v docresa-restore-smoke_docresa-keyring:/target busybox:1.36.1 chown -R 10001:10001 /target
+          "${restore[@]}" up --detach api worker web proxy
+          restored_ready=false
+          for attempt in {1..45}; do
+            if "${restore[@]}" exec -T web node --input-type=module -e "process.env.NODE_TLS_REJECT_UNAUTHORIZED='0'; const response = await fetch('https://proxy:8443/health/ready', { headers: { host: 'docresa.example.invalid' } }); if (!response.ok) process.exit(1);"; then restored_ready=true; break; fi
+            sleep 1
+          done
+          test "$restored_ready" = true
+          "${restore[@]}" exec -T -e NODE_TLS_REJECT_UNAUTHORIZED=0 web node /tmp/verify-production-restore-e2e.mjs
+          restore_finished=$(date +%s)
+          recovery_seconds=$((restore_finished - backup_started))
+          test "$recovery_seconds" -lt 14400
+          echo "Synthetic isolated backup and restore passed in ${recovery_seconds}s (RTO target < 14400s); DB, storage, and keyring restored."
+          du -h "$RUNNER_TEMP/docresa-backup-drill"/*
           "${compose[@]}" exec -T api sh -ec 'find /var/lib/docresa-keys -maxdepth 1 -name "key-*.xml" -print -quit | grep -q .'
           echo 'Data Protection key created'
           "${compose[@]}" restart api
