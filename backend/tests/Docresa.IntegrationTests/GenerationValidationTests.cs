@@ -152,7 +152,9 @@ public sealed class GenerationValidationTests
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(row => row.RendererReleaseId, "integration-renderer")
                 .SetProperty(row => row.LeaseExpiresAt,
-                    row => row.Status == "running" ? staleLeaseExpiry : (DateTimeOffset?)null));
+                    row => row.Status == "running" ? staleLeaseExpiry : (DateTimeOffset?)null)
+                .SetProperty(row => row.AcquisitionCount,
+                    row => row.Status == "running" ? 0 : row.AcquisitionCount));
         foreach (var submissionResponse in submissions) submissionResponse.Dispose();
 
         using (var reused = await SendBatchAsync(client, new
