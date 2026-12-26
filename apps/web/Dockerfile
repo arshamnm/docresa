@@ -18,8 +18,8 @@ RUN useradd --system --uid 10001 --create-home docresa \
     && install -d -o docresa -g docresa /app
 WORKDIR /app
 COPY --from=build --chown=docresa:docresa /workspace/apps/web/.next/standalone ./
-COPY --from=build --chown=docresa:docresa /workspace/apps/web/.next/static ./.next/static
-COPY --from=build --chown=docresa:docresa /workspace/apps/web/public ./public
+COPY --from=build --chown=docresa:docresa /workspace/apps/web/.next/static ./apps/web/.next/static
+COPY --from=build --chown=docresa:docresa /workspace/apps/web/public ./apps/web/public
 USER 10001:10001
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "apps/web/server.js"]
