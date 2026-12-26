@@ -169,6 +169,14 @@ jobs:
         run: |
           docker compose -f compose.production.yaml config --quiet
           docker compose -f compose.production.yaml build
+          docker compose -f compose.production.yaml run --detach --no-deps --name docresa-web-smoke --publish 127.0.0.1:13000:3000 web
+          trap 'docker rm --force docresa-web-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:13000/privacy >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:13000/privacy | grep -q 'حریم خصوصی'
+          curl --fail --silent http://127.0.0.1:13000/acceptable-use | grep -q 'استفاده مجاز'
       - name: Upload renderer golden candidates
         if: always() && inputs.export_renderer_goldens
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
