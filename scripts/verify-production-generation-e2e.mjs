@@ -46,9 +46,9 @@ async function send(path, body, extraHeaders = {}) {
 
 async function expect(response, accepted, label) {
   if (response.status !== accepted) {
-    let code = 'no problem code';
-    try { code = (await response.json()).code || code; } catch {}
-    throw new Error(`${label} returned ${response.status} (${code})`);
+    let problem = {};
+    try { problem = await response.json(); } catch {}
+    throw new Error(`${label} returned ${response.status} (${problem.code || 'no problem code'}); current ETag: ${problem.currentEtag || 'unavailable'}`);
   }
   return await response.json().catch(() => null);
 }
@@ -116,7 +116,10 @@ const createdDocument = await expect(await send('/api/v1/documents', {
   heightMm: 80,
   backgroundColor: '#ffffff'
 }), 201, 'Document creation');
-const currentDocument = await expect(await request(`/api/v1/documents/${createdDocument.id}`), 200, 'Document reload before revision save');
+const currentDocumentResponse = await request(`/api/v1/documents/${createdDocument.id}`);
+const currentDocument = await expect(currentDocumentResponse, 200, 'Document reload before revision save');
+const currentDocumentEtag = currentDocumentResponse.headers.get('etag');
+if (!currentDocumentEtag) throw new Error('Document reload returned no HTTP ETag.');
 const design = {
   schemaVersion: 1,
   page: { width: 120, height: 80, unit: 'mm', background: { kind: 'color', color: '#ffffff' } },
@@ -133,14 +136,17 @@ const design = {
 const savedDocument = await expect(await send(`/api/v1/documents/${createdDocument.id}/revisions`, {
   clientSaveId: randomUUID(),
   design
-}, { 'if-match': currentDocument.etag }), 200, 'Document revision save');
+}, { 'if-match': currentDocumentEtag }), 200, 'Document revision save');
 
 const createdDataset = await expect(await send('/api/v1/datasets', {
   name: 'Restore drill data',
   sourceDocumentId: createdDocument.id
 }), 201, 'Dataset creation');
 const columnId = createdDataset.data.columns[0].id;
-const currentDataset = await expect(await request(`/api/v1/datasets/${createdDataset.id}`), 200, 'Dataset reload before revision save');
+const currentDatasetResponse = await request(`/api/v1/datasets/${createdDataset.id}`);
+const currentDataset = await expect(currentDatasetResponse, 200, 'Dataset reload before revision save');
+const currentDatasetEtag = currentDatasetResponse.headers.get('etag');
+if (!currentDatasetEtag) throw new Error('Dataset reload returned no HTTP ETag.');
 const savedDataset = await expect(await send(`/api/v1/datasets/${createdDataset.id}/revisions`, {
   clientSaveId: randomUUID(),
   data: {
@@ -148,7 +154,7 @@ const savedDataset = await expect(await send(`/api/v1/datasets/${createdDataset.
     columns: [{ id: columnId, header: 'name' }],
     rows: [['آزمایش بازیابی']]
   }
-}, { 'if-match': currentDataset.etag }), 200, 'Dataset revision save');
+}, { 'if-match': currentDatasetEtag }), 200, 'Dataset revision save');
 
 const batchRequest = {
   documentRevisionId: savedDocument.revisionId,
