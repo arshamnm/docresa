@@ -174,9 +174,16 @@ public sealed class GenerationValidationTests
         Assert.Equal("queued", createdBatch.Status);
         Assert.Equal("renderer-v1", createdBatch.RendererReleaseId);
         Assert.Equal("docresa-fonts-1", createdBatch.FontReleaseId);
-        var batchLeases = new BatchLeaseService(database);
-        var firstLease = await batchLeases.ClaimNextAsync("integration-worker-1", "renderer-v1", "docresa-fonts-1",
-            TimeSpan.FromSeconds(60), CancellationToken.None);
+        async Task<BatchLease?> CompetingClaimAsync(string workerId)
+        {
+            using var workerScope = factory.Services.CreateScope();
+            var workerDatabase = workerScope.ServiceProvider.GetRequiredService<DocresaDbContext>();
+            return await new BatchLeaseService(workerDatabase).ClaimNextAsync(workerId, "renderer-v1", "docresa-fonts-1",
+                TimeSpan.FromSeconds(60), CancellationToken.None);
+        }
+        var competingClaims = await Task.WhenAll(CompetingClaimAsync("integration-worker-1"), CompetingClaimAsync("integration-worker-racer"));
+        var firstLease = Assert.IsType<BatchLease>(Assert.Single(competingClaims.Where(lease => lease is not null)));
+        Assert.Single(competingClaims.Where(lease => lease is null));
         Assert.NotNull(firstLease);
         Assert.Equal(createdBatch.Id, firstLease.BatchId);
         createdBatch.LeaseExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
