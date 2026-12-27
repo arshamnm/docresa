@@ -10,16 +10,18 @@ pwsh -NoProfile -File scripts/bootstrap-local-windows.ps1
 
 This downloads the pinned Node.js, .NET SDK, pnpm, PostgreSQL and Poppler tools into the ignored `.local/tools` directory, installs locked workspace dependencies, builds the renderer and Worker, installs Playwright Chromium, initializes the loopback database and applies migrations. The script verifies the Node, .NET and Poppler archive checksums and uses the npm registry for pnpm and the portable PostgreSQL package.
 
-Start the application with
+Start the application from the repository root with
 
-```powershell
-pwsh -NoProfile -File scripts/local-windows.ps1 -Action start
+```bat
+.\run-local.bat
 ```
 
-Open http://localhost:3000. Use Ctrl+C to stop the application, then run
+This prepares and builds the services using the existing local tools. Open http://localhost:3000. Press Ctrl+C to stop the application and the local Docresa PostgreSQL instance. Windows may then ask `Terminate batch job (Y/N)?` Press Y to close the batch job after shutdown. The launcher also stops an already-running instance of this repository's local PostgreSQL cluster.
+
+The batch launcher works from Windows PowerShell or Command Prompt without PowerShell 7. If shutdown was interrupted, stop the local database manually with
 
 ```powershell
-pwsh -NoProfile -File scripts/local-windows.ps1 -Action stop
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-windows.ps1 -Action stop
 ```
 
 The database, private assets, keys and generated connection secret persist under `.local`. Keep this directory private and back it up if needed. Local registration is enabled and email recovery is disabled by default. The script binds PostgreSQL to 127.0.0.1:5432; stop any conflicting service before starting it. For a preparation-only run, use `-Action prepare`.

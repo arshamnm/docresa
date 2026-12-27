@@ -46,7 +46,10 @@ if (Test-Path -LiteralPath $wslSettings) {
 
 New-Item -ItemType Directory -Force $local, "$local/private", "$local/temp", "$local/keys" | Out-Null
 if (-not (Test-Path -LiteralPath $secrets)) {
-    $password = [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $bytes = New-Object byte[] 32
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+    $password = [BitConverter]::ToString($bytes).Replace('-', '')
     $settings = @{
         Database = @{ ConnectionString = "Host=127.0.0.1;Port=5432;Database=docresa;Username=docresa;Password=$password" }
         Storage = @{ RootPath = "$local/private"; TemporaryRootPath = "$local/temp" }
@@ -84,7 +87,8 @@ if ($LASTEXITCODE) { throw '.NET dependency restore failed.' }
 if ($LASTEXITCODE) { throw 'Renderer build failed.' }
 & "$sdk/dotnet.exe" build backend/src/Docresa.Worker --configuration Release --no-restore
 if ($LASTEXITCODE) { throw 'Worker build failed.' }
-& "$root/backend/src/Docresa.Worker/bin/Release/net10.0/playwright.ps1" install chromium
+$playwright = Join-Path $root 'backend/src/Docresa.Worker/bin/Release/net10.0/.playwright'
+& "$playwright/node/win32_x64/node.exe" "$playwright/package/cli.js" install chromium
 if ($LASTEXITCODE) { throw 'Chromium installation failed.' }
 & "$pnpm/pnpm.cmd" db:migrate
 if ($LASTEXITCODE) { throw 'Database migration failed.' }

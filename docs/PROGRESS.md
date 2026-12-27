@@ -3,15 +3,17 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0020](tracking/sessions/S0020.md)
+- Last session: [S0021](tracking/sessions/S0021.md)
 
 ## Current reality
+
+Use `.\run-local.bat` from Windows PowerShell or Command Prompt. It prepares and starts the local services and stops the repository's PostgreSQL instance on Ctrl+C. [S0021](tracking/sessions/S0021.md) records readiness and shutdown checks. CMD may ask for Y to close the batch job after shutdown.
 
 S0020 corrected the missing dataset import/template, editor-to-generation and batch submission/download UI paths. The headed local browser journey and default full Verify passed in [S0020-C04](tracking/sessions/S0020.md#s0020-c04) and [S0020-C05](tracking/sessions/S0020.md#s0020-c05). The focused visual comparison does not complete H02. Release acceptance remains pending.
 
 The verified fixes were committed locally on `v0.9`. Automatic approval review blocked publication to `github.com/arshamnm/docresa` pending explicit destination authorization. See [S0020-C07](tracking/sessions/S0020.md#s0020-c07).
 
-The local Windows services use Ubuntu-24.04 WSL for resource-limited imports. [S0019](tracking/sessions/S0019.md) passed six Linux importer tests, real raster upload and PSD/PNG Worker previews, and the default full local Verify. Start with `pwsh -NoProfile -File scripts/local-windows.ps1 -Action start`.
+The local Windows services use Ubuntu-24.04 WSL for resource-limited imports. [S0019](tracking/sessions/S0019.md) passed six Linux importer tests, real raster upload and PSD/PNG Worker previews, and the default full local Verify. Start with `.\run-local.bat`.
 
 Windows local setup uses portable pinned runtimes, PostgreSQL and Poppler under `.local`. [S0018](tracking/sessions/S0018.md) records startup and three-format browser export. The Windows raster golden comparison exceeded tolerance ([ISS-0006](tracking/ISSUES.md#iss-0006--windows-raster-comparison-exceeds-reference-tolerance)). WSL resolves local imports ([ISS-0007](tracking/ISSUES.md#iss-0007--native-windows-import-isolation-is-unavailable)). Production target-host and release reviews remain outstanding.
 
@@ -44,7 +46,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `pwsh -NoProfile -File scripts/local-windows.ps1 -Action start` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
+Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `.\run-local.bat` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
 
 ## Phase 1 final acceptance
 
