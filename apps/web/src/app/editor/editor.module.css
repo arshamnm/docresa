@@ -1,14 +1,40 @@
+.studio {
+  margin: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.studioHeader {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.studioHeader > div:first-of-type { flex: 1; min-width: 180px; }
+.studioHeader h1 { font-size: 19px; }
+.studioHeader p { font-size: 12px; }
+.desktopNotice { display: none; }
+
 .editorLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: 205px minmax(0, 1fr) 254px;
+  min-height: calc(100vh - 135px);
+  align-items: stretch;
 }
 
 .editorMain,
 .inspector {
   min-width: 0;
 }
+
+.editorMain { grid-column: 2; grid-row: 1; padding: 14px; background: var(--paper); }
+.layerPanel { grid-column: 1; grid-row: 1; padding: 14px; border-inline-end: 1px solid var(--line); }
+.inspector { grid-column: 3; grid-row: 1; }
 
 .toolBar {
   display: flex;
@@ -43,8 +69,10 @@
   min-height: 420px;
   padding: 20px;
   border: 1px solid #d7dee5;
-  border-radius: 16px;
+  border-radius: 8px;
   background: #e9eef2;
+  background-image: radial-gradient(#b9cbd1 1px, transparent 1px);
+  background-size: 18px 18px;
 }
 
 .canvasHost {
@@ -70,7 +98,9 @@
 
 .documentSvg {
   display: block;
-  width: min(100%, 760px);
+  width: auto;
+  max-width: 100%;
+  max-height: max(380px, calc(100vh - 260px));
   height: auto;
   overflow: visible;
   background: white;
@@ -84,9 +114,8 @@
 }
 
 .selectedElement {
-  outline: 2px solid #df742d;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  filter: drop-shadow(0 0 2px #df742d);
 }
 
 .canvasError {
@@ -95,15 +124,15 @@
 }
 
 .inspector {
-  position: sticky;
-  top: 16px;
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid #d7dee5;
-  border-radius: 14px;
+  align-content: start;
+  border-inline-start: 1px solid var(--line);
   background: #fff;
 }
+
+.inspector > section:first-child { order: 2; }
 
 .inspector h2,
 .inspector p {
@@ -142,8 +171,8 @@
 }
 
 .layerSelect[aria-pressed="true"] {
-  border-color: #df742d;
-  background: #fff5ec;
+  border-color: var(--accent);
+  background: var(--soft);
 }
 
 .layerRow > button:not(.layerSelect) { min-width: 32px; padding: 4px; }
@@ -179,12 +208,7 @@
   display: none;
 }
 
-@media (max-width: 850px) {
-  .editorLayout {
-    grid-template-columns: 1fr;
-  }
-
-  .inspector {
-    position: static;
-  }
+@media (max-width: 1000px) {
+  .editorLayout { display: none; }
+  .desktopNotice { display: block; padding: 16px; }
 }

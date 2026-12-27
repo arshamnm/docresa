@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0019](tracking/sessions/S0019.md)
+- Last session: [S0020](tracking/sessions/S0020.md)
 
 ## Current reality
+
+S0020 corrected the missing dataset import/template, editor-to-generation and batch submission/download UI paths. The headed local browser journey and default full Verify passed in [S0020-C04](tracking/sessions/S0020.md#s0020-c04) and [S0020-C05](tracking/sessions/S0020.md#s0020-c05). The focused visual comparison does not complete H02. Release acceptance remains pending.
 
 The local Windows services use Ubuntu-24.04 WSL for resource-limited imports. [S0019](tracking/sessions/S0019.md) passed six Linux importer tests, real raster upload and PSD/PNG Worker previews, and the default full local Verify. Start with `pwsh -NoProfile -File scripts/local-windows.ps1 -Action start`.
 
@@ -40,8 +42,25 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Complete the operator-dependent target-host and off-host backup/contact setup when supplied, then continue with deferred reviews and gate acceptance. Keep H07 blocked until the operator supplies the contact route and real backup destination; keep H02/H08 reviews deferred as instructed.
+Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `pwsh -NoProfile -File scripts/local-windows.ps1 -Action start` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
 
 ## Phase 1 final acceptance
 
-Copy the implementation specification's section 17 acceptance checklist here with evidence links when release verification begins. It is not yet checked or passed. The plan remains the complete acceptance source; the tracker validator checks task/gate structure, not this human release judgment.
+The section 17 checklist is prepared for review. Boxes remain unchecked until the complete requirement has been reviewed and accepted. Evidence below is partial where noted.
+
+- [ ] Sections 1–3, reusable design through private ZIP and no later phases. [Local journey](tracking/sessions/S0020.md#s0020-c04), [1G](tracking/milestones/1G.md)
+- [ ] Section 4, independently runnable services, one origin, contract and private storage. [Production-like verification](tracking/sessions/S0017.md#s0017-c213)
+- [ ] Section 5, revisions, variables, ownership, bounds and pinned deletion. [1C](tracking/milestones/1C.md), [1G](tracking/milestones/1G.md)
+- [ ] Section 6, rendering, bilingual fidelity, formats, isolation and budgets. [1B](tracking/milestones/1B.md), [H03](tracking/milestones/1H.md)
+- [ ] Section 7, editor interactions, recovery and accessibility. [1D](tracking/milestones/1D.md), [focused review](tracking/sessions/S0020.md#s0020-c02)
+- [ ] Section 8, editable imports, reports and untrusted-input limits. [1E](tracking/milestones/1E.md)
+- [ ] Section 9, grid, templates, import, strings, mapping and previews. [1F](tracking/milestones/1F.md), [browser journey](tracking/sessions/S0020.md#s0020-c04)
+- [ ] Section 10, durable submission, fencing, cancellation, ZIP, expiry and rerun. [1G](tracking/milestones/1G.md)
+- [ ] Section 11, API errors, pagination, authentication, concurrency and generated client. [1H](tracking/milestones/1H.md), [Verify](tracking/sessions/S0020.md#s0020-c05)
+- [ ] Section 12, security, limits, operations, deletion, backups and notices. [1H](tracking/milestones/1H.md) requires target-host and operator evidence.
+- [ ] Sections 13–14, milestone gates and real checks. [Milestone records](tracking/README.md) include deferred gates.
+- [ ] Farsi chrome and email, bilingual content without coordinate mirroring or rewriting. [1H](tracking/milestones/1H.md) requires full visual and IME review.
+- [ ] Landing start action and authentication-aware navigation. [Focused review](tracking/sessions/S0020.md#s0020-c02)
+- [ ] Config-only operations without admin panel. [1H](tracking/milestones/1H.md)
+- [ ] Manual-only CI without indirect automatic triggers. [Verify](tracking/sessions/S0020.md#s0020-c05)
+- [ ] Frontend brief and approved HTML together. [Focused review](tracking/sessions/S0020.md#s0020-c02) remains incomplete.

@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { csrfFetch } from "../api/csrf";
 import type { DocresaDocumentV1, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import { renderDocument } from "../../../../packages/renderer/src/index";
 import fontManifest from "../../../../packages/renderer/fonts/manifest.json";
 import { DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
 import { loadDocument, PersistedDocument } from "../api/documents";
-import { validateGeneration, GenerationBinding, GenerationValidation } from "./api/generation";
+import { validateGeneration, GenerationBinding, GenerationValidation, GenerationValidationRequest } from "./api/generation";
 import { Heading, Notice } from "./components";
 
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
@@ -122,6 +124,11 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
 }
 
 export function GenerationSetupPage() {
+  const router = useRouter();
+  const submission = useRef<{ key: string; body: GenerationValidationRequest } | null>(null);
+  const sending = useRef(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(false);
   const [documents, setDocuments] = useState<Array<{ id: string; title: string }>>([]);
   const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
   const [documentId, setDocumentId] = useState("");
@@ -144,7 +151,12 @@ export function GenerationSetupPage() {
   } | null>(null);
 
   useEffect(() => {
-    const batchId = new URLSearchParams(window.location.search).get("rerunBatchId");
+    const query = new URLSearchParams(window.location.search);
+    const batchId = query.get("rerunBatchId");
+    if (!batchId) {
+      setDocumentId(query.get("documentId") ?? "");
+      setDatasetId(query.get("datasetId") ?? "");
+    }
     if (!batchId) return;
     let current = true;
     void fetch(`/api/v1/batches/${encodeURIComponent(batchId)}/rerun-setup`, { credentials: "include", cache: "no-store" })
@@ -220,27 +232,62 @@ export function GenerationSetupPage() {
     setMappings(current => ({ ...current, [variableId]: next })); setValidation(null);
   }
 
-  async function validate() {
-    if (!document || !dataset) return;
+  function requestBody(): GenerationValidationRequest | null {
+    if (!document || !dataset) return null;
     const bindings: GenerationBinding[] = variables.map(variable => {
       const mapping = mappings[variable.id];
       return mapping?.source === "column" && mapping.columnId
         ? { variableId: variable.id, source: "column", columnId: mapping.columnId }
         : { variableId: variable.id, source: "default" };
     });
-    setBusy(true); setError("");
+    return {
+      documentRevisionId: document.currentRevisionId, datasetRevisionId: dataset.currentRevisionId,
+      rowSelection: allRows ? { kind: "all" } : { kind: "indices", indices: [...selectedRows].sort((a, b) => a - b) },
+      bindings, output: { format, dpi: format === "pdf" ? null : dpi, jpegBackground: format === "jpeg" ? jpegBackground : null, filenameColumnId: filenameColumnId || null },
+      acknowledgedWarningCodes: [],
+    };
+  }
+
+  async function validate() {
+    const body = requestBody();
+    if (!body) return;
+    setBusy(true); setError(""); setAcknowledged(false);
     try {
-      const result = await validateGeneration({
-        documentRevisionId: document.currentRevisionId,
-        datasetRevisionId: dataset.currentRevisionId,
-        rowSelection: allRows ? { kind: "all" } : { kind: "indices", indices: [...selectedRows].sort((a, b) => a - b) },
-        bindings,
-        output: { format, dpi: format === "pdf" ? null : dpi, jpegBackground: format === "jpeg" ? jpegBackground : null, filenameColumnId: filenameColumnId || null },
-        acknowledgedWarningCodes: [],
-      });
+      const result = await validateGeneration(body);
       setValidation(result);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "اعتبارسنجی انجام نشد."); }
     finally { setBusy(false); }
+  }
+
+  async function submitBatch() {
+    if (sending.current) return;
+    if (!submission.current) {
+      const body = requestBody();
+      if (!body || !validation?.canGenerate || (validation.warningCodes.length > 0 && !acknowledged)) return;
+      submission.current = { key: crypto.randomUUID(), body: { ...body, acknowledgedWarningCodes: validation.warningCodes } };
+    }
+    const pending = submission.current;
+    sending.current = true; setBusy(true); setError("");
+    try {
+      const response = await csrfFetch("/api/v1/batches", {
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": pending.key },
+        body: JSON.stringify(pending.body),
+      });
+      if (!response.ok) {
+        if (response.status < 500) {
+          submission.current = null; setUncertain(false); setValidation(null);
+          const problem = await response.json().catch(() => null) as { detail?: string } | null;
+          setError(problem?.detail ?? "درخواست تولید پذیرفته نشد. تنظیمات را بررسی کنید.");
+          return;
+        }
+        throw new Error("پاسخ قطعی از سرویس دریافت نشد.");
+      }
+      const result = await response.json() as { id: string };
+      router.push("/workspace/batches?batchId=" + encodeURIComponent(result.id));
+    } catch {
+      setUncertain(true);
+      setError("نتیجهٔ ارسال مشخص نیست. برای جلوگیری از تولید تکراری، همین درخواست را دوباره بررسی کنید.");
+    } finally { sending.current = false; setBusy(false); }
   }
 
   function toggleRow(index: number, checked: boolean) {
@@ -251,6 +298,7 @@ export function GenerationSetupPage() {
     <Heading title="تنظیم تولید" description={rerunSetup ? "تنظیم‌ها از نسخه‌های تغییرناپذیر اجرای پیشین بارگیری شدند؛ پیش از ارسال، ردیف‌ها و خروجی را بررسی کنید." : "نسخه‌های ذخیره‌شده را انتخاب کنید، اتصال ستون‌ها را تأیید کنید و همهٔ ردیف‌ها را در سرور اعتبارسنجی کنید."} />
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
+      <fieldset className="generation-fields" disabled={busy || uncertain}>
       <section className="generation-section"><h2>سند و مجموعه‌داده</h2><div className="generation-selects">
         <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -271,9 +319,9 @@ export function GenerationSetupPage() {
         </section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">
           <label>قالب<select value={format} onChange={event => { setFormat(event.target.value as typeof format); setValidation(null); }}><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
-          {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => setDpi(Number(event.target.value))}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
-          {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => setJpegBackground(event.target.value)} /></label>}
-          <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => setFilenameColumnId(event.target.value)}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
+          {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => { setDpi(Number(event.target.value)); setValidation(null); }}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
+          {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} /></label>}
+          <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => { setFilenameColumnId(event.target.value); setValidation(null); }}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
         </div></section>
         <button className="button primary" type="button" disabled={busy || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
@@ -281,11 +329,18 @@ export function GenerationSetupPage() {
           <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
           {validation.diagnosticsTruncated && <Notice>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
           {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
+          {validation.warningCodes.length > 0 && <label className="generation-confirm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}
           {validation.canGenerate && <Notice>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
         </section>}
         {validation && <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
           rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />}
       </>}
+      </fieldset>
+      {(uncertain || validation?.canGenerate) && <section className="generation-section">
+        <p>{uncertain ? "درخواست قبلی با همان کلید ارسال خواهد شد." : "تنظیمات و پیش‌نمایش را بررسی کنید. با تأیید، تولید گروهی آغاز می‌شود."}</p>
+        <button className="button primary" type="button" disabled={busy || (!uncertain && Boolean(validation?.warningCodes.length) && !acknowledged)}
+          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : "تأیید و شروع تولید"}</button>
+      </section>}
     </div>
   </>;
 }

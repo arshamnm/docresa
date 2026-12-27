@@ -163,6 +163,9 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
         result.svg.addEventListener("pointermove", onPointerMove);
         result.svg.addEventListener("pointerup", onPointerUp);
         result.svg.addEventListener("pointercancel", onPointerUp);
+        result.svg.querySelectorAll<SVGElement>("[data-element-id]").forEach(element => {
+          element.classList.toggle(styles.selectedElement, selectedIdsRef.current.includes(element.getAttribute("data-element-id") ?? ""));
+        });
         host.replaceChildren(result.svg);
         const currentViewport = viewportRef.current;
         result.svg.style.transformOrigin = "top left";

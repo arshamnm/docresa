@@ -17,7 +17,7 @@ import { editorShortcut, isEditableShortcutTarget } from "./editor/editor-shortc
 import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
 import type { Element, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
-import { Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
+import { Brand, Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
 
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
 type DocumentList = { items: DocumentSummary[]; nextCursor: string | null };
@@ -244,6 +244,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       automaticRetriesRef.current = 0;
       if (savedSnapshotIsCurrent) dirtySinceRef.current = null;
       setSaveState(savedSnapshotIsCurrent ? "clean" : "dirty");
+      return savedSnapshotIsCurrent;
     } catch (reason) {
       if (reason instanceof DocumentApiError && reason.status === 401) {
         setSaveState("reauthentication_required");
@@ -272,6 +273,12 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       } else if (pendingSaveRef.current) flushRequestedRef.current = false;
     }
   }, [documentId]);
+
+  async function openGeneration() {
+    if (!designRef.current || conflictRef.current || saveInFlightRef.current) return;
+    if (saveState !== "clean" && !await save()) return;
+    router.push("/workspace/generation?documentId=" + encodeURIComponent(documentId));
+  }
 
   useEffect(() => {
     if (saveState !== "dirty" || conflictRef.current) return;
@@ -630,7 +637,8 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     ]);
   }
 
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></div>
+return <main className={editorStyles.studio}><header className={editorStyles.studioHeader}><Brand onClick={leaveWorkspace} /><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button><button className="button" type="button" disabled={!design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></header>
+    <p className={editorStyles.desktopNotice}>ویرایشگر کامل به نمایشگر بزرگ‌تر نیاز دارد. <Link href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></p>
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
@@ -652,29 +660,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
         </div>
         <EditorCanvas design={design} values={previewValues} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
       </section>
-      <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
-        <section className={editorStyles.layers} aria-label="تراز و راهنماها">
-          <h2>تراز و راهنماها</h2>
-          <label className={editorStyles.propertyField}>تراز نسبت به<select value={alignmentTarget} onChange={event => setAlignmentTarget(event.currentTarget.value as "page" | "selection")}><option value="page">صفحه</option><option value="selection">محدودهٔ انتخاب</option></select></label>
-          <div className={editorStyles.layerActions}>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("left")}>چپ‌چین</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-x")}>مرکز افقی</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("right")}>راست‌چین</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("top")}>بالا</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-y")}>مرکز عمودی</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("bottom")}>پایین</button>
-            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("x")}>توزیع افقی</button>
-            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("y")}>توزیع عمودی</button>
-          </div>
-          <label className={editorStyles.propertyField}>موقعیت راهنما (پیکسل)<input aria-label="موقعیت راهنما" type="number" value={guidePosition} onChange={event => setGuidePosition(event.currentTarget.value)} /></label>
-          <div className={editorStyles.layerActions}>
-            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "x", position: Number(guidePosition) }])}>افزودن راهنمای عمودی</button>
-            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "y", position: Number(guidePosition) }])}>افزودن راهنمای افقی</button>
-            <button className="button" type="button" aria-pressed={editorState?.session.snappingEnabled ?? false} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, snappingEnabled: !session.snappingEnabled })) : previous)}>چسباندن هنگام جابه‌جایی</button>
-            <button className="button" type="button" aria-pressed={editorState?.session.guidesVisible ?? true} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: !session.guidesVisible })) : previous)}>نمایش راهنماها</button>
-          </div>
-          {design.guides.map((guide, index) => <button className="button" type="button" key={`${guide.axis}-${guide.position}-${index}`} onClick={() => changeGuides(guides => guides.filter((_, candidate) => candidate !== index))}>حذف راهنمای {guide.axis === "x" ? "عمودی" : "افقی"} · {guide.position}</button>)}
-        </section>
+      <aside className={editorStyles.layerPanel} aria-label="لایه‌ها و متغیرها">
         <section className={editorStyles.layers} aria-label="لایه‌ها">
           <h2>لایه‌ها</h2>
           <div>{renderLayerRows(design.elements)}</div>
@@ -698,6 +684,30 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
           </div>
         </section>
         <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} add={addVariable} update={updateVariable} remove={removeVariable} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
+      </aside>
+      <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
+        <section className={editorStyles.layers} aria-label="تراز و راهنماها">
+          <h2>تراز و راهنماها</h2>
+          <label className={editorStyles.propertyField}>تراز نسبت به<select value={alignmentTarget} onChange={event => setAlignmentTarget(event.currentTarget.value as "page" | "selection")}><option value="page">صفحه</option><option value="selection">محدودهٔ انتخاب</option></select></label>
+          <div className={editorStyles.layerActions}>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("left")}>چپ‌چین</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-x")}>مرکز افقی</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("right")}>راست‌چین</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("top")}>بالا</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-y")}>مرکز عمودی</button>
+            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("bottom")}>پایین</button>
+            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("x")}>توزیع افقی</button>
+            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("y")}>توزیع عمودی</button>
+          </div>
+          <label className={editorStyles.propertyField}>موقعیت راهنما (پیکسل)<input aria-label="موقعیت راهنما" type="number" value={guidePosition} onChange={event => setGuidePosition(event.currentTarget.value)} /></label>
+          <div className={editorStyles.layerActions}>
+            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "x", position: Number(guidePosition) }])}>افزودن راهنمای عمودی</button>
+            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "y", position: Number(guidePosition) }])}>افزودن راهنمای افقی</button>
+            <button className="button" type="button" aria-pressed={editorState?.session.snappingEnabled ?? false} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, snappingEnabled: !session.snappingEnabled })) : previous)}>چسباندن هنگام جابه‌جایی</button>
+            <button className="button" type="button" aria-pressed={editorState?.session.guidesVisible ?? true} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: !session.guidesVisible })) : previous)}>نمایش راهنماها</button>
+          </div>
+          {design.guides.map((guide, index) => <button className="button" type="button" key={`${guide.axis}-${guide.position}-${index}`} onClick={() => changeGuides(guides => guides.filter((_, candidate) => candidate !== index))}>حذف راهنمای {guide.axis === "x" ? "عمودی" : "افقی"} · {guide.position}</button>)}
+        </section>
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
         {!selected && <>
           <p>{design.page.width} × {design.page.height} {design.page.unit}</p>
@@ -722,5 +732,5 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
         </>}
       </aside>
     </div>}
-  </WorkspaceFrame>;
+  </main>;
 }

@@ -3,11 +3,11 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type MouseEventHandler } from "react";
 import { csrfFetch } from "../api/csrf";
 
-export function Brand() {
-  return <Link className="brand" href="/" aria-label="داک‌رسا، صفحهٔ آغاز"><Image src="/logo.svg" alt="" width={40} height={40} priority />داک‌رسا</Link>;
+export function Brand({ onClick }: { onClick?: MouseEventHandler<HTMLAnchorElement> }) {
+  return <Link className="brand" href="/" onClick={onClick} aria-label="داک‌رسا، صفحهٔ آغاز"><Image src="/logo.svg" alt="" width={40} height={40} priority />داک‌رسا</Link>;
 }
 
 export function PublicFrame({ children }: { children: React.ReactNode }) {

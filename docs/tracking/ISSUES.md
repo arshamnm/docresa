@@ -26,6 +26,19 @@
 - Next action: Inspect Windows and reference images at native size to distinguish platform rasterization from a shaping or layout regression. Retest before asserting Windows visual parity.
 - Resolution: none.
 
+## ISS-0009 — Generation setup cannot submit a batch
+
+- State: resolved
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H02, deferred 1G review
+- First observed: [S0020](sessions/S0020.md)
+- Symptom and reproduction: Open generation setup, select a saved document and dataset, and validate. The screen ends at preview without an action to submit the validated batch.
+- Expected behavior: Explicitly submit once through the existing batch API, retain the idempotency key on uncertain retries, and navigate to the resulting job.
+- Impact: The core UI journey cannot produce a ZIP despite working API integration tests.
+- Next action: none.
+- Resolution: Connected validated setup to the batch API with an idempotency key and retry handling. Headed browser verification passed through completion and ZIP download in [S0020-C04](sessions/S0020.md#s0020-c04).
+
 ## ISS-0001 — JsonSchema.Net binary maintenance fee
 
 - State: resolved
@@ -108,3 +121,16 @@ Append issues using this format and the next unused ID. Link the issue from its 
 ```
 
 Do not paste secrets, private datasets or raw unsafe parser output. An unresolved critical/high issue or defect blocking required behavior prevents milestone gate acceptance. If a dependency is unavailable, mark its check blocked/not_run; do not record it as passed because the limitation is documented.
+
+## ISS-0008 — Dataset import and template flows are missing from the UI
+
+- State: resolved
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H02, deferred 1F review
+- First observed: [S0020](sessions/S0020.md)
+- Symptom and reproduction: Open the dataset library in the local app. It offers direct creation, but no CSV/XLSX import or template action. The documented /workspace/datasets/new route opens the dataset lookup for the ID “new” and fails. The editor also lacks the save-before-generation entry action.
+- Expected behavior: The Farsi UI supports file inspection, worksheet/delimiter selection, correction and commit, and offers blank templates for a selected saved document.
+- Impact: API integration tests cover the import contract, but users cannot complete the specified import journey through the UI.
+- Next action: none.
+- Resolution: Added the Farsi import and template screen and the editor's save-before-generation action. CSV/XLSX template, preview/cancel and corrected CSV commit paths passed in [S0020-C04](sessions/S0020.md#s0020-c04).
