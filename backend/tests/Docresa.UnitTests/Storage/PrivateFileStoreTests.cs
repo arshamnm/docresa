@@ -24,10 +24,12 @@ public sealed class PrivateFileStoreTests : IDisposable
 
         var promoted = await _store.PromoteAsync(staged, PrivateStorageArea.Assets);
         await Assert.ThrowsAsync<FileNotFoundException>(() => _store.GetSizeAsync(staged));
-        await using var read = await _store.OpenReadAsync(promoted);
-        using var result = new MemoryStream();
-        await read.CopyToAsync(result);
-        Assert.Equal(payload, result.ToArray());
+        await using (var read = await _store.OpenReadAsync(promoted))
+        {
+            using var result = new MemoryStream();
+            await read.CopyToAsync(result);
+            Assert.Equal(payload, result.ToArray());
+        }
         Assert.True(await _store.CheckWritableAsync());
         Assert.True(_store.GetAvailableBytes(PrivateStorageArea.Assets) > 0);
 

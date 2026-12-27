@@ -8,7 +8,7 @@ const manifestPath = resolve(root, 'packages/renderer/fonts/manifest.json');
 const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
 const fixture = JSON.parse(readFileSync(resolve(root, 'packages/renderer/fixtures/reference-layouts.json'), 'utf8'));
 const sectionFixtures = JSON.parse(readFileSync(resolve(root, 'packages/renderer/fixtures/section-6-3.json'), 'utf8'));
-const coverageSource = readFileSync(resolve(root, 'packages/renderer/src/font-coverage.ts'), 'utf8');
+const coverageSource = readFileSync(resolve(root, 'packages/renderer/src/font-coverage.ts'), 'utf8').replace(/\r\n/g, '\n');
 const ids = new Set();
 const coverageSourceLines = [
   '// Generated from packages/renderer/fonts/manifest.json by the pinned-font cmap check.',

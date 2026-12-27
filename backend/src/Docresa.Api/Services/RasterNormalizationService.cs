@@ -16,7 +16,7 @@ public sealed class RasterNormalizationService(
 {
     public async Task<NormalizedRaster> NormalizeAsync(Stream source, Guid ownerId, Guid assetId, CancellationToken cancellationToken)
     {
-        if (!OperatingSystem.IsLinux())
+        if (!ImportProcess.IsSupported)
             throw new DocresaApiException(StatusCodes.Status503ServiceUnavailable, "image_processor_unavailable", "پردازش تصویر در دسترس نیست.");
         var maximumBytes = checked((long)options.Limits.ImageUploadMiB * 1024 * 1024);
         var process = new Process();
@@ -87,21 +87,7 @@ public sealed class RasterNormalizationService(
         // Node 24 reserves a multi-gigabyte V8 virtual-memory table even with a small heap cap.
         // Keep that reservation possible while bounding the actual V8 heap and decoded raster dimensions separately.
         var memoryBytes = checked(Math.Max(8_192L, options.Limits.MaxDecodedImportMiB * 2L) * 1024 * 1024);
-        var start = new ProcessStartInfo
-        {
-            FileName = "prlimit",
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true
-        };
-        start.ArgumentList.Add($"--as={memoryBytes}");
-        start.ArgumentList.Add("--cpu=15");
-        start.ArgumentList.Add("--");
-        start.ArgumentList.Add("node");
-        start.ArgumentList.Add("--max-old-space-size=128");
-        start.ArgumentList.Add(script);
+        var start = ImportProcess.Create(script, memoryBytes, 15, 128);
         start.ArgumentList.Add(checked((options.Limits.MaxImageMegapixels * 1_000_000L)).ToString(System.Globalization.CultureInfo.InvariantCulture));
         start.ArgumentList.Add(maximumBytes.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return start;

@@ -591,8 +591,11 @@ public sealed class WorkerRenderCaptureTests
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
                 UseShellExecute = false,
             };
+            start.ArgumentList.Add("-enc");
+            start.ArgumentList.Add("UTF-8");
             start.ArgumentList.Add("-layout");
             start.ArgumentList.Add(path);
             start.ArgumentList.Add("-");

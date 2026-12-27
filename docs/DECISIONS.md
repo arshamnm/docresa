@@ -1,5 +1,26 @@
 # Docresa decision log
 
+## DEC-0013 — Use existing WSL for Windows development imports
+
+- Date: 2026-12-27
+- Status: active
+- Source: User authorized use of the existing Ubuntu 24 WSL installation in [S0019](tracking/sessions/S0019.md).
+- Decision: Keep the Windows development web, API, Worker and database. Run bounded importer subprocesses in the configured Ubuntu WSL distribution using `prlimit` and `timeout`.
+- Reason: This preserves the Linux resource limits without installing system-wide virtualization software.
+- Consequences: WSL uses the local user's access to mounted drives and network. Use trusted test inputs locally. Production remains on Linux containers.
+- Verification: [S0019](tracking/sessions/S0019.md) records CLI and real API/Worker import checks.
+
+## DEC-0012 — Portable Windows development tools
+
+- Date: 2026-12-27
+- Status: active
+- Source: Local setup request in [S0018](tracking/sessions/S0018.md).
+- Decision: Support a portable Windows toolchain and loopback PostgreSQL for local development under the ignored `.local` directory.
+- Reason: The machine lacked Docker and the pinned SDK. Portable tools allow local startup without system-wide installation.
+- Consequences: Production Compose remains the deployment path. Local Poppler and Chromium are installed separately, and Windows raster parity needs review under ISS-0006.
+- Affected files: `scripts/bootstrap-local-windows.ps1`, `scripts/local-windows.ps1`, `docs/runbooks/LOCAL-WINDOWS.md`.
+- Verification: [S0018-C01](tracking/sessions/S0018.md#s0018-c01), [S0018-C02](tracking/sessions/S0018.md#s0018-c02), [S0018-C03](tracking/sessions/S0018.md#s0018-c03).
+
 Read fixed product/technical choices in the [implementation specification](plans/Docresa_Phase_1_Implementation_Plan.md). This log records later consequential choices and deviations; it does not reopen fixed choices or replace feasibility evidence.
 
 ## DEC-0001 — Repository-local development tracking

@@ -11,6 +11,7 @@
 *.tsbuildinfo
 
 # Local settings and credentials
+.local/
 .env
 .env.*
 !.env.example

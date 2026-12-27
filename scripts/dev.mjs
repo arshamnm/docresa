@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
 const dotnet = process.env.DOTNET ?? "dotnet";
-const pnpm = process.env.PNPM ?? "pnpm";
+const pnpm = process.env.PNPM ?? (process.platform === "win32" ? "pnpm.cmd" : "pnpm");
 const commonEnvironment = {
   ...process.env,
   ASPNETCORE_ENVIRONMENT: "Development",
@@ -15,7 +15,7 @@ const children = [
     env: commonEnvironment, stdio: "inherit", shell: false,
   }),
   spawn(pnpm, ["--filter", "@docresa/web", "exec", "next", "dev", "--hostname", "127.0.0.1", "--port", "3000"], {
-    env: process.env, stdio: "inherit", shell: false,
+    env: process.env, stdio: "inherit", shell: process.platform === "win32",
   }),
 ];
 let stopping = false;

@@ -1,5 +1,31 @@
 # Docresa issue register
 
+## ISS-0007 — Native Windows import isolation is unavailable
+
+- State: resolved
+- Severity: medium
+- Blocks gate: no for the recorded Linux production verification
+- Milestone/task: 1H/H04, local development
+- First observed: [S0018](sessions/S0018.md)
+- Symptom and reproduction: On Windows, `pnpm verify` fails PSD importer tests with `spawn prlimit ENOENT`. The API explicitly rejects raster normalization on non-Linux hosts.
+- Expected behavior: Import processing runs with the required operating-system resource limits.
+- Impact: Native Windows requires a Linux import runner.
+- Next action: none for the configured local machine.
+- Resolution: [S0019](sessions/S0019.md) configured existing Ubuntu WSL 2 with the pinned importer and `prlimit`. Six CLI tests and real API/Worker raster and PSD/PNG import previews passed. Native Windows without WSL remains limited.
+
+## ISS-0006 — Windows raster comparison exceeds reference tolerance
+
+- State: open
+- Severity: medium
+- Blocks gate: no for the recorded Linux production verification
+- Milestone/task: 1H/H03, local Windows review
+- First observed: [S0018](sessions/S0018.md)
+- Symptom and reproduction: With `DOCRESA_RUN_RENDER_TESTS=1`, run the `RendersRtlLtrAutoParagraphsAndResolvedMixedScriptVariables` rendering test on Windows. The full-page raster exceeded the frozen reference's 0.5% changed-pixel budget at a channel delta of 16.
+- Expected behavior: Compare against the frozen reference using its documented tolerance.
+- Impact: Windows pixel-level parity is unverified. The existing Linux reference and its acceptance thresholds remain unchanged.
+- Next action: Inspect Windows and reference images at native size to distinguish platform rasterization from a shaping or layout regression. Retest before asserting Windows visual parity.
+- Resolution: none.
+
 ## ISS-0001 — JsonSchema.Net binary maintenance fee
 
 - State: resolved

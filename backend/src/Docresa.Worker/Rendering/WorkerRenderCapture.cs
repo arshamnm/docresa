@@ -48,7 +48,7 @@ public sealed class WorkerRenderCapture
     public const string FontReleaseId = "docresa-fonts-1";
     private const string RendererOrigin = "https://renderer.invalid/";
     private const int CaptureTimeoutMilliseconds = 30_000;
-    private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+    private static readonly Regex PdfPagesPattern = new("^Pages:\\s+(\\d+)\r?$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex PdfMediaBoxPattern = new("^MediaBox:\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)\\s+([-0-9.]+)", RegexOptions.Multiline | RegexOptions.CultureInvariant);
     private static readonly Regex PdfMediaBoxObjectPattern = new("(/MediaBox\\s*\\[\\s*)([-+0-9.]+)\\s+([-+0-9.]+)\\s+([-+0-9.]+)\\s+([-+0-9.]+)(\\s*\\])", RegexOptions.CultureInvariant);
     private readonly string _rendererBundlePath;

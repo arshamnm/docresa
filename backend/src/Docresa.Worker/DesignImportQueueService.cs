@@ -185,13 +185,10 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
     {
         var script = FindPsdScript();
         var memory = checked((long)Math.Max(8192, options.Limits.MaxDecodedImportMiB * 2) * 1024 * 1024);
-        var start = new ProcessStartInfo { FileName = "prlimit", UseShellExecute = false, RedirectStandardInput = true,
-            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        start.ArgumentList.Add($"--as={memory}"); start.ArgumentList.Add("--cpu=90"); start.ArgumentList.Add("--");
-        start.ArgumentList.Add("node"); start.ArgumentList.Add("--max-old-space-size=256"); start.ArgumentList.Add(script);
+        var start = ImportProcess.Create(script, memory, 90, 256);
         start.ArgumentList.Add(checked(options.Limits.DesignUploadMiB * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
         start.ArgumentList.Add(checked(options.Limits.MaxDecodedImportMiB * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        start.ArgumentList.Add(outputDirectory);
+        start.ArgumentList.Add(ImportProcess.OutputPath(outputDirectory));
         return start;
     }
 
@@ -338,10 +335,7 @@ public sealed class DesignImportQueueService(IServiceScopeFactory scopes, Worker
     {
         var script = FindNormalizerScript();
         var memory = checked((long)Math.Max(8192, options.Limits.MaxDecodedImportMiB * 2) * 1024 * 1024);
-        var start = new ProcessStartInfo { FileName = "prlimit", UseShellExecute = false, RedirectStandardInput = true,
-            RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        start.ArgumentList.Add($"--as={memory}"); start.ArgumentList.Add("--cpu=20"); start.ArgumentList.Add("--");
-        start.ArgumentList.Add("node"); start.ArgumentList.Add("--max-old-space-size=128"); start.ArgumentList.Add(script);
+        var start = ImportProcess.Create(script, memory, 20, 128);
         start.ArgumentList.Add(((long)options.Limits.MaxImageMegapixels * 1_000_000).ToString(System.Globalization.CultureInfo.InvariantCulture));
         start.ArgumentList.Add(((long)options.Limits.ImageUploadMiB * 1024 * 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));
         return start;
