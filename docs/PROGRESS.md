@@ -9,6 +9,8 @@
 
 S0020 corrected the missing dataset import/template, editor-to-generation and batch submission/download UI paths. The headed local browser journey and default full Verify passed in [S0020-C04](tracking/sessions/S0020.md#s0020-c04) and [S0020-C05](tracking/sessions/S0020.md#s0020-c05). The focused visual comparison does not complete H02. Release acceptance remains pending.
 
+The verified fixes were committed locally on `v0.9`. Automatic approval review blocked publication to `github.com/arshamnm/docresa` pending explicit destination authorization. See [S0020-C07](tracking/sessions/S0020.md#s0020-c07).
+
 The local Windows services use Ubuntu-24.04 WSL for resource-limited imports. [S0019](tracking/sessions/S0019.md) passed six Linux importer tests, real raster upload and PSD/PNG Worker previews, and the default full local Verify. Start with `pwsh -NoProfile -File scripts/local-windows.ps1 -Action start`.
 
 Windows local setup uses portable pinned runtimes, PostgreSQL and Poppler under `.local`. [S0018](tracking/sessions/S0018.md) records startup and three-format browser export. The Windows raster golden comparison exceeded tolerance ([ISS-0006](tracking/ISSUES.md#iss-0006--windows-raster-comparison-exceeds-reference-tolerance)). WSL resolves local imports ([ISS-0007](tracking/ISSUES.md#iss-0007--native-windows-import-isolation-is-unavailable)). Production target-host and release reviews remain outstanding.
