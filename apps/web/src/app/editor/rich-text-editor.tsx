@@ -25,12 +25,6 @@ export function RichTextEditor({ text, variables, onChange, label }: {
     node.textContent = variable?.key ?? segment.variableId;
     node.title = `تنظیم متغیر ${variable?.label ?? ""}`;
     node.setAttribute("aria-label", node.title);
-    node.style.color = segment.style?.color ?? "";
-    node.style.fontSize = segment.style?.fontSize ? `${segment.style.fontSize}px` : "";
-    node.style.fontWeight = segment.style?.fontWeight ? String(segment.style.fontWeight) : "";
-    const color = segment.style?.color?.slice(1);
-    const luminance = color ? parseInt(color.slice(0, 2), 16) * 0.299 + parseInt(color.slice(2, 4), 16) * 0.587 + parseInt(color.slice(4, 6), 16) * 0.114 : 0;
-    node.style.backgroundColor = color ? (luminance > 150 ? "#36434c" : "#e0eeeb") : "";
   }
   function tokenNode(segment: VariableSegment) {
     const node = document.createElement("span");
