@@ -187,6 +187,13 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [assetBusy, setAssetBusy] = useState(false);
+  const assetDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = assetDialog.current;
+    if (!dialog) return;
+    if (assetBusy && !dialog.open) dialog.showModal();
+    if (!assetBusy && dialog.open) dialog.close();
+  }, [assetBusy]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
@@ -661,6 +668,9 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   }
 
 return <main className={editorStyles.studio}>
+    <dialog ref={assetDialog} className={editorStyles.assetDialog} onCancel={event => event.preventDefault()} aria-label="بارگذاری تصویر">
+      <div role="status" aria-live="polite"><span className={editorStyles.spinner} aria-hidden="true" /> در حال بارگذاری تصویر…</div>
+    </dialog>
     <header className={editorStyles.studioHeader}>
       <Brand onClick={leaveWorkspace} />
       <Heading title={document?.title || "سند تازه"} />

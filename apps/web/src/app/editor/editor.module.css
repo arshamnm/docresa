@@ -258,6 +258,12 @@
   box-shadow: 0 16px 48px #0006;
 }
 .variableDialog::backdrop { background: #1119; }
+.assetDialog { color: var(--ed-text); background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 8px; padding: 20px 28px; }
+.assetDialog::backdrop { background: #111a; }
+.assetDialog div { display: flex; align-items: center; gap: 12px; }
+.spinner { width: 20px; height: 20px; border: 2px solid var(--ed-line); border-top-color: var(--ed-accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 .variableDialog form { display: grid; gap: 12px; }
 .variableDialog h2 { margin: 0; font-size: 16px; }
 .variableDialog footer { display: flex; justify-content: flex-end; gap: 6px; }
