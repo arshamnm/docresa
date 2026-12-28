@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { csrfFetch } from "../api/csrf";
-import { DocumentApiError, loadDocument, saveDocumentRevision, type DocumentDesign } from "../api/documents";
+import { DocumentApiError, loadDocument, renameDocument, saveDocumentRevision, type DocumentDesign } from "../api/documents";
 import { redoTransaction, reopenEditorState, transactDocument, undoTransaction, updateEditorSession, type EditorState } from "./editor/editor-state";
 import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
@@ -181,6 +181,11 @@ export function AccountPage() {
 export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const router = useRouter();
   const [document, setDocument] = useState<{ title: string } | null>(null);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [titleError, setTitleError] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const renameInFlightRef = useRef(false);
   const [editorState, setEditorState] = useState<EditorState | null>(null);
   const design = editorState?.document ?? null;
   const [saveState, setSaveState] = useState<"loading" | "clean" | "dirty" | "saving" | "error" | "conflict" | "reauthentication_required">("loading");
@@ -211,7 +216,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const automaticRetriesRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
   const editorRootRef = useRef<HTMLDivElement | null>(null);
-  const hasUnsavedChanges = Boolean(design) && ["dirty", "saving", "error", "conflict", "reauthentication_required"].includes(saveState);
+  const hasUnsavedChanges = renaming || (Boolean(design) && ["dirty", "saving", "error", "conflict", "reauthentication_required"].includes(saveState));
 
   async function load() {
     setSaveState("loading"); setError("");
@@ -243,6 +248,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   useEffect(() => { void load(); }, [documentId]);
 
   const save = useCallback(async () => {
+    if (renameInFlightRef.current) return;
     if (saveInFlightRef.current) { flushRequestedRef.current = true; return; }
     if (!designRef.current || !etagRef.current || conflictRef.current) return;
     const pending = pendingSaveRef.current ?? {
@@ -294,20 +300,51 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     }
   }, [documentId]);
 
+  async function commitTitle() {
+    if (!document || !editingTitle || renameInFlightRef.current || renaming) return;
+    const title = titleDraft.trim();
+    if (!title || title.length > 200) { setTitleError("عنوان باید بین ۱ تا ۲۰۰ نویسه باشد."); return; }
+    if (title === document.title) { setEditingTitle(false); setTitleError(""); return; }
+    if (saveInFlightRef.current) { setTitleError("پس از پایان ذخیره، عنوان را دوباره ثبت کنید."); return; }
+    setRenaming(true); setTitleError("");
+    try {
+      if (pendingSaveRef.current) {
+        await save();
+        if (pendingSaveRef.current || saveInFlightRef.current) {
+          setTitleError("ابتدا ذخیرهٔ تغییرهای سند را تکمیل کنید.");
+          return;
+        }
+      }
+      renameInFlightRef.current = true;
+      const result = await renameDocument(documentId, title, etagRef.current);
+      etagRef.current = result.eTag;
+      setDocument({ title: result.title });
+      setEditorState(previous => previous ? { ...previous, remote: { ...previous.remote, eTag: result.eTag } } : previous);
+      setEditingTitle(false);
+    } catch (reason) {
+      setTitleError(reason instanceof DocumentApiError && reason.status === 412
+        ? "سند در نشست دیگری تغییر کرده است. پیش از تغییر عنوان، نسخهٔ سند را بررسی کنید."
+        : "تغییر عنوان انجام نشد. دوباره تلاش کنید.");
+    } finally {
+      renameInFlightRef.current = false;
+      setRenaming(false);
+    }
+  }
+
   async function openGeneration() {
-    if (!designRef.current || conflictRef.current || saveInFlightRef.current) return;
+    if (!designRef.current || conflictRef.current || saveInFlightRef.current || renameInFlightRef.current) return;
     if (saveState !== "clean" && !await save()) return;
     router.push("/workspace/generation?documentId=" + encodeURIComponent(documentId));
   }
 
   useEffect(() => {
-    if (saveState !== "dirty" || conflictRef.current) return;
+    if (saveState !== "dirty" || conflictRef.current || renaming) return;
     if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
     if (dirtySinceRef.current === null) dirtySinceRef.current = Date.now();
     const remaining = Math.max(0, 10_000 - (Date.now() - dirtySinceRef.current));
     const timer = window.setTimeout(() => { void save(); }, Math.min(2_000, remaining));
     return () => window.clearTimeout(timer);
-  }, [design, save, saveState]);
+  }, [design, save, saveState, renaming]);
 
   useEffect(() => () => { if (retryTimerRef.current !== null) window.clearTimeout(retryTimerRef.current); }, []);
 
@@ -640,6 +677,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   }
 
   function leaveWorkspace(event: MouseEvent<HTMLAnchorElement>) {
+    if (renameInFlightRef.current) { event.preventDefault(); return; }
     if (hasUnsavedChanges && !window.confirm("تغییرهای ذخیره‌نشده را ترک می‌کنید؟")) event.preventDefault();
   }
 
@@ -706,13 +744,28 @@ return <main className={editorStyles.studio}>
     </dialog>
     <header className={editorStyles.studioHeader}>
       <Brand onClick={leaveWorkspace} />
-      <Heading title={document?.title || "سند تازه"} />
+      <div className={editorStyles.documentTitle}>
+        {editingTitle ? <form className={editorStyles.titleForm} onSubmit={event => { event.preventDefault(); void commitTitle(); }}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) void commitTitle(); }}
+          onKeyDown={event => {
+            if (event.key === "Escape" && !renaming) { event.preventDefault(); event.stopPropagation(); setEditingTitle(false); setTitleError(""); }
+          }}>
+          <input aria-label="عنوان سند" autoFocus onFocus={event => event.currentTarget.select()} maxLength={200} value={titleDraft}
+            disabled={renaming} onChange={event => { setTitleDraft(event.currentTarget.value); setTitleError(""); }} />
+          <IconButton icon="check" label="ثبت عنوان" type="submit" disabled={renaming || saveState === "saving"} />
+          <IconButton icon="close" label="انصراف از تغییر عنوان" disabled={renaming}
+            onClick={() => { setEditingTitle(false); setTitleError(""); }} />
+          {titleError && <span className={editorStyles.titleError} role="alert">{titleError}</span>}
+        </form> : <div className={editorStyles.titleDisplay}><h1 title={document?.title}>{document?.title || "سند تازه"}</h1>
+          <IconButton icon="edit" label="تغییر عنوان سند" disabled={!document || saveState === "conflict" || saveState === "reauthentication_required"}
+            onClick={() => { setTitleDraft(document?.title ?? ""); setTitleError(""); setEditingTitle(true); }} /></div>}
+      </div>
       <div className="actions">
         <span role="status" aria-live="polite">{statusLabel}</span>
         <IconButton icon="undo" label="واگرد" disabled={!editorState?.history.undo.length} onClick={undoEdit} />
         <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
-        <button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button>
-        <button className="button" type="button" disabled={!design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
+        <button className="button primary" type="button" disabled={renaming || !design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button>
+        <button className="button" type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
         <Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link>
       </div>
     </header>

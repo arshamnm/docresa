@@ -38,6 +38,16 @@ export async function loadDocument(documentId: string): Promise<PersistedDocumen
   return await response.json() as PersistedDocument;
 }
 
+export async function renameDocument(documentId: string, title: string, eTag: string): Promise<{ title: string; eTag: string }> {
+  const response = await csrfFetch(`/api/v1/documents/${encodeURIComponent(documentId)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "If-Match": eTag },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) throw new DocumentApiError(response.status, "تغییر عنوان سند انجام نشد.");
+  return await response.json() as { title: string; eTag: string };
+}
+
 export async function saveDocumentRevision(
   documentId: string,
   design: DocumentDesign,

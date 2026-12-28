@@ -20,6 +20,8 @@ const paths = {
   undo: "M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6",
   redo: "m15 7 5 5-5 5m5-5H10a6 6 0 0 0-6 6",
   edit: "m4 20 4-1L20 7l-3-3L5 16zM14 7l3 3",
+  check: "m4 12 5 5L20 6",
+  close: "M6 6l12 12M18 6 6 18",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   copy: "M8 8h12v13H8zM4 16V3h12v2",
   ungroup: "M3 3h7v7H3zM14 14h7v7h-7zM14 10l6-6m-5 0h5v5M10 14l-6 6m0-5v5h5",
