@@ -6,7 +6,7 @@ import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { DocumentDesign, EditorTool } from "./editor-state";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { CanvasOverlays, type CanvasBox } from "./canvas-overlays";
-import { createManipulationAdapter, translateMatrix, zoomAtPoint, type Affine, type Guide, type Point, type Viewport } from "./geometry";
+import { constrainMovement, createManipulationAdapter, movementAxis, translateMatrix, zoomAtPoint, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 
 type FontEntry = { id: string; codePointRanges: [number, number][] };
@@ -85,6 +85,8 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
           ids: string[];
           transforms: Map<string, Affine>;
           startPan: Point;
+          pendingToggle?: string;
+          moved?: boolean;
         };
         let drag: Drag | null = null;
         const elementFromTarget = (target: EventTarget | null): SVGElement | null => {
@@ -114,18 +116,26 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
           if (!id) return;
           const additive = event.shiftKey || event.ctrlKey || event.metaKey;
           const currentIds = selectedIdsRef.current;
-          if (additive && currentIds.includes(id)) {
+          if (additive && currentIds.includes(id) && !event.shiftKey) {
             onSelect(id, true);
             return;
           }
           const ids = currentIds.includes(id) ? currentIds : additive ? [...currentIds, id] : [id];
-          if (additive || !currentIds.includes(id)) onSelect(id, additive);
+          const pendingToggle = event.shiftKey && currentIds.includes(id) ? id : undefined;
+          if (!pendingToggle && (additive || !currentIds.includes(id))) onSelect(id, additive);
           const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
           const transforms = new Map<string, Affine>();
           for (const element of design.elements) if (ids.includes(element.id)) transforms.set(element.id, [...element.transform]);
-          drag = { pointerId: event.pointerId, mode: "move", startDocumentPoint: point, startClientPoint: { x: event.clientX, y: event.clientY }, ids: [...transforms.keys()], transforms, startPan: { ...viewportRef.current.pan } };
+          drag = { pointerId: event.pointerId, mode: "move", startDocumentPoint: point, startClientPoint: { x: event.clientX, y: event.clientY }, ids: [...transforms.keys()], transforms, startPan: { ...viewportRef.current.pan }, pendingToggle };
           result.svg.setPointerCapture(event.pointerId);
           event.preventDefault();
+        };
+        const movement = (current: Drag, point: Point, shift: boolean, alt: boolean): Point => {
+          const raw = { x: point.x - current.startDocumentPoint.x, y: point.y - current.startDocumentPoint.y };
+          const axis = movementAxis(raw, shift);
+          const constrained = constrainMovement(raw, axis);
+          const snapped = onSnap(current.ids, constrained.x, constrained.y, alt);
+          return constrainMovement({ x: snapped.dx, y: snapped.dy }, axis);
         };
         const onPointerMove = (event: PointerEvent) => {
           if (!drag || drag.pointerId !== event.pointerId) return;
@@ -134,12 +144,10 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
             onViewportChange(current => ({ ...current, pan }));
             return;
           }
+          if (!drag.moved && Math.hypot(event.clientX - drag.startClientPoint.x, event.clientY - drag.startClientPoint.y) < 3) return;
+          drag.moved = true;
           const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
-          const rawDx = point.x - drag.startDocumentPoint.x;
-          const rawDy = point.y - drag.startDocumentPoint.y;
-          const snapped = onSnap(drag.ids, rawDx, rawDy, event.altKey);
-          const dx = snapped.dx;
-          const dy = snapped.dy;
+          const { x: dx, y: dy } = movement(drag, point, event.shiftKey, event.altKey);
           setMovePreview({ ids: drag.ids, dx, dy });
           for (const [id, transform] of drag.transforms) {
             const item = result.svg.querySelector<SVGElement>(`[data-element-id="${CSS.escape(id)}"]`);
@@ -153,17 +161,15 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
           setMovePreview(null);
           if (completed.mode === "move") {
             const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
-            const rawDx = point.x - completed.startDocumentPoint.x;
-            const rawDy = point.y - completed.startDocumentPoint.y;
-            const snapped = onSnap(completed.ids, rawDx, rawDy, event.altKey);
-            const dx = snapped.dx;
-            const dy = snapped.dy;
+            const moved = completed.moved || Math.hypot(event.clientX - completed.startClientPoint.x, event.clientY - completed.startClientPoint.y) >= 3;
+            const { x: dx, y: dy } = moved ? movement(completed, point, event.shiftKey, event.altKey) : { x: 0, y: 0 };
             result.svg.querySelectorAll<SVGElement>("[data-element-id]").forEach(item => {
               const id = item.getAttribute("data-element-id");
               const transform = id ? completed.transforms.get(id) : undefined;
               if (transform) item.setAttribute("transform", `matrix(${transform.join(" ")})`);
             });
             if (event.type !== "pointercancel" && (Math.abs(dx) > 1e-8 || Math.abs(dy) > 1e-8)) onTranslate(completed.ids, dx, dy);
+            else if (!moved && completed.pendingToggle && event.type !== "pointercancel") onSelect(completed.pendingToggle, true);
           }
           if (result.svg.hasPointerCapture(event.pointerId)) result.svg.releasePointerCapture(event.pointerId);
         };

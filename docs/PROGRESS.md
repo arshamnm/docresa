@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0031](tracking/sessions/S0031.md)
+- Last session: [S0032](tracking/sessions/S0032.md)
 
 ## Current reality
+
+[S0032](tracking/sessions/S0032.md) adds Shift axis locking to element and spline drags. Focused Chromium checks, tests, typecheck and lint passed.
 
 [S0031](tracking/sessions/S0031.md) adds mirrored spline tangents, visible point deletion and a horizontal two-point default. Spline resize bounds are hidden.
 

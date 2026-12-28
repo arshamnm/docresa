@@ -46,6 +46,16 @@ test("snapping aligns anchors in document axes even when rotated", () => {
   near(point.x, other.x); near(point.y, other.y);
 });
 
+test("axis-locked snapping leaves the perpendicular document coordinate unchanged", () => {
+  const original = spline(), world = [0, 1, -1, 0, 100, 20];
+  const position = { x: 94, y: 2 };
+  const before = mapPoint(world, position);
+  const horizontal = mapPoint(world, snapSplinePosition(original, 0, position, world, { x: 1, y: 1 }, "x"));
+  const vertical = mapPoint(world, snapSplinePosition(original, 0, position, world, { x: 1, y: 1 }, "y"));
+  near(horizontal.x, 100); near(horizontal.y, before.y);
+  near(vertical.x, before.x); near(vertical.y, 120);
+});
+
 test("dragging a missing control creates it", () => {
   const original = spline();
   delete original.points[0].out;

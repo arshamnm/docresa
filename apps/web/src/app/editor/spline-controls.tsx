@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import type { Spline } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { splinePath } from "../../../../../packages/renderer/src/spline";
-import { createManipulationAdapter, invert, mapPoint, multiply, type Affine, type Point } from "./geometry";
+import { constrainMovement, createManipulationAdapter, invert, mapPoint, movementAxis, multiply, type Affine, type Point } from "./geometry";
 import { moveSplinePart, removeSplinePoint, snapSplinePosition, splineLocal, splinePartPoint, splineSegmentMiddle, splitSpline, type SplinePart } from "./spline-editing";
 import { EditorIcon } from "./editor-icon";
 import styles from "./editor.module.css";
@@ -49,7 +49,18 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
     const original = splineLocal(current.spline, splinePartPoint(current.spline, current.index, current.part)!);
     const matrix = multiply(parent, current.spline.transform);
     let position = { x: original.x + local.x - current.start.x, y: original.y + local.y - current.start.y };
-    if (current.part === "point" && !event.altKey) position = snapSplinePosition(current.spline, current.index, position, matrix, { x: box.scaleX, y: box.scaleY });
+    const origin = mapPoint(matrix, original);
+    const raw = mapPoint(matrix, position);
+    const delta = { x: raw.x - origin.x, y: raw.y - origin.y };
+    const axis = movementAxis(delta, event.shiftKey);
+    const constrained = constrainMovement(delta, axis);
+    position = mapPoint(current.inverse, { x: origin.x + constrained.x, y: origin.y + constrained.y });
+    if (current.part === "point" && !event.altKey) position = snapSplinePosition(current.spline, current.index, position, matrix, { x: box.scaleX, y: box.scaleY }, axis);
+    if (axis) {
+      const snapped = mapPoint(matrix, position);
+      const locked = constrainMovement({ x: snapped.x - origin.x, y: snapped.y - origin.y }, axis);
+      position = mapPoint(current.inverse, { x: origin.x + locked.x, y: origin.y + locked.y });
+    }
     const next = moveSplinePart(current.spline, current.index, current.part, position, { x: 0, y: 0 });
     current.next = next; setPreview(next);
     const group = host.current?.querySelector<SVGElement>(`[data-element-id="${CSS.escape(next.id)}"]`);

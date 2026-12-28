@@ -1,5 +1,5 @@
 import type { Spline, SplineCoordinate, SplinePoint } from "../../../../../packages/document-schema/src/generated/document-v1";
-import { invert, mapPoint, multiply, type Affine, type Point } from "./geometry.ts";
+import { invert, mapPoint, multiply, type Affine, type MovementAxis, type Point } from "./geometry.ts";
 
 export type SplinePart = "point" | "in" | "out";
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -15,12 +15,13 @@ export function splinePartPoint(spline: Spline, index: number, part: SplinePart)
   return neighbor ? { x: point.x + (neighbor.x - point.x) / 3, y: point.y + (neighbor.y - point.y) / 3 } : undefined;
 }
 
-export function snapSplinePosition(spline: Spline, index: number, position: Point, world: Affine, scale: Point): Point {
+export function snapSplinePosition(spline: Spline, index: number, position: Point, world: Affine, scale: Point, axisLock: MovementAxis = null): Point {
   const inverse = invert(world);
   if (!inverse) return position;
   const point = mapPoint(world, position);
   const snapped = { ...point };
   for (const axis of ["x", "y"] as const) {
+    if (axisLock && axis !== axisLock) continue;
     let distance = 6 / Math.max(0.001, scale[axis]);
     spline.points.forEach((candidate, i) => {
       if (i === index) return;

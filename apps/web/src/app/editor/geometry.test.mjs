@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   invert,
+  movementAxis,
+  constrainMovement,
   alignSelection,
   distributeSiblings,
   mapPoint,
@@ -19,6 +21,16 @@ const near = (actual, expected, epsilon = 1e-8) => assert.ok(Math.abs(actual - e
 const rectangle = (id, transform) => ({
   kind: "rectangle", id, name: id, visible: true, locked: false, opacity: 1,
   width: 20, height: 10, transform, fill: "#123456", stroke: null, strokeWidth: 0, cornerRadius: 0,
+});
+
+test("Shift constrains movement to the dominant document axis", () => {
+  assert.equal(movementAxis({ x: -12, y: 4 }, true), "x");
+  assert.equal(movementAxis({ x: 3, y: -15 }, true), "y");
+  assert.equal(movementAxis({ x: 4, y: 4 }, true), "x");
+  assert.equal(movementAxis({ x: 3, y: 9 }, false), null);
+  assert.deepEqual(constrainMovement({ x: -12, y: 4 }, "x"), { x: -12, y: 0 });
+  assert.deepEqual(constrainMovement({ x: 3, y: -15 }, "y"), { x: 0, y: -15 });
+  assert.deepEqual(constrainMovement({ x: 3, y: 9 }, null), { x: 3, y: 9 });
 });
 
 test("resize handles preserve the opposite edge under rotation and scale groups", () => {

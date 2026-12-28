@@ -2,6 +2,15 @@ import type { Element } from "../../../../../packages/document-schema/src/genera
 
 export type Affine = [number, number, number, number, number, number];
 export type Point = { x: number; y: number };
+export type MovementAxis = "x" | "y" | null;
+
+export function movementAxis(delta: Point, shift: boolean): MovementAxis {
+  return shift ? (Math.abs(delta.x) >= Math.abs(delta.y) ? "x" : "y") : null;
+}
+
+export function constrainMovement(delta: Point, axis: MovementAxis): Point {
+  return { x: axis === "y" ? 0 : delta.x, y: axis === "x" ? 0 : delta.y };
+}
 export type Viewport = { zoom: number; pan: Point };
 
 export function multiply(parent: Affine, local: Affine): Affine {
