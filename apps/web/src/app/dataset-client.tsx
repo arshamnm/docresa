@@ -8,6 +8,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { createDataset, listDatasets, loadDataset, renameDataset, saveDataset, type DatasetDocument, type DatasetSummary, type DatasetTable } from "../api/datasets";
 import { Heading, Notice, WorkspaceFrame } from "./components";
 import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
+import { EditorIcon, type EditorIconName } from "./editor/editor-icon";
 
 const dateFormatter = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" });
 
@@ -193,16 +194,17 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   if (!table || !dataset) return <WorkspaceFrame active="datasets"><Notice error>{error || "مجموعه‌داده پیدا نشد."}</Notice><Link className="button" href="/workspace/datasets">بازگشت به فهرست</Link></WorkspaceFrame>;
 
   return <WorkspaceFrame active="datasets">
-    <div className="workspace-heading"><div><Link className="quiet-link" href="/workspace/datasets">← مجموعه‌داده‌ها</Link><Heading title={dataset.name} description={`نسخهٔ ${countText(Number(dataset.version))} · ${countText(table.rows.length)} ردیف · ${countText(table.columns.length)} ستون`} /></div><div className="dataset-editor-actions">
-      <button className="button" type="button" disabled={dirty || saving} onClick={() => void rename()}>تغییر نام</button>
-      <button className="button" type="button" disabled={!undoReady} onClick={undo}>واگرد</button><button className="button" type="button" disabled={!redoReady} onClick={redo}>ازنو</button>
+    <div className="workspace-heading"><div><Link className="quiet-link" href="/workspace/datasets">← مجموعه‌داده‌ها</Link>
+      <div className="page-heading"><div><div className="dataset-title">
+        <DatasetIconButton icon="edit" label="تغییر نام" disabled={dirty || saving} onClick={() => void rename()} /><h1>{dataset.name}</h1>
+      </div><p>{`نسخهٔ ${countText(Number(dataset.version))} · ${countText(table.rows.length)} ردیف · ${countText(table.columns.length)} ستون`}</p></div></div>
+    </div><div className="dataset-editor-actions">
+      <DatasetIconButton icon="undo" label="واگرد" disabled={!undoReady} onClick={undo} /><DatasetIconButton icon="redo" label="ازنو" disabled={!redoReady} onClick={redo} />
       <button className="button primary" type="button" disabled={saving || !dirty || conflict} onClick={() => void persist()}>{saving ? "در حال ذخیره…" : dirty ? "ذخیرهٔ تغییرها" : "ذخیره شد"}</button>
     </div></div>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     {conflict && <div className="dataset-conflict"><p>نسخهٔ سرور تغییر کرده است. نسخهٔ تازه تغییرهای ذخیره‌نشده را جایگزین می‌کند؛ ابتدا نسخهٔ بازیابی را کپی کنید.</p><div className="dataset-editor-actions"><button className="button" type="button" onClick={() => void copyDraftForRecovery()}>کپی نسخهٔ بازیابی</button><button className="button" type="button" onClick={() => void refresh()}>بارگیری نسخهٔ تازه</button></div></div>}
     <section className="dataset-toolbar" aria-label="ابزارهای جدول">
-      <button className="button" type="button" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}>＋ ستون</button>
-      <button className="button" type="button" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}>＋ ردیف</button>
       <span className="muted">برای چسباندن، یک محدودهٔ سلولی را از صفحه‌گسترده کپی کنید.</span>
       <span className={`save-indicator${dirty ? " pending" : ""}`} role="status">{saving ? "در حال ذخیرهٔ خودکار…" : dirty ? "تغییر ذخیره‌نشده" : "ذخیره شده"}</span>
     </section>
@@ -211,7 +213,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
         <div className="dataset-grid-head" style={{ gridTemplateColumns: templateColumns }}>
           <span className="grid-index-head">ردیف</span>
           {table.columns.map((column, columnIndex) => <label key={column.id} className="grid-column-head"><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>)}
-          <span aria-hidden="true" />
+          <button className="grid-add-button" type="button" aria-label="افزودن ستون" title="افزودن ستون" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}><EditorIcon name="plus" /></button>
         </div>
         <div style={{ height: virtualizer.getTotalSize(), position: "relative", minWidth: "100%" }}>
           {virtualizer.getVirtualItems().map(virtualRow => {
@@ -224,9 +226,14 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
             </div>;
           })}
         </div>
+        {table.rows.length === 0 && <p className="dataset-grid-empty">هنوز ردیفی ندارید. با دکمهٔ افزودن ردیف، ردیف تازه بسازید یا داده‌ها را بچسبانید.</p>}
+        <div className="dataset-grid-add-row"><button className="grid-add-button" type="button" aria-label="افزودن ردیف" title="افزودن ردیف" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}><EditorIcon name="plus" /></button></div>
       </div>
-      {table.rows.length === 0 && <p className="dataset-grid-empty">هنوز ردیفی ندارید. «ردیف» را اضافه کنید یا داده‌ها را از صفحه‌گسترده بچسبانید.</p>}
     </div>
     <div className="dataset-footer"><span>{countText(table.rows.length)} ردیف از حداکثر {countText(maxDatasetRows)}</span><span>{countText(table.columns.length)} ستون از حداکثر {countText(maxDatasetColumns)}</span><span>{dirty ? "ذخیرهٔ خودکار فعال است" : "تمام تغییرها ذخیره شده‌اند"}</span></div>
   </WorkspaceFrame>;
+}
+
+function DatasetIconButton({ icon, label, disabled, onClick }: { icon: EditorIconName; label: string; disabled: boolean; onClick: () => void }) {
+  return <button className="dataset-icon-button" type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick}><EditorIcon name={icon} /></button>;
 }

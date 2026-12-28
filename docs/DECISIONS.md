@@ -165,6 +165,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `packages/document-schema/v1/document.schema.json`, generated types, `packages/renderer/src/index.ts`, `apps/web/src/app/editor/rich-text-editor.tsx`.
 - Verification: TypeScript checks recorded in [S0025-C14](tracking/sessions/S0025.md#s0025-c14). Browser interaction review remains part of H02.
 
+## DEC-0014 — Share the application theme with the editor
+
+- Date: 2026-12-28
+- Status: active
+- Source: App Modifications theme card in [S0035](tracking/sessions/S0035.md).
+- Decision: Use a persisted light, dark or system preference for the application and editor. Place the selector in the application footer.
+- Reason: A shared preference keeps the editing workspace consistent with the surrounding application and follows operating system changes when selected.
+- Consequences: Document paper and element colors remain unchanged. The editor has no separate theme selector.
+- Affected files: `apps/web/src/app/layout.tsx`, `theme-toggle.tsx`, `ui.css` and `editor/editor.module.css`.
+- Verification: [S0035-C02](tracking/sessions/S0035.md#s0035-c02--shared-theme).
+
 Append `## DEC-0002 — Title` using the next unused ID. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.
