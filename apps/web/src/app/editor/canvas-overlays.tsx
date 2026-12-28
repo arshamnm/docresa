@@ -5,6 +5,7 @@ import type { Element } from "../../../../../packages/document-schema/src/genera
 import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, translateMatrix, type Affine, type Guide, type Point, type ResizeHandle, type ResizeModifiers } from "./geometry";
 import styles from "./editor.module.css";
 import { SplineControls } from "./spline-controls";
+import { applyResizePreview } from "./resize-preview";
 
 export type CanvasBox = { left: number; top: number; width: number; height: number; frameWidth: number; frameHeight: number };
 type GuideDrag = { index: number | null; axis: "x" | "y"; pointerId: number };
@@ -123,10 +124,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     const next = resizeElement(drag.element, drag.handle, { x: drag.last.x - drag.start.x, y: drag.last.y - drag.start.y }, modifiers);
     previewElement.current = next; setResizePreview(next);
     const target = svg()?.querySelector<SVGElement>(`[data-element-id="${CSS.escape(next.id)}"]`);
-    if (target) {
-      const scaled = next.kind === "group" ? next.transform : multiply(next.transform, [next.width / Math.max(0.01, drag.element.width), 0, 0, next.height / Math.max(0.01, drag.element.height), 0, 0]);
-      target.setAttribute("transform", `matrix(${scaled.join(" ")})`);
-    }
+    if (target) applyResizePreview(target, next);
   }
   useEffect(() => {
     function updateModifiers(event: KeyboardEvent) {
@@ -148,7 +146,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     if (!cancel) moveResize(event);
     const next = previewElement.current;
     const target = svg()?.querySelector<SVGElement>(`[data-element-id="${CSS.escape(drag.element.id)}"]`);
-    target?.setAttribute("transform", `matrix(${drag.element.transform.join(" ")})`);
+    if (target) applyResizePreview(target, drag.element);
     resizeDrag.current = null; previewElement.current = null; setResizePreview(null);
     if (!cancel && next && next !== drag.element) onResize(next.id, next);
   }

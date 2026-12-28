@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0033](tracking/sessions/S0033.md)
+- Last session: [S0034](tracking/sessions/S0034.md)
 
 ## Current reality
+
+[S0034](tracking/sessions/S0034.md) corrects live resize previews to update element geometry without distorting text. Focused Chromium and web checks passed.
 
 [S0033](tracking/sessions/S0033.md) centers the editor title and adds inline renaming. Browser checks used mocked API responses.
 
