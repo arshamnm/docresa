@@ -22,6 +22,7 @@ export type TextSegment =
         fontWeight?: 400 | 700;
       };
     };
+export type StrokeStyle = "solid" | "dashed" | "dotted";
 
 export interface DocresaDocumentV1 {
   schemaVersion: 1;
@@ -123,6 +124,7 @@ export interface Rectangle {
   stroke: Color | null;
   strokeWidth: number;
   cornerRadius: number;
+  strokeStyle?: StrokeStyle;
 }
 export interface Ellipse {
   kind: "ellipse";
@@ -141,6 +143,7 @@ export interface Ellipse {
   fill: Color | null;
   stroke: Color | null;
   strokeWidth: number;
+  strokeStyle?: StrokeStyle;
 }
 export interface Triangle {
   kind: "triangle";
@@ -159,6 +162,7 @@ export interface Triangle {
   fill: Color | null;
   stroke: Color | null;
   strokeWidth: number;
+  strokeStyle?: StrokeStyle;
 }
 export interface Line {
   kind: "line";
@@ -176,6 +180,7 @@ export interface Line {
   transform: [number, number, number, number, number, number];
   stroke: Color;
   strokeWidth: number;
+  strokeStyle?: StrokeStyle;
 }
 export interface Group {
   kind: "group";

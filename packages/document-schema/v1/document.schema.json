@@ -578,6 +578,9 @@
           "type": "number",
           "minimum": 0,
           "maximum": 100000
+        },
+        "strokeStyle": {
+          "$ref": "#/$defs/strokeStyle"
         }
       },
       "additionalProperties": false
@@ -682,6 +685,9 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1000
+        },
+        "strokeStyle": {
+          "$ref": "#/$defs/strokeStyle"
         }
       },
       "additionalProperties": false
@@ -768,6 +774,9 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "maximum": 1000
+        },
+        "strokeStyle": {
+          "$ref": "#/$defs/strokeStyle"
         }
       },
       "additionalProperties": false
@@ -1071,9 +1080,19 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1000
+        },
+        "strokeStyle": {
+          "$ref": "#/$defs/strokeStyle"
         }
       },
       "additionalProperties": false
+    },
+    "strokeStyle": {
+      "enum": [
+        "solid",
+        "dashed",
+        "dotted"
+      ]
     }
   }
 }

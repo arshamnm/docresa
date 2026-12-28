@@ -49,6 +49,17 @@ function setColor(element: SVGElement, name: string, color: string | null): void
   element.setAttribute(name, color);
 }
 
+function setStroke(element: SVGElement, shape: { stroke: string | null; strokeWidth: number; strokeStyle?: "solid" | "dashed" | "dotted" }): void {
+  setColor(element, "stroke", shape.stroke);
+  element.setAttribute("stroke-width", String(shape.strokeWidth));
+  if (shape.strokeStyle === "dashed") {
+    element.setAttribute("stroke-dasharray", `${shape.strokeWidth * 3} ${shape.strokeWidth * 2}`);
+  } else if (shape.strokeStyle === "dotted") {
+    element.setAttribute("stroke-linecap", "round");
+    element.setAttribute("stroke-dasharray", `0 ${shape.strokeWidth * 2}`);
+  }
+}
+
 function setTransform(element: SVGElement, values: readonly number[]): void {
   if (values.length !== 6 || values.some(value => !Number.isFinite(value))) throw new RenderError("invalid_transform");
   element.setAttribute("transform", `matrix(${values.join(" ")})`);
@@ -126,27 +137,24 @@ async function elementNode(
       const rect = svgElement("rect");
       rect.setAttribute("width", String(element.width)); rect.setAttribute("height", String(element.height));
       rect.setAttribute("rx", String(element.cornerRadius));
-      setColor(rect, "fill", element.fill); setColor(rect, "stroke", element.stroke);
-      rect.setAttribute("stroke-width", String(element.strokeWidth)); group.append(rect); return group;
+      setColor(rect, "fill", element.fill); setStroke(rect, element); group.append(rect); return group;
     }
     case "ellipse": {
       const ellipse = svgElement("ellipse");
       ellipse.setAttribute("cx", String(element.width / 2)); ellipse.setAttribute("cy", String(element.height / 2));
       ellipse.setAttribute("rx", String(element.width / 2)); ellipse.setAttribute("ry", String(element.height / 2));
-      setColor(ellipse, "fill", element.fill); setColor(ellipse, "stroke", element.stroke);
-      ellipse.setAttribute("stroke-width", String(element.strokeWidth)); group.append(ellipse); return group;
+      setColor(ellipse, "fill", element.fill); setStroke(ellipse, element); group.append(ellipse); return group;
     }
     case "triangle": {
       const triangle = svgElement("polygon");
       triangle.setAttribute("points", `${element.width / 2},0 ${element.width},${element.height} 0,${element.height}`);
-      setColor(triangle, "fill", element.fill); setColor(triangle, "stroke", element.stroke);
-      triangle.setAttribute("stroke-width", String(element.strokeWidth)); group.append(triangle); return group;
+      setColor(triangle, "fill", element.fill); setStroke(triangle, element); group.append(triangle); return group;
     }
     case "line": {
       const line = svgElement("line");
       line.setAttribute("x1", "0"); line.setAttribute("y1", "0");
       line.setAttribute("x2", String(element.width)); line.setAttribute("y2", String(element.height));
-      setColor(line, "stroke", element.stroke); line.setAttribute("stroke-width", String(element.strokeWidth));
+      setStroke(line, element);
       group.append(line); return group;
     }
     case "image":

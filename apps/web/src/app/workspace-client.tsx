@@ -821,6 +821,13 @@ return <main className={editorStyles.studio}>
           {selected.kind === "text" && <TextProperties key={selected.id} text={selected} variables={design.variables} update={next => updateSelectedElement(element => element.kind === "text" ? next : element)} />}
           {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "triangle") && <ColorField label="رنگ درون‌مایه" nullable value={selected.fill} onChange={color => updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "triangle" ? { ...element, fill: color } : element)} />}
           {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "triangle" || selected.kind === "line") && <ColorField label="رنگ خط" nullable={selected.kind !== "line"} value={selected.stroke} onChange={color => updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "triangle" ? { ...element, stroke: color } : element.kind === "line" && color ? { ...element, stroke: color } : element)} />}
+          {"strokeWidth" in selected && <>
+            <SliderField key={`${selected.id}-stroke-width`} label="ضخامت حاشیه" min={0} max={1000} step={0.1} value={selected.strokeWidth} onChange={strokeWidth => updateSelectedElement(element => "strokeWidth" in element ? { ...element, strokeWidth } : element)} />
+            <label className={editorStyles.propertyField}>سبک حاشیه<select value={selected.strokeStyle ?? "solid"} onChange={event => {
+              const strokeStyle = event.currentTarget.value as "solid" | "dashed" | "dotted";
+              updateSelectedElement(element => "strokeWidth" in element ? { ...element, strokeStyle } : element);
+            }}><option value="solid">پیوسته</option><option value="dashed">خط‌چین</option><option value="dotted">نقطه‌چین</option></select></label>
+          </>}
           {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}
         </>}
         </section>
