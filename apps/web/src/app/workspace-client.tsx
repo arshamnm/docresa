@@ -754,6 +754,7 @@ return <main className={editorStyles.studio}>
           </div>
           {design.guides.map((guide, index) => <div className={editorStyles.variableRow} key={index}><span className={editorStyles.variableName}>{guide.axis === "x" ? "عمودی" : "افقی"} · {Math.round(guide.position)}</span><IconButton icon="trash" label="حذف راهنما" onClick={() => placeGuide(index, guide.axis, null)} /></div>)}
         </section>
+        <section className={editorStyles.layers} aria-label="تنظیمات عنصر یا صفحه">
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
         {!selected && <>
           <p>{design.page.width} × {design.page.height} {design.page.unit}</p>
@@ -778,6 +779,7 @@ return <main className={editorStyles.studio}>
           {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <ColorField label="رنگ خط" nullable={selected.kind !== "line"} value={selected.stroke} onChange={color => updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, stroke: color } : element.kind === "line" && color ? { ...element, stroke: color } : element)} />}
           {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}
         </>}
+        </section>
       </aside>
     </div>}
   </main>;
