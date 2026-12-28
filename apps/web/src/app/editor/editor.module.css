@@ -73,7 +73,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) 260px;
+  grid-template-columns: 236px minmax(0, 1fr) 304px;
   overflow: hidden;
 }
 .editorMain, .inspector, .layerPanel { min-width: 0; min-height: 0; }
@@ -128,7 +128,7 @@
   position: fixed;
   z-index: 15;
   inset-block-start: 100px;
-  inset-inline-end: 260px;
+  inset-inline-end: 304px;
   width: min(340px, 80vw);
   padding: 14px;
   border: 1px solid var(--ed-line);
