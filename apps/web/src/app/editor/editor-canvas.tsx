@@ -6,7 +6,7 @@ import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { DocumentDesign, EditorTool } from "./editor-state";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { CanvasOverlays, type CanvasBox } from "./canvas-overlays";
-import { createManipulationAdapter, translateMatrix, type Affine, type Guide, type Point, type Viewport } from "./geometry";
+import { createManipulationAdapter, translateMatrix, zoomAtPoint, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 
 type FontEntry = { id: string; codePointRanges: [number, number][] };
@@ -209,6 +209,54 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
     observer.observe(host);
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let middle: { id: number; start: Point; pan: Point } | null = null;
+    function wheel(event: WheelEvent) {
+      const svg = host!.querySelector("svg");
+      if (!svg) return;
+      event.preventDefault();
+      const paper = svg.getBoundingClientRect();
+      const frame = host!.getBoundingClientRect();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.height : 1;
+      const currentPan = viewportRef.current.pan;
+      if (event.ctrlKey || event.metaKey) {
+        const origin = { x: paper.left - currentPan.x, y: paper.top - currentPan.y };
+        onViewportChange(current => zoomAtPoint(current, current.zoom * Math.exp(-event.deltaY * unit * 0.002), { x: event.clientX, y: event.clientY }, origin));
+        return;
+      }
+      const horizontal = event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const delta = -(horizontal ? (event.deltaX || event.deltaY) : event.deltaY) * unit;
+      const clampDelta = (value: number, start: number, end: number, frameStart: number, frameEnd: number) =>
+        end - start <= frameEnd - frameStart - 48 ? 0 : Math.max(frameEnd - 24 - end, Math.min(frameStart + 24 - start, value));
+      const dx = horizontal ? clampDelta(delta, paper.left, paper.right, frame.left, frame.right) : 0;
+      const dy = horizontal ? 0 : clampDelta(delta, paper.top, paper.bottom, frame.top, frame.bottom);
+      if (dx || dy) onViewportChange(current => ({ ...current, pan: { x: current.pan.x + dx, y: current.pan.y + dy } }));
+    }
+    function down(event: PointerEvent) {
+      if (event.button !== 1) return;
+      event.preventDefault();
+      middle = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, pan: { ...viewportRef.current.pan } };
+      host!.setPointerCapture(event.pointerId);
+    }
+    function move(event: PointerEvent) {
+      if (!middle || middle.id !== event.pointerId) return;
+      const pan = { x: middle.pan.x + event.clientX - middle.start.x, y: middle.pan.y + event.clientY - middle.start.y };
+      onViewportChange(current => ({ ...current, pan }));
+    }
+    function end(event: PointerEvent) { if (middle?.id === event.pointerId) middle = null; }
+    host.addEventListener("wheel", wheel, { passive: false });
+    host.addEventListener("pointerdown", down);
+    host.addEventListener("pointermove", move);
+    host.addEventListener("pointerup", end);
+    host.addEventListener("pointercancel", end);
+    return () => {
+      host.removeEventListener("wheel", wheel); host.removeEventListener("pointerdown", down);
+      host.removeEventListener("pointermove", move); host.removeEventListener("pointerup", end); host.removeEventListener("pointercancel", end);
+    };
+  }, [onViewportChange]);
 
   const pageWidth = design.page.unit === "mm" ? design.page.width * 96 / 25.4 : design.page.width;
   const pageHeight = design.page.unit === "mm" ? design.page.height * 96 / 25.4 : design.page.height;
