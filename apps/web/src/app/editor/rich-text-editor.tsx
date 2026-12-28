@@ -25,12 +25,12 @@ export function RichTextEditor({ text, variables, onChange, label }: {
     node.textContent = variable?.key ?? segment.variableId;
     node.title = `تنظیم متغیر ${variable?.label ?? ""}`;
     node.setAttribute("aria-label", node.title);
-    node.style.color = segment.style?.color ?? text.color;
-    node.style.fontSize = `${segment.style?.fontSize ?? text.fontSize}px`;
-    node.style.fontWeight = String(segment.style?.fontWeight ?? text.fontWeight);
-    const color = (segment.style?.color ?? text.color).slice(1);
-    const luminance = parseInt(color.slice(0, 2), 16) * 0.299 + parseInt(color.slice(2, 4), 16) * 0.587 + parseInt(color.slice(4, 6), 16) * 0.114;
-    node.style.backgroundColor = luminance > 150 ? "#36434c" : "#e0eeeb";
+    node.style.color = segment.style?.color ?? "";
+    node.style.fontSize = segment.style?.fontSize ? `${segment.style.fontSize}px` : "";
+    node.style.fontWeight = segment.style?.fontWeight ? String(segment.style.fontWeight) : "";
+    const color = segment.style?.color?.slice(1);
+    const luminance = color ? parseInt(color.slice(0, 2), 16) * 0.299 + parseInt(color.slice(2, 4), 16) * 0.587 + parseInt(color.slice(4, 6), 16) * 0.114 : 0;
+    node.style.backgroundColor = color ? (luminance > 150 ? "#36434c" : "#e0eeeb") : "";
   }
   function tokenNode(segment: VariableSegment) {
     const node = document.createElement("span");
@@ -60,9 +60,9 @@ export function RichTextEditor({ text, variables, onChange, label }: {
       const segment = tokens.current.get(node.dataset.variableToken!);
       if (segment) decorate(node, segment);
     });
-  // Update labels and inherited styles when the text properties change.
+  // Update variable labels when the variable definitions change.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [variables, text.color, text.fontSize, text.fontWeight]);
+  }, [variables]);
   useLayoutEffect(() => {
     if (editingToken !== null && !dialog.current?.open) dialog.current?.showModal();
   }, [editingToken]);
@@ -123,10 +123,8 @@ export function RichTextEditor({ text, variables, onChange, label }: {
     }
     closeStyle();
   }
-  const rgb = text.color.slice(1);
-  const lightText = parseInt(rgb.slice(0, 2), 16) * 0.299 + parseInt(rgb.slice(2, 4), 16) * 0.587 + parseInt(rgb.slice(4, 6), 16) * 0.114 > 150;
   return <>
-    <div ref={editor} className={styles.richText} style={{ color: text.color, fontFamily: `"${text.fontId}"`, fontSize: text.fontSize, fontWeight: text.fontWeight, backgroundColor: lightText ? "#36434c" : "#fff" }} role="textbox" aria-label={label} aria-multiline="true" contentEditable suppressContentEditableWarning dir={text.direction}
+    <div ref={editor} className={styles.richText} role="textbox" aria-label={label} aria-multiline="true" contentEditable suppressContentEditableWarning dir={text.direction}
       onInput={() => { if (!composing.current) emit(); }} onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; emit(); }} onMouseUp={rememberSelection} onKeyUp={rememberSelection} onBlur={rememberSelection}
       onClick={event => { const node = (event.target as HTMLElement).closest<HTMLElement>("[data-variable-token]"); if (node) openStyle(node.dataset.variableToken!); }}
