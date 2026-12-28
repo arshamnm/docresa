@@ -3,11 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0022](tracking/sessions/S0022.md)
+- Last session: [S0023](tracking/sessions/S0023.md)
 
 ## Current reality
 
-The five Docresa Trello interface issues were addressed individually under H02. [S0022](tracking/sessions/S0022.md) records the focused checks. The full H02 review remains in progress.
+The five Docresa Trello interface issues were addressed individually under H02. [S0022](tracking/sessions/S0022.md) records the focused checks. [S0023](tracking/sessions/S0023.md) corrects the dataset name field styling. The full H02 review remains in progress.
 
 Use `.\run-local.bat` from Windows PowerShell or Command Prompt. It prepares and starts the local services and stops the repository's PostgreSQL instance on Ctrl+C. [S0021](tracking/sessions/S0021.md) records readiness and shutdown checks. CMD may ask for Y to close the batch job after shutdown.
 
