@@ -23,6 +23,11 @@ public sealed partial class SvgAssetSanitizer
         "points", "d", "fill", "fill-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
         "stroke-miterlimit", "opacity", "fill-opacity", "stroke-opacity", "transform"
     };
+    private static readonly HashSet<string> PresentationAttributes = new(StringComparer.Ordinal)
+    {
+        "fill", "fill-rule", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+        "opacity", "fill-opacity", "stroke-opacity"
+    };
 
     public SanitizedSvg Sanitize(ReadOnlySpan<byte> source, int maximumElements, int maximumDepth)
     {
@@ -41,15 +46,23 @@ public sealed partial class SvgAssetSanitizer
         var document = XDocument.Load(reader, LoadOptions.None);
         var root = document.Root;
         if (root is null || root.Name != Svg + "svg") throw new InvalidDataException("SVG root element is invalid.");
-        RejectUnknownAttributes(root, new HashSet<string>(["viewBox", "width", "height", "preserveAspectRatio"], StringComparer.Ordinal));
-        var viewBox = root.Attribute("viewBox")?.Value ?? throw new InvalidDataException("SVG viewBox is required.");
-        var bounds = ParseNumbers(viewBox, exactly: 4);
+        root = NormalizeStyle(root);
+        var rootAttributes = new HashSet<string>(PresentationAttributes, StringComparer.Ordinal)
+        {
+            "viewBox", "width", "height", "preserveAspectRatio", "version", "id"
+        };
+        RejectUnknownAttributes(root, rootAttributes);
+        var viewBox = root.Attribute("viewBox")?.Value;
+        var bounds = viewBox is not null ? ParseNumbers(viewBox, exactly: 4) :
+            [0, 0, ParseDimension(root.Attribute("width")?.Value), ParseDimension(root.Attribute("height")?.Value)];
         var width = bounds[2];
         var height = bounds[3];
         if (bounds[0] < -1_000_000 || bounds[1] < -1_000_000 || width is <= 0 or > 100_000 || height is <= 0 or > 100_000)
             throw new InvalidDataException("SVG dimensions are outside supported limits.");
 
         var cleanRoot = new XElement(Svg + "svg", new XAttribute("viewBox", JoinNumbers(bounds)));
+        var presentation = new XElement(Svg + "g", root.Attributes().Where(attribute => PresentationAttributes.Contains(attribute.Name.LocalName)));
+        cleanRoot.Add(CopyAttributes(presentation));
         var count = 0;
         foreach (var node in root.Nodes())
         {
@@ -76,9 +89,11 @@ public sealed partial class SvgAssetSanitizer
         if (source.Name.Namespace != Svg) throw new InvalidDataException("SVG namespaces are not supported.");
         var name = source.Name.LocalName;
         if (name is "text" or "tspan") throw new SvgTextRequiresOutlineException();
+        source = NormalizeStyle(source);
         if (name == "g")
         {
-            RejectUnknownAttributes(source, new HashSet<string>(["id", "opacity", "transform"], StringComparer.Ordinal));
+            var groupAttributes = new HashSet<string>(PresentationAttributes, StringComparer.Ordinal) { "id", "transform" };
+            RejectUnknownAttributes(source, groupAttributes);
             var group = new XElement(Svg + "g", CopyAttributes(source));
             foreach (var node in source.Nodes())
             {
@@ -96,6 +111,30 @@ public sealed partial class SvgAssetSanitizer
         var attributes = CopyAttributes(source).ToList();
         ValidateShape(name, attributes);
         return new XElement(Svg + name, attributes);
+    }
+
+    private static XElement NormalizeStyle(XElement source)
+    {
+        var style = source.Attribute("style");
+        if (style is null) return source;
+        var normalized = new XElement(source);
+        normalized.Attribute("style")!.Remove();
+        foreach (var declaration in style.Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = declaration.Split(':', 2, StringSplitOptions.TrimEntries);
+            if (parts.Length != 2 || !PresentationAttributes.Contains(parts[0]) || parts[1].Length == 0)
+                throw new InvalidDataException("SVG style property is unsupported.");
+            normalized.SetAttributeValue(parts[0], parts[1]);
+        }
+        return normalized;
+    }
+
+    private static double ParseDimension(string? value)
+    {
+        if (value is null) throw new InvalidDataException("SVG viewBox or dimensions are required.");
+        value = value.Trim();
+        if (value.EndsWith("px", StringComparison.OrdinalIgnoreCase)) value = value[..^2];
+        return ParseNumbers(value, exactly: 1)[0];
     }
 
     private static IEnumerable<XAttribute> CopyAttributes(XElement source)
@@ -142,6 +181,7 @@ public sealed partial class SvgAssetSanitizer
             }
             else if (NumericAttributes.Contains(attribute.Name.LocalName))
             {
+                if (value.EndsWith("px", StringComparison.OrdinalIgnoreCase)) value = value[..^2];
                 var number = ParseNumbers(value, exactly: 1)[0];
                 if (Math.Abs(number) > 1_000_000) throw new InvalidDataException("SVG coordinate is outside supported limits.");
                 value = number.ToString("0.######", CultureInfo.InvariantCulture);

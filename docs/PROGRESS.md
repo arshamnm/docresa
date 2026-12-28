@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0025](tracking/sessions/S0025.md)
+- Last session: [S0026](tracking/sessions/S0026.md)
 
 ## Current reality
+
+The latest editor cards are being handled individually under H02. See [S0026](tracking/sessions/S0026.md).
 
 The 14 editor modification cards were implemented in separate commits under H02. [S0025](tracking/sessions/S0025.md) records the changes and static checks. The broader interactive review remains open.
 

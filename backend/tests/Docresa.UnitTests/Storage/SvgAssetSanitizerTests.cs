@@ -51,6 +51,30 @@ public sealed class SvgAssetSanitizerTests
     }
 
     [Fact]
+    public void Accepts_root_presentation_and_safe_inline_styles_with_pixel_dimensions()
+    {
+        const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24px\" height=\"12px\" fill=\"none\"><g style=\"stroke:#123456;stroke-width:2px\"><path d=\"M0 0 L10 10\" style=\"fill:none;opacity:0.5\"/></g></svg>";
+        var result = _sanitizer.Sanitize(Encoding.UTF8.GetBytes(svg), 20, 8);
+        var output = Encoding.UTF8.GetString(result.Bytes);
+        Assert.Equal(24, result.Width);
+        Assert.Equal(12, result.Height);
+        Assert.Contains("viewBox=\"0 0 24 12\"", output);
+        Assert.Contains("stroke-width=\"2\"", output);
+        Assert.Contains("opacity=\"0.5\"", output);
+        Assert.DoesNotContain("style=", output);
+    }
+
+    [Theory]
+    [InlineData("fill:url(https://example.invalid/x)")]
+    [InlineData("background:red")]
+    [InlineData("fill:red;onclick:alert(1)")]
+    public void Rejects_unsafe_inline_styles(string style)
+    {
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" style=\"{style}\"/></svg>";
+        Assert.Throws<InvalidDataException>(() => _sanitizer.Sanitize(Encoding.UTF8.GetBytes(svg), 20, 8));
+    }
+
+    [Fact]
     public void Applies_depth_and_element_bounds()
     {
         const string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 10 10\"><g><g><rect width=\"2\" height=\"2\"/></g></g></svg>";

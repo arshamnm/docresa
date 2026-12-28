@@ -622,10 +622,14 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     if (!file) return;
     setAssetBusy(true); setError("");
     try {
-      const response = await csrfFetch("/api/v1/assets", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
-      if (!response.ok) throw new Error("بارگذاری تصویر انجام نشد؛ نوع و اندازهٔ فایل را بررسی کنید.");
+      const svg = file.type.toLowerCase() === "image/svg+xml" || /\.svg$/i.test(file.name);
+      const response = await csrfFetch("/api/v1/assets", { method: "POST", headers: { "Content-Type": svg ? "image/svg+xml" : file.type || "application/octet-stream" }, body: file });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => null) as { title?: string } | null;
+        throw new Error(problem?.title || "بارگذاری تصویر انجام نشد؛ نوع و اندازهٔ فایل را بررسی کنید.");
+      }
       const asset = await response.json() as { id: string };
-      addElement(createAssetElement(asset.id, file.type === "image/svg+xml" ? "svg" : "image"));
+      addElement(createAssetElement(asset.id, svg ? "svg" : "image"));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "بارگذاری تصویر انجام نشد.");
     } finally {

@@ -70,7 +70,7 @@ public sealed class AssetsController(
                 var read = await input.ReadAsync(buffer, HttpContext.RequestAborted);
                 prefix = buffer.AsSpan(0, read).ToArray();
             }
-            var svg = LooksLikeSvg(prefix);
+            var svg = isSvgHint || LooksLikeSvg(prefix);
             var svgMaximumBytes = checked((long)options.Limits.SvgUploadMiB * 1024 * 1024);
             if (svg)
             {
