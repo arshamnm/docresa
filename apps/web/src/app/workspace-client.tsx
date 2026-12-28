@@ -730,7 +730,10 @@ return <main className={editorStyles.studio}>
             <IconButton icon="down" label="فرستادن لایه به عقب" disabled={!selectedId} onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, -1))} />
           </div>
         </section>
-        <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} save={saveVariable} remove={removeVariable} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
+        <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} save={saveVariable} remove={removeVariable} insert={variable => {
+          const element = createElement("text");
+          if (element.kind === "text") addElement({ ...element, name: variable.label, segments: [{ kind: "variable", variableId: variable.id }] });
+        }} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
       </aside>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
         <section className={editorStyles.layers} aria-label="تراز و راهنماها">

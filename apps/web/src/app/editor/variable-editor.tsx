@@ -6,13 +6,14 @@ import { EditorIcon, IconButton } from "./editor-icon";
 import { nextVariableKey, validateVariableKey } from "./variable-editing";
 import styles from "./editor.module.css";
 
-export function VariableEditor({ variables, referencedIds, sampleValues, samplePreview, save, remove, setSampleValue, setSamplePreview }: {
+export function VariableEditor({ variables, referencedIds, sampleValues, samplePreview, save, remove, insert, setSampleValue, setSamplePreview }: {
   variables: Variable[];
   referencedIds: Set<string>;
   sampleValues: Record<string, string>;
   samplePreview: boolean;
   save: (variable: Variable) => void;
   remove: (variable: Variable) => void;
+  insert: (variable: Variable) => void;
   setSampleValue: (id: string, value: string) => void;
   setSamplePreview: (enabled: boolean) => void;
 }) {
@@ -48,6 +49,7 @@ export function VariableEditor({ variables, referencedIds, sampleValues, sampleP
       return <div className={styles.variableRow} key={variable.id}>
         <span className={styles.variableStatus} data-used={used} title={status} role="img" tabIndex={0} aria-label={status}><EditorIcon name={used ? "link" : "unlink"} /></span>
         <span className={styles.variableName} title={variable.label}>{variable.label}</span>
+        <IconButton icon="textAdd" label={`افزودن متن با ${variable.label}`} onClick={() => insert(variable)} />
         <IconButton icon="edit" label={`ویرایش ${variable.label}`} onClick={() => open(variable)} />
         <IconButton icon="trash" label={`حذف ${variable.label}`} onClick={() => remove(variable)} />
       </div>;
