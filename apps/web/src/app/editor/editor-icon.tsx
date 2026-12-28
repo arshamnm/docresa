@@ -26,6 +26,7 @@ const paths = {
   unlock: "M6 10h12v11H6zM8 10V7a4 4 0 0 1 7-3",
   up: "m6 15 6-6 6 6",
   down: "m6 9 6 6 6-6",
+  chevron: "m9 6 6 6-6 6",
   guideX: "M4 3h16v18H4zM12 3v18",
   guideY: "M4 3h16v18H4zM4 12h16",
   magnet: "M4 4v9a8 8 0 0 0 16 0V4h-5v9a3 3 0 0 1-6 0V4zM4 9h5m6 0h5",

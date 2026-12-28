@@ -187,6 +187,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [assetBusy, setAssetBusy] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
   const [samplePreview, setSamplePreview] = useState(false);
@@ -648,11 +649,14 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   function renderLayerRows(elements: Element[], depth = 0): ReactNode[] {
     return [...elements].reverse().flatMap(element => [
       <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}>
+        {element.kind === "group" && <IconButton icon={expandedGroups.has(element.id) ? "down" : "chevron"}
+          label={`${expandedGroups.has(element.id) ? "بستن" : "بازکردن"} ${element.name}`} aria-expanded={expandedGroups.has(element.id)}
+          onClick={() => setExpandedGroups(previous => { const next = new Set(previous); if (next.has(element.id)) next.delete(element.id); else next.add(element.id); return next; })} />}
         <button className={editorStyles.layerSelect} data-layer-select data-layer-id={element.id} type="button" aria-pressed={editorState?.session.selectedElementIds.includes(element.id) ?? false} onClick={event => selectElement(element.id, event.shiftKey || event.ctrlKey || event.metaKey)}>{element.name || element.kind}</button>
         <IconButton icon={element.visible ? "eye" : "hidden"} label={`${element.visible ? "پنهان‌کردن" : "نمایش"} ${element.name}`} aria-pressed={!element.visible} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, visible: !item.visible })))} />
         <IconButton icon={element.locked ? "lock" : "unlock"} label={`${element.locked ? "بازکردن قفل" : "قفل‌کردن"} ${element.name}`} aria-pressed={element.locked} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, locked: !item.locked })))} />
       </div>,
-      ...(element.kind === "group" ? renderLayerRows(element.children, depth + 1) : []),
+      ...(element.kind === "group" && expandedGroups.has(element.id) ? renderLayerRows(element.children, depth + 1) : []),
     ]);
   }
 
