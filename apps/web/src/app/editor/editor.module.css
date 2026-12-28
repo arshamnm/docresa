@@ -193,10 +193,12 @@
   padding: 8px 10px;
   border: 1px solid #cbd4dc;
   border-radius: 8px;
-  background: #fff;
+  background-color: #fff;
   color: inherit;
   font: inherit;
 }
+
+.propertyField select:not([multiple]):not([size]) { padding-inline-end: 34px; }
 
 .propertyGrid {
   display: grid;
