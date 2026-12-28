@@ -725,7 +725,6 @@ return <main className={editorStyles.studio}>
           <h2>لایه‌ها</h2>
           <div>{renderLayerRows(design.elements)}</div>
           <div className={editorStyles.layerActions}>
-            <IconButton icon="group" label="گروه تازه" onClick={() => addElement(createElement("group"))} />
             <IconButton icon="group" label="گروه‌بندی" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 2} onClick={() => {
               const result = groupElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []), crypto.randomUUID());
               runLayerOperation<GroupResult>(result, value => applyLayerTree(value.elements, [value.groupId]));
