@@ -11,7 +11,7 @@ export function Brand({ onClick }: { onClick?: MouseEventHandler<HTMLAnchorEleme
 }
 
 export function PublicFrame({ children }: { children: React.ReactNode }) {
-  return <main className="public-frame"><header className="public-top"><Brand /><Link href="/login" className="quiet-link">ورود</Link></header><section className="public-content">{children}</section></main>;
+  return <main className="public-frame"><header className="public-top"><Brand /></header><section className="public-content">{children}</section></main>;
 }
 
 export function WorkspaceFrame({ children, active = "documents" }: { children: React.ReactNode; active?: string }) {
