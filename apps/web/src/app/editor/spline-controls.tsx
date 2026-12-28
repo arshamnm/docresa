@@ -5,6 +5,7 @@ import type { Spline } from "../../../../../packages/document-schema/src/generat
 import { splinePath } from "../../../../../packages/renderer/src/spline";
 import { createManipulationAdapter, invert, mapPoint, multiply, type Affine, type Point } from "./geometry";
 import { moveSplinePart, removeSplinePoint, snapSplinePosition, splineLocal, splinePartPoint, splineSegmentMiddle, splitSpline, type SplinePart } from "./spline-editing";
+import { EditorIcon } from "./editor-icon";
 import styles from "./editor.module.css";
 
 type Drag = { spline: Spline; index: number; part: SplinePart; inverse: Affine; start: Point; client: Point; pointerId: number; next: Spline };
@@ -16,6 +17,8 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
 }) {
   const drag = useRef<Drag | null>(null);
   const [preview, setPreview] = useState<Spline | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const activeIndex = Math.min(selectedIndex, spline.points.length - 1);
   const shown = preview ?? spline;
   const world = multiply(parent, shown.transform);
   function screen(local: Point): Point {
@@ -32,6 +35,7 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
     const inverse = invert(multiply(parent, spline.transform));
     if (!point || !inverse) return;
     event.preventDefault(); event.stopPropagation();
+    setSelectedIndex(index);
     event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { spline, index, part, inverse, start: mapPoint(inverse, point), client: { x: event.clientX, y: event.clientY }, pointerId: event.pointerId, next: spline };
@@ -66,7 +70,7 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
     if (part === "point" && (event.key === "Delete" || event.key === "Backspace")) {
       event.preventDefault(); event.stopPropagation();
       const next = removeSplinePoint(spline, index);
-      if (next !== spline) onChange(spline.id, next);
+      if (next !== spline) { setSelectedIndex(Math.min(index, next.points.length - 1)); onChange(spline.id, next); }
       return;
     }
     const directions: Record<string, Point> = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
@@ -88,11 +92,22 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
   function handle(index: number, part: SplinePart, position: Point) {
     return <button key={`${index}-${part}`} type="button" className={part === "point" ? styles.splinePoint : styles.splineControl}
       style={{ left: position.x, top: position.y }} aria-label={`نقطهٔ منحنی ${index + 1} ${part}`}
+      aria-pressed={part === "point" ? index === activeIndex : undefined} onFocus={() => setSelectedIndex(index)}
       title={part === "point" ? "جابه‌جایی نقطه، حذف با Delete، لغو چسبیدن با Alt" : "جابه‌جایی کنترل منحنی"}
       onPointerDown={event => start(event, index, part)} onPointerMove={move} onPointerUp={event => end(event)}
       onPointerCancel={event => end(event, true)} onKeyDown={event => keyDown(event, index, part)} />;
   }
   return <>
+    <div className={styles.splineToolbar} dir="rtl">
+      <span>نقطهٔ {activeIndex + 1}</span>
+      <button type="button" disabled={spline.points.length <= 2} title={spline.points.length <= 2 ? "حداقل دو نقطه لازم است" : "حذف نقطهٔ انتخاب‌شده"}
+        onKeyDown={event => { if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); event.stopPropagation(); } }}
+        onClick={event => {
+          event.stopPropagation();
+          const next = removeSplinePoint(spline, activeIndex);
+          if (next !== spline) { setSelectedIndex(Math.min(activeIndex, next.points.length - 1)); onChange(spline.id, next); }
+        }}><EditorIcon name="trash" />حذف نقطه</button>
+    </div>
     <svg className={styles.selectionOutline} width="100%" height="100%" aria-hidden="true">
       {controls.map(({ index, part, anchor, position }) => <line key={`${index}-${part}`} className={styles.splineControlLine}
         x1={anchor.x} y1={anchor.y} x2={position.x} y2={position.y} />)}
@@ -103,7 +118,7 @@ export function SplineControls({ spline, parent, host, box, onChange }: {
       const position = screen(splineSegmentMiddle(shown, index));
       return <button key={index} type="button" className={styles.splineAdd} style={{ left: position.x, top: position.y }}
         title="افزودن نقطه" aria-label={`افزودن نقطه به بخش ${index + 1}`} disabled={shown.points.length >= 100}
-        onClick={event => { event.stopPropagation(); onChange(spline.id, splitSpline(spline, index)); }}>+</button>;
+        onClick={event => { event.stopPropagation(); setSelectedIndex(index + 1); onChange(spline.id, splitSpline(spline, index)); }}>+</button>;
     })}
   </>;
 }

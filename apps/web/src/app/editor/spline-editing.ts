@@ -63,6 +63,12 @@ export function moveSplinePart(spline: Spline, index: number, part: SplinePart, 
   if (!current) return spline;
   const local = splineLocal(spline, current);
   const snapped = { ...position };
+  const mirror = part !== "point" && index > 0 && index < spline.points.length - 1;
+  const anchor = splineLocal(spline, original);
+  if (mirror) {
+    snapped.x = clamp(snapped.x, Math.max(spline.width - 100000, 2 * anchor.x - 100000), Math.min(100000, 2 * anchor.x - spline.width + 100000));
+    snapped.y = clamp(snapped.y, Math.max(spline.height - 100000, 2 * anchor.y - 100000), Math.min(100000, 2 * anchor.y - spline.height + 100000));
+  }
   if (part === "point") {
     for (const axis of ["x", "y"] as const) {
       let distance = tolerance[axis];
@@ -84,8 +90,10 @@ export function moveSplinePart(spline: Spline, index: number, part: SplinePart, 
     const anchor = move && part === "point" ? shift(point) : toLocal(point);
     const inPoint = point.in ?? (move && part === "in" ? current : undefined);
     const outPoint = point.out ?? (move && part === "out" ? current : undefined);
-    const incoming = inPoint ? (move && (part === "point" || part === "in") ? shift(inPoint) : toLocal(inPoint)) : undefined;
-    const outgoing = outPoint ? (move && (part === "point" || part === "out") ? shift(outPoint) : toLocal(outPoint)) : undefined;
+    let incoming = inPoint ? (move && (part === "point" || part === "in") ? shift(inPoint) : toLocal(inPoint)) : undefined;
+    let outgoing = outPoint ? (move && (part === "point" || part === "out") ? shift(outPoint) : toLocal(outPoint)) : undefined;
+    if (move && mirror && part === "in" && incoming) outgoing = { x: 2 * anchor.x - incoming.x, y: 2 * anchor.y - incoming.y };
+    if (move && mirror && part === "out" && outgoing) incoming = { x: 2 * anchor.x - outgoing.x, y: 2 * anchor.y - outgoing.y };
     return { ...anchor, ...(incoming ? { in: incoming } : {}), ...(outgoing ? { out: outgoing } : {}) };
   });
   const all = points.flatMap(p => [p, ...(p.in ? [p.in] : []), ...(p.out ? [p.out] : [])]);

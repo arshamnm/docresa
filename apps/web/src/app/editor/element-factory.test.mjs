@@ -30,3 +30,11 @@ test("element factories produce schema and server-semantic valid v1 elements", (
     errors: [],
   });
 });
+
+test("a new spline is a horizontal two-point segment", () => {
+  const spline = createElement("spline");
+  assert.equal(spline.kind, "spline");
+  assert.equal(spline.points.length, 2);
+  assert.equal(spline.points[0].y, spline.points[1].y);
+  assert.notEqual(spline.points[0].x, spline.points[1].x);
+});

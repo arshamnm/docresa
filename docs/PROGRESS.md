@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0030](tracking/sessions/S0030.md)
+- Last session: [S0031](tracking/sessions/S0031.md)
 
 ## Current reality
+
+[S0031](tracking/sessions/S0031.md) adds mirrored spline tangents, visible point deletion and a horizontal two-point default. Spline resize bounds are hidden.
 
 Four editor cards covering page clipping, triangles, borders and splines were handled individually. [S0030](tracking/sessions/S0030.md) records the checks. The broader H02 review remains open.
 

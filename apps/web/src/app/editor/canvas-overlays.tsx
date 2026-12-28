@@ -157,7 +157,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
   const outlines = selectedIds.flatMap(id => {
     const item = shown?.id === id ? shown : locations.get(id)?.element;
     const itemParent = locations.get(id)?.parent;
-    if (!item || !itemParent) return [];
+    if (!item || !itemParent || item.kind === "spline") return [];
     const matrix = multiply(itemParent, previewMatrix(item));
     const corners = [{ x: 0, y: 0 }, { x: item.width, y: 0 }, { x: item.width, y: item.height }, { x: 0, y: item.height }];
     return [{ id, points: corners.map(point => screen(mapPoint(matrix, point))).map(p => `${p.x},${p.y}`).join(" ") }];
@@ -183,7 +183,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     {selected?.kind === "spline" && parent && !selected.locked && !resizePreview &&
       <SplineControls key={selected.id} spline={selected} parent={parent} host={host}
         box={{ left: box.left, top: box.top, scaleX, scaleY }} onChange={onResize} />}
-    {shown && shownWorld && !shown.locked && resizeHandles.map(handle => {
+    {shown && shownWorld && !shown.locked && shown.kind !== "spline" && resizeHandles.map(handle => {
       const point = screen(mapPoint(shownWorld, handlePoint(handle, shown.width, shown.height)));
       return <button key={handle} type="button" className={styles.resizeHandle} data-handle={handle} aria-label={`تغییر اندازه ${handle}`}
         style={{ left: point.x, top: point.y, cursor: `${handle}-resize` }}

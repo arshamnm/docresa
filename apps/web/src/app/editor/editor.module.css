@@ -225,8 +225,11 @@
   cursor: move;
 }
 .splinePoint { width: 11px; height: 11px; border-radius: 2px; }
+.splinePoint[aria-pressed="true"] { background: #258fca; }
 .splineControl { width: 9px; height: 9px; border-radius: 50%; background: #cfeafb; }
 .splineAdd { width: 16px; height: 16px; border-radius: 50%; font-size: 12px; line-height: 12px; cursor: pointer; color: #17628b; }
+.splineToolbar { position: absolute; top: 32px; left: 32px; z-index: 8; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border: 1px solid var(--ed-line); border-radius: 6px; background: var(--ed-panel); color: var(--ed-text); font-size: 12px; }
+.splineToolbar button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px; border: 1px solid var(--ed-line); border-radius: 4px; background: var(--ed-bg); color: var(--ed-text); }
 .canvasError { position: absolute; bottom: 8px; left: 32px; margin: 0; color: #ffd2c6; }
 .layers { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--ed-line); border-radius: 8px; }
 .layerRow, .variableRow { display: flex; align-items: center; gap: 3px; min-width: 0; }

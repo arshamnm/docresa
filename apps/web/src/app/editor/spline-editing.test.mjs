@@ -52,3 +52,13 @@ test("dragging a missing control creates it", () => {
   const moved = moveSplinePart(original, 0, "out", { x: 30, y: 40 }, { x: 0, y: 0 });
   assert.deepEqual(moved.points[0].out, { x: 0.3, y: 0.5 });
 });
+
+test("interior tangent handles mirror each other around the anchor", () => {
+  const original = splitSpline(spline(), 0);
+  for (const part of ["in", "out"]) {
+    const moved = moveSplinePart(original, 1, part, { x: 65, y: -15 }, { x: 0, y: 0 });
+    const point = moved.points[1];
+    near(point.in.x + point.out.x, 2 * point.x);
+    near(point.in.y + point.out.y, 2 * point.y);
+  }
+});
