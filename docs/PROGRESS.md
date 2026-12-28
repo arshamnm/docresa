@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0024](tracking/sessions/S0024.md)
+- Last session: [S0025](tracking/sessions/S0025.md)
 
 ## Current reality
+
+Editor modification cards are being handled individually under H02. See [S0025](tracking/sessions/S0025.md).
 
 The editor workspace redesign and direct-manipulation controls passed focused browser and workspace checks in [S0024](tracking/sessions/S0024.md). H02 remains in progress for the broader review.
 

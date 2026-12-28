@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
-import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, type Affine, type Guide, type Point, type ResizeHandle } from "./geometry";
+import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, translateMatrix, type Affine, type Guide, type Point, type ResizeHandle } from "./geometry";
 import styles from "./editor.module.css";
 
 export type CanvasBox = { left: number; top: number; width: number; height: number; frameWidth: number; frameHeight: number };
@@ -21,13 +21,14 @@ function ticks(origin: number, scale: number, extent: number) {
   });
 }
 
-export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, selectedIds, guides, guidesVisible, onGuide, onResize }: {
+export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, selectedIds, movePreview, guides, guidesVisible, onGuide, onResize }: {
   box: CanvasBox;
   host: RefObject<HTMLDivElement | null>;
   pageWidth: number;
   pageHeight: number;
   elements: Element[];
   selectedIds: string[];
+  movePreview: { ids: string[]; dx: number; dy: number } | null;
   guides: Guide[];
   guidesVisible: boolean;
   onGuide: (index: number | null, axis: "x" | "y", position: number | null) => void;
@@ -88,7 +89,10 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
   const parent = location?.parent ?? null;
   const world = selected && parent ? multiply(parent, selected.transform) : null;
   const shown = resizePreview ?? selected;
-  const shownWorld = shown && parent ? multiply(parent, shown.transform) : null;
+  function previewMatrix(item: Element): Affine {
+    return movePreview?.ids.includes(item.id) ? translateMatrix(item.transform, movePreview.dx, movePreview.dy) : item.transform;
+  }
+  const shownWorld = shown && parent ? multiply(parent, previewMatrix(shown)) : null;
   const scaleX = box.width / pageWidth;
   const scaleY = box.height / pageHeight;
   function screen(point: Point) { return { x: box.left + point.x * scaleX, y: box.top + point.y * scaleY }; }
@@ -129,7 +133,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     const item = shown?.id === id ? shown : locations.get(id)?.element;
     const itemParent = locations.get(id)?.parent;
     if (!item || !itemParent) return [];
-    const matrix = multiply(itemParent, item.transform);
+    const matrix = multiply(itemParent, previewMatrix(item));
     const corners = [{ x: 0, y: 0 }, { x: item.width, y: 0 }, { x: item.width, y: item.height }, { x: 0, y: item.height }];
     return [{ id, points: corners.map(point => screen(mapPoint(matrix, point))).map(p => `${p.x},${p.y}`).join(" ") }];
   });

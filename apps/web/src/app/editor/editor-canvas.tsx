@@ -47,6 +47,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
   const hostRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const [guideBox, setGuideBox] = useState<CanvasBox | null>(null);
+  const [movePreview, setMovePreview] = useState<{ ids: string[]; dx: number; dy: number } | null>(null);
   const [error, setError] = useState("");
   const selectedIdsRef = useRef(selectedElementIds);
   const viewportRef = useRef(viewport);
@@ -139,6 +140,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
           const snapped = onSnap(drag.ids, rawDx, rawDy, event.altKey);
           const dx = snapped.dx;
           const dy = snapped.dy;
+          setMovePreview({ ids: drag.ids, dx, dy });
           for (const [id, transform] of drag.transforms) {
             const item = result.svg.querySelector<SVGElement>(`[data-element-id="${CSS.escape(id)}"]`);
             if (item) item.setAttribute("transform", `matrix(${translateMatrix(transform, dx, dy).join(" ")})`);
@@ -148,6 +150,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
           if (!drag || drag.pointerId !== event.pointerId) return;
           const completed = drag;
           drag = null;
+          setMovePreview(null);
           if (completed.mode === "move") {
             const point = adapter.screenToDocument({ x: event.clientX, y: event.clientY });
             const rawDx = point.x - completed.startDocumentPoint.x;
@@ -160,7 +163,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
               const transform = id ? completed.transforms.get(id) : undefined;
               if (transform) item.setAttribute("transform", `matrix(${transform.join(" ")})`);
             });
-            if (Math.abs(dx) > 1e-8 || Math.abs(dy) > 1e-8) onTranslate(completed.ids, dx, dy);
+            if (event.type !== "pointercancel" && (Math.abs(dx) > 1e-8 || Math.abs(dy) > 1e-8)) onTranslate(completed.ids, dx, dy);
           }
           if (result.svg.hasPointerCapture(event.pointerId)) result.svg.releasePointerCapture(event.pointerId);
         };
@@ -213,7 +216,7 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
   return <div className={styles.canvasFrame} ref={frameRef}>
     <div ref={hostRef} className={styles.canvasHost} role="region" tabIndex={0} aria-label="بوم طراحی" aria-describedby="editor-shortcut-help" />
     {guideBox && <CanvasOverlays box={guideBox} host={hostRef} pageWidth={pageWidth} pageHeight={pageHeight}
-      elements={design.elements} selectedIds={selectedElementIds} guides={guides} guidesVisible={guidesVisible} onGuide={onGuide} onResize={onResize} />}
+      elements={design.elements} selectedIds={selectedElementIds} movePreview={movePreview} guides={guides} guidesVisible={guidesVisible} onGuide={onGuide} onResize={onResize} />}
     {error && <p className={styles.canvasError} role="alert">{error}</p>}
   </div>;
 }
