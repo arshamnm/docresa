@@ -25,6 +25,14 @@ import { Brand, Heading, Notice, PrimaryButton, WorkspaceFrame } from "./compone
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
 type DocumentList = { items: DocumentSummary[]; nextCursor: string | null };
 
+function roundField(value: number) { return Math.round(value * 100) / 100; }
+function changedField(input: HTMLInputElement): number | null {
+  if (!input.value || input.value === input.defaultValue || !Number.isFinite(input.valueAsNumber)) return null;
+  const value = roundField(input.valueAsNumber);
+  input.value = String(value);
+  return value;
+}
+
 async function getDocuments(search = "", cursor?: string): Promise<DocumentList> {
   const query = new URLSearchParams({ limit: "20" });
   if (search.trim()) query.set("search", search.trim());
@@ -749,10 +757,10 @@ return <main className={editorStyles.studio}>
           {(editorState?.session.selectedElementIds.length ?? 0) > 1 && <p>{editorState?.session.selectedElementIds.length} عنصر انتخاب شده‌اند.</p>}
           <label className={editorStyles.propertyField}>نام لایه<input aria-label="نام لایه" key={`${selected.id}-name`} defaultValue={selected.name} maxLength={120} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => ({ ...element, name: value })); }} /></label>
           <div className={editorStyles.propertyGrid}>
-            <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x-${selected.transform[4]}`} type="number" defaultValue={selected.transform[4]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
-            <label className={editorStyles.propertyField}>مکان عمودی<input aria-label="مکان عمودی" key={`${selected.id}-y-${selected.transform[5]}`} type="number" defaultValue={selected.transform[5]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[5] = value; return { ...element, transform }; }); }} /></label>
-            <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width-${selected.width}`} type="number" min="0" max="100000" defaultValue={selected.width} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
-            <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height-${selected.height}`} type="number" min="0" max="100000" defaultValue={selected.height} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
+            <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x-${selected.transform[4]}`} type="number" step="0.01" defaultValue={roundField(selected.transform[4])} onBlur={event => { const value = changedField(event.currentTarget); if (value === null) return; updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>مکان عمودی<input aria-label="مکان عمودی" key={`${selected.id}-y-${selected.transform[5]}`} type="number" step="0.01" defaultValue={roundField(selected.transform[5])} onBlur={event => { const value = changedField(event.currentTarget); if (value === null) return; updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[5] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width-${selected.width}`} type="number" min="0" max="100000" step="0.01" defaultValue={roundField(selected.width)} onBlur={event => { const value = changedField(event.currentTarget); if (value !== null && value >= 0 && value <= 100000) updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
+            <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height-${selected.height}`} type="number" min="0" max="100000" step="0.01" defaultValue={roundField(selected.height)} onBlur={event => { const value = changedField(event.currentTarget); if (value !== null && value >= 0 && value <= 100000) updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
           </div>
           <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation-${rotationDegrees}`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
           <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity-${selected.opacity}`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
