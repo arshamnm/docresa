@@ -76,14 +76,6 @@ export function WorkspacePage() {
   }
   useEffect(() => { void load(""); }, []);
 
-  async function rename(doc: DocumentSummary) {
-    const title = window.prompt("عنوان تازهٔ سند", doc.title)?.trim();
-    if (!title || title === doc.title) return;
-    setPending(doc.id); setError("");
-    try { await mutate(`/api/v1/documents/${doc.id}`, "PATCH", { title }, doc.eTag); setNotice("عنوان سند تغییر کرد."); await load(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "تغییر نام انجام نشد."); }
-    finally { setPending(null); }
-  }
   async function duplicate(doc: DocumentSummary) {
     setPending(doc.id); setError("");
     try { await mutate(`/api/v1/documents/${doc.id}/duplicate`, "POST", { title: `${doc.title} ـ رونوشت`, sourceRevisionId: doc.currentRevisionId }); setNotice("یک رونوشت از سند ساخته شد."); await load(); }
@@ -104,7 +96,7 @@ export function WorkspacePage() {
     <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}><label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی عنوان سند" placeholder="جست‌وجوی عنوان سند" value={search} onChange={event => setSearch(event.target.value)} /></label><button className="button" type="submit">جست‌وجو</button>{appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}</ValidatedForm>
     {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
     {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▤</span><h2>{emptyMessage}</h2>{!appliedSearch && <Link className="button primary" href="/workspace/documents/new">ساخت سند</Link>}</div>}
-    {!!items.length && <div className="document-table"><div className="document-row table-head"><span>عنوان سند</span><span>آخرین تغییر</span><span>عملیات</span></div>{items.map(doc => <article className="document-row" key={doc.id}><Link className="document-title" href={`/workspace/documents/${doc.id}/edit`}><span className="document-icon" aria-hidden="true">▤</span>{doc.title}</Link><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time><div className="row-actions"><Link className="text-button" href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void rename(doc)}>تغییر نام</button><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void duplicate(doc)}>تکثیر</button><button className="text-button danger-text" type="button" disabled={pending === doc.id} onClick={() => setConfirmDelete(doc)}>حذف</button></div></article>)}</div>}
+    {!!items.length && <div className="document-table"><div className="document-row table-head"><span>عنوان سند</span><span>آخرین تغییر</span><span>عملیات</span></div>{items.map(doc => <article className="document-row" key={doc.id}><Link className="document-title" href={`/workspace/documents/${doc.id}/edit`}><span className="document-icon" aria-hidden="true">▤</span>{doc.title}</Link><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time><div className="row-actions"><Link className="text-button" href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void duplicate(doc)}>تکثیر</button><button className="text-button danger-text" type="button" disabled={pending === doc.id} onClick={() => setConfirmDelete(doc)}>حذف</button></div></article>)}</div>}
     {cursor && <div className="load-more"><PrimaryButton type="button" disabled={loading} onClick={() => void load(appliedSearch, cursor, true)}>نمایش سندهای بیشتر</PrimaryButton></div>}
     {confirmDelete && <div className="dialog-backdrop" role="presentation"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><h2 id="delete-title">حذف سند؟</h2><p>«{confirmDelete.title}» از فضای کار شما برداشته می‌شود. نسخه‌ای که پردازش‌های قبلی استفاده کرده‌اند ممکن است در تاریخچه باقی بماند.</p><div className="actions"><button className="button" type="button" onClick={() => setConfirmDelete(null)}>انصراف</button><button className="button danger" type="button" disabled={pending === confirmDelete.id} onClick={() => void remove()}>{pending === confirmDelete.id ? "در حال حذف…" : "حذف سند"}</button></div></section></div>}
   </WorkspaceFrame>;

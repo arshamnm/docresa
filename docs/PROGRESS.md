@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0034](tracking/sessions/S0034.md)
+- Last session: [S0035](tracking/sessions/S0035.md)
 
 ## Current reality
+
+[S0035](tracking/sessions/S0035.md) handles the authorized App Modifications cards individually. H02 remains in progress.
 
 [S0034](tracking/sessions/S0034.md) corrects live resize previews to update element geometry without distorting text. Focused Chromium and web checks passed.
 
