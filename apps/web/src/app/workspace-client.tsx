@@ -685,15 +685,12 @@ return <main className={editorStyles.studio}>
             <IconButton icon="rectangle" label="مستطیل" onClick={() => addElement(createElement("rectangle"))} />
             <IconButton icon="ellipse" label="بیضی" onClick={() => addElement(createElement("ellipse"))} />
             <IconButton icon="line" label="خط" onClick={() => addElement(createElement("line"))} />
-            <IconButton icon="group" label="گروه تازه" onClick={() => addElement(createElement("group"))} />
             <label className={editorStyles.iconButton} title="تصویر یا SVG" aria-label="تصویر یا SVG" role="button" tabIndex={assetBusy ? -1 : 0} aria-disabled={assetBusy}
               onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.currentTarget.querySelector("input")?.click(); } }}>
               <EditorIcon name="image" /><input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
             </label>
           </div>
           <div className={editorStyles.toolGroup}>
-            <IconButton icon="guideX" label="افزودن راهنمای عمودی" onClick={() => placeGuide(null, "x", design.page.width * (design.page.unit === "mm" ? 96 / 25.4 : 1) / 2)} />
-            <IconButton icon="guideY" label="افزودن راهنمای افقی" onClick={() => placeGuide(null, "y", design.page.height * (design.page.unit === "mm" ? 96 / 25.4 : 1) / 2)} />
           </div>
           <div className={editorStyles.toolGroup}>
             <IconButton icon="minus" label="کوچک‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom / 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))} />
@@ -710,6 +707,7 @@ return <main className={editorStyles.studio}>
           <h2>لایه‌ها</h2>
           <div>{renderLayerRows(design.elements)}</div>
           <div className={editorStyles.layerActions}>
+            <IconButton icon="group" label="گروه تازه" onClick={() => addElement(createElement("group"))} />
             <IconButton icon="group" label="گروه‌بندی" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 2} onClick={() => {
               const result = groupElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []), crypto.randomUUID());
               runLayerOperation<GroupResult>(result, value => applyLayerTree(value.elements, [value.groupId]));
