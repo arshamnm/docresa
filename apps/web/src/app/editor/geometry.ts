@@ -69,6 +69,27 @@ export function worldBounds(element: Element, parent: Affine = [1, 0, 0, 1, 0, 0
 export type Bounds = { left: number; top: number; right: number; bottom: number };
 export type Alignment = "left" | "center-x" | "right" | "top" | "center-y" | "bottom";
 export type Guide = { axis: "x" | "y"; position: number };
+export type ResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+export const resizeHandles: readonly ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+export function handlePoint(handle: ResizeHandle, width: number, height: number): Point {
+  return { x: handle.includes("w") ? 0 : handle.includes("e") ? width : width / 2,
+    y: handle.includes("n") ? 0 : handle.includes("s") ? height : height / 2 };
+}
+
+export function resizeElement(element: Element, handle: ResizeHandle, localDelta: Point): Element {
+  if (![localDelta.x, localDelta.y].every(Number.isFinite)) return element;
+  const width = Math.max(1, element.width);
+  const height = Math.max(1, element.height);
+  const nextWidth = handle.includes("w") || handle.includes("e") ? Math.min(100000, Math.max(1, width + (handle.includes("w") ? -localDelta.x : localDelta.x))) : element.width;
+  const nextHeight = handle.includes("n") || handle.includes("s") ? Math.min(100000, Math.max(1, height + (handle.includes("n") ? -localDelta.y : localDelta.y))) : element.height;
+  const x = handle.includes("w") ? width - nextWidth : 0;
+  const y = handle.includes("n") ? height - nextHeight : 0;
+  if (element.kind === "group") {
+    return { ...element, transform: multiply(element.transform, [nextWidth / width, 0, 0, nextHeight / height, x, y]) };
+  }
+  return { ...element, width: nextWidth, height: nextHeight, transform: multiply(element.transform, [1, 0, 0, 1, x, y]) };
+}
 export type SnapTarget = { category: "guide" | "page" | "sibling"; axis: "x" | "y"; position: number };
 
 export function unionBounds(bounds: readonly Bounds[]): Bounds {

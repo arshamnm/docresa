@@ -11,7 +11,9 @@ import { createAssetElement, createElement } from "./editor/element-factory";
 import { EditorCanvas } from "./editor/editor-canvas";
 import { TextProperties } from "./editor/text-properties";
 import { VariableEditor } from "./editor/variable-editor";
-import { nextVariableKey, referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
+import { EditorIcon, IconButton } from "./editor/editor-icon";
+import { ColorField } from "./editor/color-field";
+import { referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
 import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
 import { editorShortcut, isEditableShortcutTarget } from "./editor/editor-shortcuts";
@@ -172,7 +174,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [document, setDocument] = useState<{ title: string } | null>(null);
   const [editorState, setEditorState] = useState<EditorState | null>(null);
   const design = editorState?.document ?? null;
-  const [backgroundDraft, setBackgroundDraft] = useState("#ffffff");
   const [saveState, setSaveState] = useState<"loading" | "clean" | "dirty" | "saving" | "error" | "conflict" | "reauthentication_required">("loading");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -201,7 +202,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       etagRef.current = current.eTag;
       designRef.current = current.design;
       setEditorState(reopenEditorState(current.design, { revisionId: current.currentRevisionId, eTag: current.eTag, saveState: "clean" }));
-      setBackgroundDraft(current.design.page.background.kind === "color" ? current.design.page.background.color : "#ffffff");
       pendingSaveRef.current = null;
       conflictRef.current = false;
       flushRequestedRef.current = false;
@@ -327,7 +327,6 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       designRef.current = next.document;
       return next;
     });
-    setBackgroundDraft(color);
     setSaveState("dirty"); setError("");
   }
 
@@ -407,23 +406,15 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     setSaveState("dirty"); setError("");
   }
 
-  function addVariable() {
-    if (!design || design.variables.length >= 100) return;
-    const key = nextVariableKey(design.variables);
-    const variable: Variable = { id: crypto.randomUUID(), key, label: `متغیر ${design.variables.length + 1}`, required: false, defaultValue: null };
-    commitDesign({ ...design, variables: [...design.variables, variable] });
-  }
-
-  function updateVariable(id: string, changes: Partial<Variable>) {
+  function saveVariable(next: Variable) {
     if (!design) return;
-    const current = design.variables.find(variable => variable.id === id);
-    if (!current) return;
-    const next = { ...current, ...changes };
-    const keyError = validateVariableKey(next.key, design.variables, id);
+    const keyError = validateVariableKey(next.key, design.variables, next.id);
     if (keyError) { setError(keyError); return; }
     if (!next.label.trim() || next.label.length > 120) { setError("برچسب متغیر باید بین ۱ تا ۱۲۰ نویسه باشد."); return; }
     if ((next.defaultValue?.length ?? 0) > 1000) { setError("مقدار پیش‌فرض نمی‌تواند بیش از ۱۰۰۰ نویسه باشد."); return; }
-    commitDesign({ ...design, variables: design.variables.map(variable => variable.id === id ? next : variable) });
+    const exists = design.variables.some(variable => variable.id === next.id);
+    if (!exists && design.variables.length >= 100) return;
+    commitDesign({ ...design, variables: exists ? design.variables.map(variable => variable.id === next.id ? next : variable) : [...design.variables, next] });
   }
 
   function removeVariable(variable: Variable) {
@@ -525,6 +516,24 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       return next;
     });
     setSaveState("dirty"); setError("");
+  }
+
+  function placeGuide(index: number | null, axis: "x" | "y", position: number | null) {
+    if (!design) return;
+    const size = (axis === "x" ? design.page.width : design.page.height) * (design.page.unit === "mm" ? 96 / 25.4 : 1);
+    if (position !== null && (!Number.isFinite(position) || position < 0 || position > size)) return;
+    changeGuides(guides => {
+      if (index === null) return position === null || guides.length >= 500 ? guides : [...guides, { axis, position }];
+      return position === null ? guides.filter((_, i) => i !== index) : guides.map((guide, i) => i === index ? { axis, position } : guide);
+    });
+    if (index === null && position !== null) {
+      setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: true })) : previous);
+    }
+  }
+
+  function resizeSelected(id: string, element: Element) {
+    if (!design) return;
+    applyLayerTree(updateElementInTree(design.elements, id, () => element));
   }
 
   const updateViewport = useCallback((update: (viewport: { zoom: number; pan: { x: number; y: number } }) => { zoom: number; pan: { x: number; y: number } }) => {
@@ -631,104 +640,125 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     return [...elements].reverse().flatMap(element => [
       <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}>
         <button className={editorStyles.layerSelect} data-layer-select data-layer-id={element.id} type="button" aria-pressed={editorState?.session.selectedElementIds.includes(element.id) ?? false} onClick={event => selectElement(element.id, event.shiftKey || event.ctrlKey || event.metaKey)}>{element.name || element.kind}</button>
-        <button className="button" type="button" aria-label={`${element.visible ? "پنهان‌کردن" : "نمایش"} ${element.name}`} aria-pressed={!element.visible} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, visible: !item.visible })))}>{element.visible ? "◉" : "○"}</button>
-        <button className="button" type="button" aria-label={`${element.locked ? "بازکردن قفل" : "قفل‌کردن"} ${element.name}`} aria-pressed={element.locked} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, locked: !item.locked })))}>{element.locked ? "🔒" : "🔓"}</button>
+        <IconButton icon={element.visible ? "eye" : "hidden"} label={`${element.visible ? "پنهان‌کردن" : "نمایش"} ${element.name}`} aria-pressed={!element.visible} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, visible: !item.visible })))} />
+        <IconButton icon={element.locked ? "lock" : "unlock"} label={`${element.locked ? "بازکردن قفل" : "قفل‌کردن"} ${element.name}`} aria-pressed={element.locked} onClick={() => applyLayerTree(updateElementInTree(design!.elements, element.id, item => ({ ...item, locked: !item.locked })))} />
       </div>,
       ...(element.kind === "group" ? renderLayerRows(element.children, depth + 1) : []),
     ]);
   }
 
-return <main className={editorStyles.studio}><header className={editorStyles.studioHeader}><Brand onClick={leaveWorkspace} /><Heading title={document?.title || "سند تازه"} description="ویرایش پایهٔ صفحه؛ ذخیرهٔ خودکار پس از تغییرها" /><div className="actions"><span role="status" aria-live="polite">{statusLabel}</span><button className="button" type="button" disabled={!editorState?.history.undo.length} onClick={undoEdit}>واگرد</button><button className="button" type="button" disabled={!editorState?.history.redo.length} onClick={redoEdit}>بازانجام</button><button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button><button className="button" type="button" disabled={!design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></div></header>
+return <main className={editorStyles.studio}>
+    <header className={editorStyles.studioHeader}>
+      <Brand onClick={leaveWorkspace} />
+      <Heading title={document?.title || "سند تازه"} />
+      <div className="actions">
+        <span role="status" aria-live="polite">{statusLabel}</span>
+        <IconButton icon="undo" label="واگرد" disabled={!editorState?.history.undo.length} onClick={undoEdit} />
+        <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
+        <button className="button primary" type="button" disabled={!design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button>
+        <button className="button" type="button" disabled={!design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
+        <Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link>
+      </div>
+    </header>
     <p className={editorStyles.desktopNotice}>ویرایشگر کامل به نمایشگر بزرگ‌تر نیاز دارد. <Link href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></p>
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}
     {design && <div className={editorStyles.editorLayout} ref={editorRootRef}>
       <section className={editorStyles.editorMain} aria-label="ویرایش سند">
-        <div className={editorStyles.toolBar} aria-label="ابزارهای افزودن عنصر">
-          <button className="button" type="button" aria-pressed={editorState?.session.activeTool === "pan"} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, activeTool: session.activeTool === "pan" ? "select" : "pan" })) : previous)}>جابجایی دید</button>
-          <button className="button" type="button" aria-label="کوچک‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom / 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))}>−</button>
-          <span className="button" aria-live="polite">{Math.round((editorState?.session.zoom ?? 1) * 100)}٪</span>
-          <button className="button" type="button" aria-label="بزرگ‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom * 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))}>＋</button>
-          <button className="button" type="button" onClick={() => updateViewport(() => ({ zoom: 1, pan: { x: 0, y: 0 } }))}>جای‌گیری صفحه</button>
-          <button className="button" type="button" onClick={() => addElement(createElement("text"))}>＋ متن</button>
-          <button className="button" type="button" onClick={() => addElement(createElement("rectangle"))}>＋ مستطیل</button>
-          <button className="button" type="button" onClick={() => addElement(createElement("ellipse"))}>＋ بیضی</button>
-          <button className="button" type="button" onClick={() => addElement(createElement("line"))}>＋ خط</button>
-          <button className="button" type="button" onClick={() => addElement(createElement("group"))}>＋ گروه</button>
-          <label className="button" aria-disabled={assetBusy}>{assetBusy ? "در حال بارگذاری…" : "＋ تصویر یا SVG"}<input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} /></label>
-          <details className={editorStyles.shortcutHelp}><summary className="button">راهنمای میان‌برها</summary><div id="editor-shortcut-help" className={editorStyles.shortcutHelpPanel} role="region" aria-label="راهنمای میان‌برهای ویرایشگر"><h2>میان‌برهای صفحه‌کلید</h2><ul><li>ذخیره: Ctrl/⌘ + S</li><li>واگرد و بازانجام: Ctrl/⌘ + Z و Ctrl/⌘ + Shift + Z</li><li>تکثیر، انتخاب همه: Ctrl/⌘ + D و Ctrl/⌘ + A</li><li>گروه‌بندی و بازکردن گروه: Ctrl/⌘ + G و Ctrl/⌘ + Shift + G</li><li>حذف انتخاب: Delete یا Backspace</li><li>حرکت انتخاب: کلیدهای جهت‌نما؛ با Shift ده پیکسل</li><li>جابجایی دید بدون انتخاب: کلیدهای جهت‌نما</li><li>بزرگ‌نمایی/کوچک‌نمایی: + و −؛ گریز: Escape</li></ul><p>میان‌برهای ویرایش هنگام نوشتن در ورودی‌ها و ترکیب متن اجرا نمی‌شوند.</p></div></details>
+        <div className={editorStyles.toolBar} aria-label="ابزارهای ویرایشگر">
+          <div className={editorStyles.toolGroup}>
+            <IconButton icon="select" label="انتخاب" aria-pressed={editorState?.session.activeTool !== "pan"} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, activeTool: "select" })) : previous)} />
+            <IconButton icon="pan" label="جابجایی دید" aria-pressed={editorState?.session.activeTool === "pan"} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, activeTool: session.activeTool === "pan" ? "select" : "pan" })) : previous)} />
+          </div>
+          <div className={editorStyles.toolGroup}>
+            <IconButton icon="text" label="متن" onClick={() => addElement(createElement("text"))} />
+            <IconButton icon="rectangle" label="مستطیل" onClick={() => addElement(createElement("rectangle"))} />
+            <IconButton icon="ellipse" label="بیضی" onClick={() => addElement(createElement("ellipse"))} />
+            <IconButton icon="line" label="خط" onClick={() => addElement(createElement("line"))} />
+            <IconButton icon="group" label="گروه تازه" onClick={() => addElement(createElement("group"))} />
+            <label className={editorStyles.iconButton} title="تصویر یا SVG" aria-label="تصویر یا SVG" role="button" tabIndex={assetBusy ? -1 : 0} aria-disabled={assetBusy}
+              onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.currentTarget.querySelector("input")?.click(); } }}>
+              <EditorIcon name="image" /><input className={editorStyles.assetPicker} type="file" accept="image/png,image/jpeg,image/svg+xml" disabled={assetBusy} onChange={event => { void uploadEditorAsset(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+            </label>
+          </div>
+          <div className={editorStyles.toolGroup}>
+            <IconButton icon="guideX" label="افزودن راهنمای عمودی" onClick={() => placeGuide(null, "x", design.page.width * (design.page.unit === "mm" ? 96 / 25.4 : 1) / 2)} />
+            <IconButton icon="guideY" label="افزودن راهنمای افقی" onClick={() => placeGuide(null, "y", design.page.height * (design.page.unit === "mm" ? 96 / 25.4 : 1) / 2)} />
+          </div>
+          <div className={editorStyles.toolGroup}>
+            <IconButton icon="minus" label="کوچک‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom / 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))} />
+            <span className={editorStyles.zoomLabel} aria-live="polite">{Math.round((editorState?.session.zoom ?? 1) * 100)}%</span>
+            <IconButton icon="plus" label="بزرگ‌نمایی" onClick={() => updateViewport(current => zoomAtPoint(current, current.zoom * 1.2, { x: 0, y: 0 }, { x: 0, y: 0 }))} />
+            <IconButton icon="fit" label="جای‌گیری صفحه" onClick={() => updateViewport(() => ({ zoom: 1, pan: { x: 0, y: 0 } }))} />
+          </div>
+          <details className={editorStyles.shortcutHelp}><summary className={editorStyles.iconButton} title="راهنمای میان‌برها" aria-label="راهنمای میان‌برها"><EditorIcon name="help" /></summary><div id="editor-shortcut-help" className={editorStyles.shortcutHelpPanel} role="region" aria-label="راهنمای میان‌برهای ویرایشگر"><h2>میان‌برهای صفحه‌کلید</h2><ul><li>ذخیره: Ctrl/⌘ + S</li><li>واگرد و بازانجام: Ctrl/⌘ + Z و Ctrl/⌘ + Shift + Z</li><li>تکثیر، انتخاب همه: Ctrl/⌘ + D و Ctrl/⌘ + A</li><li>گروه‌بندی و بازکردن گروه: Ctrl/⌘ + G و Ctrl/⌘ + Shift + G</li><li>حذف انتخاب: Delete یا Backspace</li><li>حرکت انتخاب: کلیدهای جهت‌نما؛ با Shift ده پیکسل</li><li>جابجایی دید بدون انتخاب: کلیدهای جهت‌نما</li></ul></div></details>
         </div>
-        <EditorCanvas design={design} values={previewValues} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} />
+        <EditorCanvas design={design} values={previewValues} selectedElementIds={editorState?.session.selectedElementIds ?? []} activeTool={editorState?.session.activeTool ?? "select"} viewport={{ zoom: editorState?.session.zoom ?? 1, pan: editorState?.session.pan ?? { x: 0, y: 0 } }} guides={design.guides} guidesVisible={editorState?.session.guidesVisible ?? true} onSelect={selectElement} onTranslate={translateSelection} onSnap={snapMovement} onViewportChange={updateViewport} onGuide={placeGuide} onResize={resizeSelected} />
       </section>
       <aside className={editorStyles.layerPanel} aria-label="لایه‌ها و متغیرها">
         <section className={editorStyles.layers} aria-label="لایه‌ها">
           <h2>لایه‌ها</h2>
           <div>{renderLayerRows(design.elements)}</div>
           <div className={editorStyles.layerActions}>
-            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 2} onClick={() => {
+            <IconButton icon="group" label="گروه‌بندی" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 2} onClick={() => {
               const result = groupElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []), crypto.randomUUID());
               runLayerOperation<GroupResult>(result, value => applyLayerTree(value.elements, [value.groupId]));
-            }}>گروه‌بندی</button>
-            <button className="button" type="button" disabled={selected?.kind !== "group"} onClick={() => {
+            }} />
+            <IconButton icon="ungroup" label="بازکردن گروه" disabled={selected?.kind !== "group"} onClick={() => {
               if (!selected) return;
               const result = ungroupElementInTree(design.elements, selected.id);
               runLayerOperation<Element[]>(result, elements => applyLayerTree(elements, []));
-            }}>بازکردن گروه</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => {
+            }} />
+            <IconButton icon="copy" label="تکثیر" disabled={!selectedId} onClick={() => {
               const result = duplicateElementsInTree(design.elements, new Set(editorState?.session.selectedElementIds ?? []));
               runLayerOperation<DuplicateResult>(result, value => applyLayerTree(value.elements, value.ids));
-            }}>تکثیر</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => applyLayerTree(deleteElements(design.elements, new Set(editorState?.session.selectedElementIds ?? [])), [])}>حذف</button>
-            <button className="button" type="button" disabled={!selectedId} aria-label="بردن لایه به جلو" onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, 1))}>↑</button>
-            <button className="button" type="button" disabled={!selectedId} aria-label="فرستادن لایه به عقب" onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, -1))}>↓</button>
+            }} />
+            <IconButton icon="trash" label="حذف" disabled={!selectedId} onClick={() => applyLayerTree(deleteElements(design.elements, new Set(editorState?.session.selectedElementIds ?? [])), [])} />
+            <IconButton icon="up" label="بردن لایه به جلو" disabled={!selectedId} onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, 1))} />
+            <IconButton icon="down" label="فرستادن لایه به عقب" disabled={!selectedId} onClick={() => applyLayerTree(reorderLayer(design.elements, selectedId!, -1))} />
           </div>
         </section>
-        <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} add={addVariable} update={updateVariable} remove={removeVariable} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
+        <VariableEditor variables={design.variables} referencedIds={variableReferences} sampleValues={sampleValues} samplePreview={samplePreview} save={saveVariable} remove={removeVariable} setSampleValue={setSampleValue} setSamplePreview={setSamplePreview} />
       </aside>
       <aside className={editorStyles.inspector} aria-label="ویژگی‌های انتخاب‌شده">
         <section className={editorStyles.layers} aria-label="تراز و راهنماها">
           <h2>تراز و راهنماها</h2>
           <label className={editorStyles.propertyField}>تراز نسبت به<select value={alignmentTarget} onChange={event => setAlignmentTarget(event.currentTarget.value as "page" | "selection")}><option value="page">صفحه</option><option value="selection">محدودهٔ انتخاب</option></select></label>
           <div className={editorStyles.layerActions}>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("left")}>چپ‌چین</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-x")}>مرکز افقی</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("right")}>راست‌چین</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("top")}>بالا</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("center-y")}>مرکز عمودی</button>
-            <button className="button" type="button" disabled={!selectedId} onClick={() => alignSelected("bottom")}>پایین</button>
-            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("x")}>توزیع افقی</button>
-            <button className="button" type="button" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("y")}>توزیع عمودی</button>
+            {([["left", "چپ‌چین"], ["center-x", "مرکز افقی"], ["right", "راست‌چین"], ["top", "بالا"], ["center-y", "مرکز عمودی"], ["bottom", "پایین"]] as const).map(([alignment, label]) =>
+              <IconButton key={alignment} icon={alignment === "center-x" ? "centerX" : alignment === "center-y" ? "centerY" : alignment} label={label} disabled={!selectedId} onClick={() => alignSelected(alignment)} />)}
+            <IconButton icon="distributeX" label="توزیع افقی" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("x")} />
+            <IconButton icon="distributeY" label="توزیع عمودی" disabled={(editorState?.session.selectedElementIds.length ?? 0) < 3} onClick={() => distributeSelected("y")} />
           </div>
           <label className={editorStyles.propertyField}>موقعیت راهنما (پیکسل)<input aria-label="موقعیت راهنما" type="number" value={guidePosition} onChange={event => setGuidePosition(event.currentTarget.value)} /></label>
           <div className={editorStyles.layerActions}>
-            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "x", position: Number(guidePosition) }])}>افزودن راهنمای عمودی</button>
-            <button className="button" type="button" onClick={() => changeGuides(guides => [...guides, { axis: "y", position: Number(guidePosition) }])}>افزودن راهنمای افقی</button>
-            <button className="button" type="button" aria-pressed={editorState?.session.snappingEnabled ?? false} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, snappingEnabled: !session.snappingEnabled })) : previous)}>چسباندن هنگام جابه‌جایی</button>
-            <button className="button" type="button" aria-pressed={editorState?.session.guidesVisible ?? true} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: !session.guidesVisible })) : previous)}>نمایش راهنماها</button>
+            <IconButton icon="guideX" label="افزودن راهنمای عمودی" onClick={() => placeGuide(null, "x", Number(guidePosition))} />
+            <IconButton icon="guideY" label="افزودن راهنمای افقی" onClick={() => placeGuide(null, "y", Number(guidePosition))} />
+            <IconButton icon="eye" label="نمایش راهنماها" aria-pressed={editorState?.session.guidesVisible ?? true} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, guidesVisible: !session.guidesVisible })) : previous)} />
+            <IconButton icon="magnet" label="چسباندن هنگام جابه‌جایی" aria-pressed={editorState?.session.snappingEnabled ?? false} onClick={() => setEditorState(previous => previous ? updateEditorSession(previous, session => ({ ...session, snappingEnabled: !session.snappingEnabled })) : previous)} />
           </div>
-          {design.guides.map((guide, index) => <button className="button" type="button" key={`${guide.axis}-${guide.position}-${index}`} onClick={() => changeGuides(guides => guides.filter((_, candidate) => candidate !== index))}>حذف راهنمای {guide.axis === "x" ? "عمودی" : "افقی"} · {guide.position}</button>)}
+          {design.guides.map((guide, index) => <div className={editorStyles.variableRow} key={index}><span className={editorStyles.variableName}>{guide.axis === "x" ? "عمودی" : "افقی"} · {Math.round(guide.position)}</span><IconButton icon="trash" label="حذف راهنما" onClick={() => placeGuide(index, guide.axis, null)} /></div>)}
         </section>
         <h2>{selected ? `ویژگی‌های ${selected.name}` : "تنظیم صفحه"}</h2>
         {!selected && <>
           <p>{design.page.width} × {design.page.height} {design.page.unit}</p>
-          <label className={editorStyles.propertyField}>رنگ پس‌زمینه<input aria-label="رنگ پس‌زمینه" type="text" maxLength={7} pattern="^#[0-9A-Fa-f]{6}$" value={backgroundDraft} onChange={event => { const color = event.target.value; setBackgroundDraft(color); if (/^#[0-9A-Fa-f]{6}$/.test(color)) changeBackground(color); }} /></label>
-          <p className="muted">رنگ را با قالب #RRGGBB وارد کنید.</p>
+          <ColorField label="رنگ پس‌زمینه" value={design.page.background.kind === "color" ? design.page.background.color : "#ffffff"} onChange={color => { if (color) changeBackground(color); }} />
         </>}
         {selected && <>
           {(editorState?.session.selectedElementIds.length ?? 0) > 1 && <p>{editorState?.session.selectedElementIds.length} عنصر انتخاب شده‌اند.</p>}
           <label className={editorStyles.propertyField}>نام لایه<input aria-label="نام لایه" key={`${selected.id}-name`} defaultValue={selected.name} maxLength={120} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => ({ ...element, name: value })); }} /></label>
           <div className={editorStyles.propertyGrid}>
-            <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x`} type="number" defaultValue={selected.transform[4]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
-            <label className={editorStyles.propertyField}>مکان عمودی<input aria-label="مکان عمودی" key={`${selected.id}-y`} type="number" defaultValue={selected.transform[5]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[5] = value; return { ...element, transform }; }); }} /></label>
-            <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width`} type="number" min="0" max="100000" defaultValue={selected.width} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
-            <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height`} type="number" min="0" max="100000" defaultValue={selected.height} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
+            <label className={editorStyles.propertyField}>مکان افقی<input aria-label="مکان افقی" key={`${selected.id}-x-${selected.transform[4]}`} type="number" defaultValue={selected.transform[4]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[4] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>مکان عمودی<input aria-label="مکان عمودی" key={`${selected.id}-y-${selected.transform[5]}`} type="number" defaultValue={selected.transform[5]} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => { const transform: Element["transform"] = [...element.transform]; transform[5] = value; return { ...element, transform }; }); }} /></label>
+            <label className={editorStyles.propertyField}>عرض<input aria-label="عرض" key={`${selected.id}-width-${selected.width}`} type="number" min="0" max="100000" defaultValue={selected.width} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, width: value })); }} /></label>
+            <label className={editorStyles.propertyField}>ارتفاع<input aria-label="ارتفاع" key={`${selected.id}-height-${selected.height}`} type="number" min="0" max="100000" defaultValue={selected.height} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, height: value })); }} /></label>
           </div>
-          <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
-          <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
+          <label className={editorStyles.propertyField}>چرخش (درجه)<input aria-label="چرخش (درجه)" key={`${selected.id}-rotation-${rotationDegrees}`} type="number" step="0.1" defaultValue={rotationDegrees} onBlur={event => { const degrees = Number(event.currentTarget.value); if (!Number.isFinite(degrees)) return; updateSelectedElement(element => { const currentDegrees = Math.atan2(element.transform[1], element.transform[0]) * 180 / Math.PI; return { ...element, transform: rotateAroundCenter(element.transform, element.width, element.height, (degrees - currentDegrees) * Math.PI / 180) }; }); }} /></label>
+          <label className={editorStyles.propertyField}>شفافیت<input aria-label="شفافیت" key={`${selected.id}-opacity-${selected.opacity}`} type="number" min="0" max="1" step="0.05" defaultValue={selected.opacity} onBlur={event => { const value = Number(event.currentTarget.value); updateSelectedElement(element => ({ ...element, opacity: value })); }} /></label>
           {selected.kind === "text" && <TextProperties key={selected.id} text={selected} variables={design.variables} update={next => updateSelectedElement(element => element.kind === "text" ? next : element)} />}
-          {(selected.kind === "rectangle" || selected.kind === "ellipse") && <label className={editorStyles.propertyField}>رنگ درون‌مایه<input aria-label="رنگ درون‌مایه" type="text" key={`${selected.id}-fill`} defaultValue={selected.fill || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, fill: value || null } : element); }} /></label>}
-          {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <label className={editorStyles.propertyField}>رنگ خط<input aria-label="رنگ خط" type="text" key={`${selected.id}-stroke`} defaultValue={selected.stroke || ""} onBlur={event => { const value = event.currentTarget.value; updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" || element.kind === "line" ? { ...element, stroke: value } : element); }} /></label>}
+          {(selected.kind === "rectangle" || selected.kind === "ellipse") && <ColorField label="رنگ درون‌مایه" nullable value={selected.fill} onChange={color => updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, fill: color } : element)} />}
+          {(selected.kind === "rectangle" || selected.kind === "ellipse" || selected.kind === "line") && <ColorField label="رنگ خط" nullable={selected.kind !== "line"} value={selected.stroke} onChange={color => updateSelectedElement(element => element.kind === "rectangle" || element.kind === "ellipse" ? { ...element, stroke: color } : element.kind === "line" && color ? { ...element, stroke: color } : element)} />}
           {(selected.kind === "image" || selected.kind === "svg") && <label className={editorStyles.propertyField}>جای‌گیری تصویر<select key={`${selected.id}-fit`} defaultValue={selected.fit} onChange={event => { const value = event.currentTarget.value; updateSelectedElement(element => { if (element.kind === "image") return { ...element, fit: value as typeof element.fit }; if (element.kind === "svg") return { ...element, fit: value === "stretch" ? "stretch" : "contain" }; return element; }); }}><option value="contain">درون کادر</option>{selected.kind === "image" && <option value="cover">پوشاندن کادر</option>}<option value="stretch">کشیدن</option></select></label>}
         </>}
       </aside>

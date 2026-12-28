@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0023](tracking/sessions/S0023.md)
+- Last session: [S0024](tracking/sessions/S0024.md)
 
 ## Current reality
+
+The editor workspace redesign and direct-manipulation controls passed focused browser and workspace checks in [S0024](tracking/sessions/S0024.md). H02 remains in progress for the broader review.
 
 The five Docresa Trello interface issues were addressed individually under H02. [S0022](tracking/sessions/S0022.md) records the focused checks. [S0023](tracking/sessions/S0023.md) corrects the dataset name field styling. The full H02 review remains in progress.
 

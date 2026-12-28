@@ -141,6 +141,18 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Consequences: Pin the upstream source commit, document submodule initialization, build via project reference, and preserve upstream license notices. Do not add a prebuilt `JsonSchema.Net` NuGet reference.
 - Evidence: [S0007-C09](tracking/sessions/S0007.md#s0007-c09), solution build and source ProjectReference verification.
 
+## DEC-0012 — Use a professional workspace for the editor
+
+- Date: 2026-12-28
+- Status: active
+- Source: Explicit editor visual and interaction request in [S0024](tracking/sessions/S0024.md).
+- Problem: The editor needs a compact workspace with direct manipulation and clear controls.
+- Decision: Use a dark, fixed-viewport editor with independently scrolling panels, accessible icon controls, rulers, draggable guides and resize handles. Keep the existing document schema and persistence paths.
+- Reason: The workspace supports precise editing while keeping the canvas visible. The requested editor direction supersedes the earlier editor mockup where they differ.
+- Consequences: Other views retain the approved visual direction. The full H02 review remains open.
+- Affected files: `apps/web/src/app/editor/`, `apps/web/src/app/workspace-client.tsx`, `apps/web/src/app/ui.css`.
+- Verification: [S0024-C01](tracking/sessions/S0024.md#s0024-c01) and [S0024-C02](tracking/sessions/S0024.md#s0024-c02).
+
 Append `## DEC-0002 — Title` using the next unused ID. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

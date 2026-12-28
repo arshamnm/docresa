@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { renderDocument, type RenderOptions } from "../../../../../packages/renderer/src/index";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { DocumentDesign, EditorTool } from "./editor-state";
+import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
+import { CanvasOverlays, type CanvasBox } from "./canvas-overlays";
 import { createManipulationAdapter, translateMatrix, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 
@@ -27,7 +29,7 @@ async function resolveOwnedAsset(assetId: string): Promise<{ mediaType: string; 
   return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
 }
 
-export function EditorCanvas({ design, values, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange }: {
+export function EditorCanvas({ design, values, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange, onGuide, onResize }: {
   design: DocumentDesign;
   values: Record<string, string>;
   selectedElementIds: string[];
@@ -39,10 +41,12 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
   onTranslate: (ids: string[], dx: number, dy: number) => void;
   onSnap: (ids: string[], dx: number, dy: number, disabled: boolean) => { dx: number; dy: number };
   onViewportChange: (update: (viewport: Viewport) => Viewport) => void;
+  onGuide: (index: number | null, axis: "x" | "y", position: number | null) => void;
+  onResize: (id: string, element: Element) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  const [guideBox, setGuideBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [guideBox, setGuideBox] = useState<CanvasBox | null>(null);
   const [error, setError] = useState("");
   const selectedIdsRef = useRef(selectedElementIds);
   const viewportRef = useRef(viewport);
@@ -57,7 +61,8 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
     if (!frame || !svg) return;
     const outer = frame.getBoundingClientRect();
     const inner = svg.getBoundingClientRect();
-    setGuideBox({ left: inner.left - outer.left + frame.scrollLeft, top: inner.top - outer.top + frame.scrollTop, width: inner.width, height: inner.height });
+    const next = { left: inner.left - outer.left, top: inner.top - outer.top, width: inner.width, height: inner.height, frameWidth: frame.clientWidth, frameHeight: frame.clientHeight };
+    setGuideBox(previous => previous && Object.keys(next).every(key => previous[key as keyof CanvasBox] === next[key as keyof CanvasBox]) ? previous : next);
   };
 
   useEffect(() => {
@@ -207,7 +212,8 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
 
   return <div className={styles.canvasFrame} ref={frameRef}>
     <div ref={hostRef} className={styles.canvasHost} role="region" tabIndex={0} aria-label="بوم طراحی" aria-describedby="editor-shortcut-help" />
-    {guidesVisible && guideBox && <svg className={styles.guideOverlay} aria-hidden="true" viewBox={`0 0 ${pageWidth} ${pageHeight}`} style={guideBox}>{guides.map((guide, index) => guide.axis === "x" ? <line key={`${index}-${guide.axis}-${guide.position}`} x1={guide.position} x2={guide.position} y1="0" y2={pageHeight} /> : <line key={`${index}-${guide.axis}-${guide.position}`} x1="0" x2={pageWidth} y1={guide.position} y2={guide.position} />)}</svg>}
+    {guideBox && <CanvasOverlays box={guideBox} host={hostRef} pageWidth={pageWidth} pageHeight={pageHeight}
+      elements={design.elements} selectedIds={selectedElementIds} guides={guides} guidesVisible={guidesVisible} onGuide={onGuide} onResize={onResize} />}
     {error && <p className={styles.canvasError} role="alert">{error}</p>}
   </div>;
 }

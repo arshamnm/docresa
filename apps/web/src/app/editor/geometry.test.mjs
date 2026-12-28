@@ -7,6 +7,7 @@ import {
   mapPoint,
   multiply,
   rotateAroundCenter,
+  resizeElement,
   screenToDocument,
   snapTranslation,
   translateSelection,
@@ -18,6 +19,19 @@ const near = (actual, expected, epsilon = 1e-8) => assert.ok(Math.abs(actual - e
 const rectangle = (id, transform) => ({
   kind: "rectangle", id, name: id, visible: true, locked: false, opacity: 1,
   width: 20, height: 10, transform, fill: "#123456", stroke: null, strokeWidth: 0, cornerRadius: 0,
+});
+
+test("resize handles preserve the opposite edge under rotation and scale groups", () => {
+  const shape = rectangle("r", [0, 1, -1, 0, 100, 20]);
+  const resized = resizeElement(shape, "nw", { x: -5, y: -3 });
+  assert.equal(resized.width, 25);
+  assert.equal(resized.height, 13);
+  assert.deepEqual(mapPoint(resized.transform, { x: 25, y: 13 }), mapPoint(shape.transform, { x: 20, y: 10 }));
+  const group = { ...shape, kind: "group", children: [shape] };
+  const scaled = resizeElement(group, "se", { x: 20, y: 10 });
+  assert.deepEqual(mapPoint(scaled.transform, { x: 20, y: 10 }), mapPoint(shape.transform, { x: 40, y: 20 }));
+  assert.equal(resizeElement(shape, "e", { x: Number.NaN, y: 0 }), shape);
+  assert.equal(resizeElement(shape, "e", { x: -1000, y: 0 }).width, 1);
 });
 
 test("affine composition is parent-world multiplied by local and inverse maps round-trip", () => {

@@ -28,10 +28,11 @@ const { chromium } = require(process.env.DOCRESA_PLAYWRIGHT_MODULE ||
     await page.waitForURL("**/edit");
     const documentId = new URL(page.url()).pathname.split("/")[3];
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole("button", { name: /＋ متن/ }).click();
+    await page.getByRole("button", { name: "متن", exact: true }).click();
     await page.locator('[data-element-id][class*="selectedElement"]').first().waitFor();
     if (process.env.DOCRESA_UI_SCREENSHOT) await page.screenshot({ path: process.env.DOCRESA_UI_SCREENSHOT });
     await page.getByRole("button", { name: /افزودن متغیر/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "ذخیره" }).click();
     await page.getByRole("button", { name: "تنظیم تولید" }).click();
     await page.waitForURL("**/workspace/generation?documentId=*");
     await page.waitForFunction(id => document.querySelector("select")?.value === id, documentId);

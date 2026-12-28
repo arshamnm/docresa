@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
 import type { Text } from "../../../../../packages/document-schema/src/generated/document-v1";
 import type { Variable } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { expandSelectionOverTokens, parseTextProjection, projectTextSegments } from "./text-editing";
 import { insertVariableAt } from "./variable-editing";
+import { ColorField } from "./color-field";
 import styles from "./editor.module.css";
 
 const curatedFonts = fontManifest.fonts.filter(font => font.id === "vazirmatn" || font.id === "noto-sans");
@@ -15,8 +16,15 @@ export function TextProperties({ text, variables, update }: { text: Text; variab
   const [draft, setDraft] = useState(projection.value);
   const composing = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const pendingCaret = useRef<number | null>(null);
 
   useEffect(() => setDraft(projection.value), [projection.value]);
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null) return;
+    const caret = pendingCaret.current;
+    pendingCaret.current = null;
+    textarea.current?.setSelectionRange(caret, caret);
+  }, [draft]);
   function commit(value = textarea.current?.value ?? draft) {
     if (composing.current) return;
     update({ ...text, segments: parseTextProjection(value, projection.tokens) });
@@ -29,10 +37,10 @@ export function TextProperties({ text, variables, update }: { text: Text; variab
     if (!input) return;
     const inserted = insertVariableAt(parseTextProjection(draft, projection.tokens), input.selectionStart, input.selectionEnd, variableId);
     const nextProjection = projectTextSegments(inserted.segments);
+    pendingCaret.current = Math.min(inserted.caret, nextProjection.value.length);
     setDraft(nextProjection.value);
     update({ ...text, segments: inserted.segments });
     input.focus();
-    requestAnimationFrame(() => input.setSelectionRange(Math.min(inserted.caret, nextProjection.value.length), Math.min(inserted.caret, nextProjection.value.length)));
   }
 
   return <>
@@ -73,7 +81,7 @@ export function TextProperties({ text, variables, update }: { text: Text; variab
       </select></label>
       <label className={styles.propertyField}>اندازهٔ قلم<input aria-label="اندازهٔ قلم" type="number" min="1" max="1000" value={text.fontSize} onChange={event => { const value = Number(event.currentTarget.value); if (value >= 1 && value <= 1000) update({ ...text, fontSize: value }); }} /></label>
       <label className={styles.propertyField}>وزن قلم<select aria-label="وزن قلم" value={text.fontWeight} onChange={event => update({ ...text, fontWeight: Number(event.currentTarget.value) as 400 | 700 })}><option value="400">معمولی</option><option value="700">پررنگ</option></select></label>
-      <label className={styles.propertyField}>رنگ متن<input aria-label="رنگ متن" type="text" value={text.color} onChange={event => update({ ...text, color: event.currentTarget.value })} /></label>
+      <ColorField label="رنگ متن" value={text.color} onChange={color => { if (color) update({ ...text, color }); }} />
       <label className={styles.propertyField}>جهت متن<select aria-label="جهت متن" value={text.direction} onChange={event => update({ ...text, direction: event.currentTarget.value as Text["direction"] })}><option value="rtl">راست‌به‌چپ</option><option value="ltr">چپ‌به‌راست</option><option value="auto">خودکار</option></select></label>
       <label className={styles.propertyField}>تراز متن<select aria-label="تراز متن" value={text.alignment} onChange={event => update({ ...text, alignment: event.currentTarget.value as Text["alignment"] })}><option value="start">آغاز</option><option value="center">میانه</option><option value="end">پایان</option></select></label>
       <label className={styles.propertyField}>فاصلهٔ خط<input aria-label="فاصلهٔ خط" type="number" min="0.1" max="10" step="0.1" value={text.lineHeight} onChange={event => { const value = Number(event.currentTarget.value); if (value > 0 && value <= 10) update({ ...text, lineHeight: value }); }} /></label>

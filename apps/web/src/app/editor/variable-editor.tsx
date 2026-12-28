@@ -1,33 +1,69 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import type { Variable } from "../../../../../packages/document-schema/src/generated/document-v1";
+import { EditorIcon, IconButton } from "./editor-icon";
+import { nextVariableKey, validateVariableKey } from "./variable-editing";
 import styles from "./editor.module.css";
 
-export function VariableEditor({ variables, referencedIds, sampleValues, samplePreview, add, update, remove, setSampleValue, setSamplePreview }: {
+export function VariableEditor({ variables, referencedIds, sampleValues, samplePreview, save, remove, setSampleValue, setSamplePreview }: {
   variables: Variable[];
   referencedIds: Set<string>;
   sampleValues: Record<string, string>;
   samplePreview: boolean;
-  add: () => void;
-  update: (id: string, next: Partial<Variable>) => void;
+  save: (variable: Variable) => void;
   remove: (variable: Variable) => void;
   setSampleValue: (id: string, value: string) => void;
   setSamplePreview: (enabled: boolean) => void;
 }) {
+  const [draft, setDraft] = useState<Variable | null>(null);
+  const [sample, setSample] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const editing = draft !== null;
+  useEffect(() => { if (editing && !dialog.current?.open) dialog.current?.showModal(); }, [editing]);
+  function open(variable: Variable) {
+    setDraft({ ...variable }); setSample(sampleValues[variable.id] ?? null); setError("");
+  }
+  function close() { dialog.current?.close(); setDraft(null); setError(""); }
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!draft) return;
+    const problem = validateVariableKey(draft.key, variables, draft.id);
+    if (problem || !draft.label.trim()) { setError(problem ?? "برچسب متغیر را وارد کنید."); return; }
+    save({ ...draft, label: draft.label.trim() });
+    if (sample !== null) setSampleValue(draft.id, sample);
+    close();
+  }
   return <section className={styles.layers} aria-label="متغیرهای سند">
-    <h2>متغیرهای سند</h2>
+    <div className={styles.layerRow}><h2 className={styles.variableName}>متغیرها</h2>
+      <IconButton icon="plus" label="افزودن متغیر" disabled={variables.length >= 100} onClick={() => open({
+        id: crypto.randomUUID(), key: nextVariableKey(variables), label: `متغیر ${variables.length + 1}`, required: false, defaultValue: null,
+      })} />
+    </div>
     {variables.length === 0 && <p className="muted">هنوز متغیری تعریف نشده است.</p>}
-    {variables.map(variable => <div className={styles.propertyField} key={variable.id}>
-      <label>کلید «{variable.label}»<input aria-label={`کلید ${variable.label}`} key={`${variable.id}-key`} defaultValue={variable.key} onBlur={event => update(variable.id, { key: event.currentTarget.value })} /></label>
-      <label>برچسب نمایشی<input aria-label={`برچسب ${variable.label}`} key={`${variable.id}-label`} defaultValue={variable.label} maxLength={120} onBlur={event => update(variable.id, { label: event.currentTarget.value })} /></label>
-      <label>مقدار پیش‌فرض<input aria-label={`پیش‌فرض ${variable.label}`} key={`${variable.id}-default`} defaultValue={variable.defaultValue ?? ""} maxLength={1000} onBlur={event => update(variable.id, { defaultValue: event.currentTarget.value || null })} /></label>
-      <label><input aria-label={`الزامی بودن ${variable.label}`} type="checkbox" key={`${variable.id}-required`} defaultChecked={variable.required} onChange={event => update(variable.id, { required: event.currentTarget.checked })} /> مقدار الزامی است</label>
-      <label>مقدار آزمایشی<input aria-label={`مقدار آزمایشی ${variable.label}`} value={sampleValues[variable.id] ?? variable.defaultValue ?? ""} onChange={event => setSampleValue(variable.id, event.currentTarget.value)} /></label>
-      <p className="muted">کلید پایدار: {variable.key} · {referencedIds.has(variable.id) ? "در متن استفاده شده" : "هنوز در متن نیست"}</p>
-      <button className="text-button danger-text" type="button" onClick={() => remove(variable)}>حذف متغیر</button>
-    </div>)}
-    <button className="button" type="button" disabled={variables.length >= 100} onClick={add}>＋ افزودن متغیر</button>
-    <label><input aria-label="پیش‌نمایش مقدار آزمایشی" type="checkbox" checked={samplePreview} onChange={event => setSamplePreview(event.currentTarget.checked)} /> پیش‌نمایش مقدار آزمایشی</label>
-    <p className="muted">مقادیر آزمایشی فقط برای نشست فعلی‌اند و در سند ذخیره نمی‌شوند.</p>
+    {variables.map(variable => {
+      const used = referencedIds.has(variable.id);
+      const status = `کلید پایدار: ${variable.key} · ${used ? "در متن استفاده شده" : "هنوز در متن نیست"}`;
+      return <div className={styles.variableRow} key={variable.id}>
+        <span className={styles.variableStatus} data-used={used} title={status} role="img" tabIndex={0} aria-label={status}><EditorIcon name={used ? "link" : "unlink"} /></span>
+        <span className={styles.variableName} title={variable.label}>{variable.label}</span>
+        <IconButton icon="edit" label={`ویرایش ${variable.label}`} onClick={() => open(variable)} />
+        <IconButton icon="trash" label={`حذف ${variable.label}`} onClick={() => remove(variable)} />
+      </div>;
+    })}
+    <label><input type="checkbox" checked={samplePreview} onChange={event => setSamplePreview(event.currentTarget.checked)} /> پیش‌نمایش مقدار آزمایشی</label>
+    {draft && <dialog ref={dialog} className={styles.variableDialog} onCancel={event => { event.preventDefault(); close(); }}>
+      <form onSubmit={submit}>
+        <h2>{variables.some(item => item.id === draft.id) ? "ویرایش متغیر" : "متغیر تازه"}</h2>
+        <label className={styles.propertyField}>کلید پایدار<input dir="ltr" value={draft.key} maxLength={64} required onChange={event => setDraft({ ...draft, key: event.target.value })} /></label>
+        <label className={styles.propertyField}>برچسب نمایشی<input value={draft.label} maxLength={120} required onChange={event => setDraft({ ...draft, label: event.target.value })} /></label>
+        <label className={styles.propertyField}>مقدار پیش‌فرض<input value={draft.defaultValue ?? ""} maxLength={1000} onChange={event => setDraft({ ...draft, defaultValue: event.target.value || null })} /></label>
+        <label><input type="checkbox" checked={draft.required} onChange={event => setDraft({ ...draft, required: event.target.checked })} /> مقدار الزامی است</label>
+        <label className={styles.propertyField}>مقدار آزمایشی<input value={sample ?? draft.defaultValue ?? ""} maxLength={1000} onChange={event => setSample(event.target.value)} /></label>
+        {error && <p className={styles.dialogError} role="alert">{error}</p>}
+        <footer><button className="button" type="button" onClick={close}>انصراف</button><button className="button primary" type="submit">ذخیره</button></footer>
+      </form>
+    </dialog>}
   </section>;
 }

@@ -75,8 +75,8 @@ public sealed class WorkspaceFlowTests
         await page.WaitForURLAsync(new System.Text.RegularExpressions.Regex("/workspace/documents/[0-9a-f-]+/edit$"), new PageWaitForURLOptions { Timeout = 10_000 });
         await page.GetByRole(AriaRole.Heading, new() { Name = title }).WaitForAsync();
         Console.WriteLine("[WorkspaceFlow] editor loaded");
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ متن" }).ClickAsync();
-        var textEditor = page.GetByLabel("متن", new() { Exact = true });
+        await page.GetByRole(AriaRole.Button, new() { Name = "متن", Exact = true }).ClickAsync();
+        var textEditor = page.GetByRole(AriaRole.Textbox, new() { Name = "متن", Exact = true });
         await textEditor.DispatchEventAsync("compositionstart", new { data = "" });
         await textEditor.FillAsync("ترکیب فارسی English");
         Assert.DoesNotContain("ترکیب فارسی English", await page.Locator("svg foreignObject div").InnerTextAsync());
@@ -108,16 +108,16 @@ public sealed class WorkspaceFlowTests
         await toolbarPanButton.FocusAsync();
         Assert.True(await toolbarPanButton.EvaluateAsync<bool>("element => document.activeElement === element"));
         await toolbarPanButton.PressAsync("Tab");
-        Assert.True(await page.GetByRole(AriaRole.Button, new() { Name = "کوچک‌نمایی" }).EvaluateAsync<bool>("element => document.activeElement === element"));
+        Assert.True(await page.GetByRole(AriaRole.Button, new() { Name = "متن", Exact = true }).EvaluateAsync<bool>("element => document.activeElement === element"));
         var firstLayerButton = page.Locator("[data-layer-select]").First;
         await firstLayerButton.FocusAsync();
         Assert.True(await firstLayerButton.EvaluateAsync<bool>("element => document.activeElement === element"));
         await firstLayerButton.PressAsync("Enter");
         await page.GetByLabel("مکان افقی").FocusAsync();
         Assert.True(await page.GetByLabel("مکان افقی").EvaluateAsync<bool>("element => document.activeElement === element"));
-        await page.GetByText("راهنمای میان‌برها", new() { Exact = true }).ClickAsync();
+        await page.Locator("summary[title='راهنمای میان‌برها']").ClickAsync();
         await page.GetByRole(AriaRole.Region, new() { Name = "راهنمای میان‌برهای ویرایشگر" }).WaitForAsync();
-        await page.GetByText("راهنمای میان‌برها", new() { Exact = true }).ClickAsync();
+        await page.Locator("summary[title='راهنمای میان‌برها']").ClickAsync();
         await page.GetByLabel("قلم سند").SelectOptionAsync("noto-sans");
         await page.GetByLabel("جهت متن").SelectOptionAsync("ltr");
         await page.GetByLabel("شکستن سطر").SelectOptionAsync("none");
@@ -126,48 +126,54 @@ public sealed class WorkspaceFlowTests
         await page.GetByLabel("جهت متن").SelectOptionAsync("rtl");
         await page.GetByLabel("شکستن سطر").SelectOptionAsync("word");
         await page.GetByLabel("سرریز متن").SelectOptionAsync("clip");
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
-        await page.GetByLabel("کلید متغیر 1").FillAsync("bad-key");
-        await page.GetByLabel("کلید متغیر 1").PressAsync("Tab");
+        await page.GetByRole(AriaRole.Button, new() { Name = "افزودن متغیر" }).ClickAsync();
+        var variableDialog = page.GetByRole(AriaRole.Dialog);
+        await variableDialog.GetByLabel("کلید پایدار").FillAsync("bad-key");
+        await variableDialog.GetByRole(AriaRole.Button, new() { Name = "ذخیره" }).ClickAsync();
         await page.GetByText("کلید باید با حرف انگلیسی آغاز شود", new() { Exact = false }).WaitForAsync();
-        await page.GetByLabel("کلید متغیر 1").FillAsync("field_1");
-        await page.GetByLabel("کلید متغیر 1").PressAsync("Tab");
-        await page.GetByLabel("برچسب متغیر 1").FillAsync("نام");
-        await page.GetByLabel("برچسب متغیر 1").PressAsync("Tab");
-        await page.GetByLabel("پیش‌فرض نام").FillAsync("دوست");
-        await page.GetByLabel("پیش‌فرض نام").PressAsync("Tab");
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
-        await page.GetByLabel("برچسب متغیر 2").FillAsync("شهر");
-        await page.GetByLabel("برچسب متغیر 2").PressAsync("Tab");
-        await page.GetByLabel("پیش‌فرض شهر").FillAsync("تهران");
-        await page.GetByLabel("پیش‌فرض شهر").PressAsync("Tab");
+        await variableDialog.GetByLabel("کلید پایدار").FillAsync("field_1");
+        await variableDialog.GetByLabel("برچسب نمایشی").FillAsync("نام");
+        await variableDialog.GetByLabel("مقدار پیش‌فرض").FillAsync("دوست");
+        await variableDialog.GetByRole(AriaRole.Button, new() { Name = "ذخیره" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "افزودن متغیر" }).ClickAsync();
+        await variableDialog.GetByLabel("برچسب نمایشی").FillAsync("شهر");
+        await variableDialog.GetByLabel("مقدار پیش‌فرض").FillAsync("تهران");
+        await variableDialog.GetByRole(AriaRole.Button, new() { Name = "ذخیره" }).ClickAsync();
         await textEditor.FillAsync("سلام ");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ نام" }).ClickAsync();
         await textEditor.PressSequentiallyAsync(" English و ");
         await page.GetByRole(AriaRole.Button, new() { Name = "＋ شهر" }).ClickAsync();
-        await page.GetByLabel("مقدار آزمایشی نام").FillAsync("آزمایشی");
+        await page.GetByRole(AriaRole.Button, new() { Name = "ویرایش نام" }).ClickAsync();
+        await variableDialog.GetByLabel("مقدار آزمایشی").FillAsync("آزمایشی");
+        await variableDialog.GetByRole(AriaRole.Button, new() { Name = "ذخیره" }).ClickAsync();
         await page.GetByLabel("پیش‌نمایش مقدار آزمایشی").CheckAsync();
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی English و تهران')");
+        try { await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی English و تهران')"); }
+        catch (TimeoutException)
+        {
+            var actual = await page.Locator("svg foreignObject div").AllTextContentsAsync();
+            throw new Xunit.Sdk.XunitException($"Variable preview mismatch: {string.Join(" | ", actual)}; page: {await page.Locator("body").InnerTextAsync()}");
+        }
         page.Dialog += async (_, dialog) =>
         {
             if (dialog.Type == "prompt") await dialog.AcceptAsync("عنوان تازهٔ آزمون");
             else await dialog.AcceptAsync();
         };
-        await page.GetByRole(AriaRole.Button, new() { Name = "حذف متغیر" }).Nth(1).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "حذف شهر" }).ClickAsync();
         await page.WaitForFunctionAsync("() => [...document.querySelectorAll('svg foreignObject div')].some(node => node.textContent === 'سلام آزمایشی English و تهران')");
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ افزودن متغیر" }).ClickAsync();
-        await page.GetByLabel("کلید متغیر 2").FillAsync("unused");
-        await page.GetByLabel("کلید متغیر 2").PressAsync("Tab");
-        await page.GetByRole(AriaRole.Button, new() { Name = "حذف متغیر" }).Nth(1).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "افزودن متغیر" }).ClickAsync();
+        await variableDialog.GetByLabel("کلید پایدار").FillAsync("unused");
+        await variableDialog.GetByLabel("برچسب نمایشی").FillAsync("موقت");
+        await variableDialog.GetByRole(AriaRole.Button, new() { Name = "ذخیره" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "حذف موقت" }).ClickAsync();
         await page.GetByLabel("پیش‌نمایش مقدار آزمایشی").UncheckAsync();
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "مستطیل", Exact = true }).ClickAsync();
         await page.GetByLabel("عرض", new() { Exact = true }).FillAsync("180");
         await page.GetByLabel("عرض", new() { Exact = true }).PressAsync("Tab");
         await page.GetByLabel("مکان افقی").FillAsync("300");
         await page.GetByLabel("مکان افقی").PressAsync("Tab");
         await page.GetByLabel("مکان عمودی").FillAsync("200");
         await page.GetByLabel("مکان عمودی").PressAsync("Tab");
-        await page.GetByRole(AriaRole.Button, new() { Name = "＋ گروه" }).ClickAsync();
+        await page.GetByRole(AriaRole.Button, new() { Name = "گروه تازه", Exact = true }).ClickAsync();
         await page.GetByLabel("مکان افقی").FillAsync("500");
         await page.GetByLabel("مکان افقی").PressAsync("Tab");
         await page.GetByLabel("مکان عمودی").FillAsync("300");
@@ -224,7 +230,7 @@ public sealed class WorkspaceFlowTests
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
         await page.GetByLabel("موقعیت راهنما").FillAsync("100");
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای افقی" }).ClickAsync();
-        var visibleGuideLines = page.Locator("[aria-hidden='true'] line");
+        var visibleGuideLines = page.Locator("[title='جابجایی راهنما']");
         Assert.Equal(2, await visibleGuideLines.CountAsync());
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "نمایش راهنماها" }).ClickAsync();
         Assert.Equal(0, await visibleGuideLines.CountAsync());
@@ -238,9 +244,9 @@ public sealed class WorkspaceFlowTests
         Assert.NotEqual(rootTransformsBeforeDistribution, rootTransformsAfterDistribution);
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "چسباندن هنگام جابه‌جایی" }).ClickAsync();
         var snappingToggle = alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "چسباندن هنگام جابه‌جایی" });
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.textContent?.includes('چسباندن هنگام جابه‌جایی') && button.getAttribute('aria-pressed') === 'false')");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.getAttribute('aria-label') === 'چسباندن هنگام جابه‌جایی' && button.getAttribute('aria-pressed') === 'false')");
         await snappingToggle.ClickAsync();
-        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.textContent?.includes('چسباندن هنگام جابه‌جایی') && button.getAttribute('aria-pressed') === 'true')");
+        await page.WaitForFunctionAsync("() => [...document.querySelectorAll('button')].some(button => button.getAttribute('aria-label') === 'چسباندن هنگام جابه‌جایی' && button.getAttribute('aria-pressed') === 'true')");
         await layerPanel.GetByRole(AriaRole.Button, new() { Name = "متن تازه", Exact = true }).ClickAsync();
         var canvasSvg = page.Locator("[aria-label='بوم طراحی'] > svg");
         await canvasSvg.ScrollIntoViewIfNeededAsync();
@@ -249,10 +255,10 @@ public sealed class WorkspaceFlowTests
         Assert.NotNull(guideScreenBounds);
         Assert.NotNull(textScreenBounds);
         var textTransformBeforeSnap = await page.Locator($"[aria-label='بوم طراحی'] [data-element-id='{alignmentTextId}']").GetAttributeAsync("transform");
-        var snapDx = guideScreenBounds!.X - textScreenBounds!.X;
+        var snapDx = guideScreenBounds!.X + guideScreenBounds.Width / 2 - textScreenBounds!.X;
         await page.EvaluateAsync("() => { window.__docresaSnapPointerEvents = []; const svg = document.querySelector('[aria-label=\"بوم طراحی\"] > svg'); for (const type of ['pointerdown', 'pointermove', 'pointerup']) svg.addEventListener(type, event => { const target = event.target instanceof Element ? event.target.closest('[data-element-id]') : null; window.__docresaSnapPointerEvents.push({ type, targetId: target?.getAttribute('data-element-id') ?? null, x: event.clientX, y: event.clientY, button: event.button }); }, true); }");
-        var pointerStart = new { x = textScreenBounds!.X + textScreenBounds.Width / 2, y = textScreenBounds.Y + textScreenBounds.Height / 2 };
-        var pointerHitTest = await page.EvaluateAsync<string>("point => { const target = document.elementFromPoint(point.x, point.y); const element = target instanceof Element ? target.closest('[data-element-id]') : null; return JSON.stringify({ tag: target?.tagName ?? null, targetId: element?.getAttribute('data-element-id') ?? null, svg: Boolean(target?.closest('svg')) }); }", pointerStart);
+        var pointerStart = new { x = textScreenBounds!.X + textScreenBounds.Width / 2, y = textScreenBounds.Y + textScreenBounds.Height / 4 };
+        var pointerHitTest = await page.EvaluateAsync<string>("point => { const target = document.elementFromPoint(point.x, point.y); const element = target instanceof Element ? target.closest('[data-element-id]') : null; return JSON.stringify({ tag: target?.tagName ?? null, className: target?.getAttribute('class'), targetId: element?.getAttribute('data-element-id') ?? null, svg: Boolean(target?.closest('svg')) }); }", pointerStart);
         await page.Mouse.MoveAsync(pointerStart.x, pointerStart.y);
         await page.Mouse.DownAsync();
         await page.Mouse.MoveAsync(pointerStart.x + snapDx, pointerStart.y, new MouseMoveOptions { Steps = 4 });
@@ -262,7 +268,7 @@ public sealed class WorkspaceFlowTests
         var textTransformAfterSnap = await snappedText.GetAttributeAsync("transform");
         var snapPointerEvents = await page.EvaluateAsync<string>("() => JSON.stringify(window.__docresaSnapPointerEvents)");
         Assert.NotNull(snappedTextBounds);
-        Assert.True(Math.Abs(snappedTextBounds!.X - guideScreenBounds.X) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; pointer start={pointerStart}; hit test={pointerHitTest}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}; pointer events={snapPointerEvents}");
+        Assert.True(Math.Abs(snappedTextBounds!.X - (guideScreenBounds.X + guideScreenBounds.Width / 2)) <= 2, $"Guide X={guideScreenBounds.X}; text before={textScreenBounds.X}; text after={snappedTextBounds.X}; requested screen delta={snapDx}; pointer start={pointerStart}; hit test={pointerHitTest}; transform before={textTransformBeforeSnap}; after={textTransformAfterSnap}; pointer events={snapPointerEvents}");
         await page.GetByLabel("موقعیت راهنما").FillAsync("400");
         await alignmentPanel.GetByRole(AriaRole.Button, new() { Name = "افزودن راهنمای عمودی" }).ClickAsync();
         var saveButton = page.GetByRole(AriaRole.Button, new() { Name = "ذخیرهٔ تغییرها" });
@@ -301,7 +307,7 @@ public sealed class WorkspaceFlowTests
             Assert.True(System.Text.Json.Nodes.JsonNode.DeepEquals(savedDesign, reopenedDesign), "The persisted bilingual document design differs from the exact saved revision snapshot.");
         }
         await page.GetByRole(AriaRole.Button, new() { Name = "بزرگ‌نمایی" }).ClickAsync();
-        await page.GetByText("120٪", new() { Exact = true }).WaitForAsync();
+        await page.GetByText("120%", new() { Exact = true }).WaitForAsync();
         await page.WaitForFunctionAsync("() => document.querySelector('[aria-label=\"بوم طراحی\"] > svg')?.style.transform.includes('scale(1.2)')");
         Console.WriteLine("[WorkspaceFlow] typed elements rendered and document revision saved");
 
@@ -368,10 +374,11 @@ public sealed class WorkspaceFlowTests
         await page.GetByRole(AriaRole.Link, new() { Name = persistedTitle }).ClickAsync();
         await page.Locator("svg [data-element-id]").Nth(3).WaitForAsync();
         Assert.Equal(4, await page.Locator("svg [data-element-id]").CountAsync());
-        await page.WaitForFunctionAsync("() => document.querySelectorAll('[aria-hidden=\"true\"] line').length === 5");
+        await page.Locator("[title='جابجایی راهنما']").Nth(2).WaitForAsync();
+        Assert.True(await page.Locator("[title='جابجایی راهنما']").CountAsync() >= 3);
         Assert.Contains("سلام {{field_1}} English و تهران", await page.Locator("svg foreignObject div").InnerTextAsync());
         for (var index = 0; index < 96; index++)
-            await page.GetByRole(AriaRole.Button, new() { Name = "＋ مستطیل" }).ClickAsync();
+            await page.Locator("[aria-label='ابزارهای ویرایشگر']").GetByRole(AriaRole.Button, new() { Name = "مستطیل", Exact = true }).ClickAsync();
         await page.WaitForFunctionAsync("() => document.querySelectorAll('svg [data-element-id]').length === 100");
         await page.EvaluateAsync("() => { window.__docresaFrameSamples = []; const svg = document.querySelector('[aria-label=\"بوم طراحی\"] > svg'); svg.addEventListener('pointermove', () => { const start = performance.now(); requestAnimationFrame(() => window.__docresaFrameSamples.push(performance.now() - start)); }, true); }");
         var performanceTarget = page.Locator("svg [data-element-id]").Last;
