@@ -12,7 +12,7 @@ const shared = (id: string, name: string, width: number, height: number) => ({
   transform: identity(),
 });
 
-export function createElement(kind: "text" | "rectangle" | "ellipse" | "line" | "group", id = crypto.randomUUID()): Element {
+export function createElement(kind: "text" | "rectangle" | "ellipse" | "triangle" | "line" | "group", id = crypto.randomUUID()): Element {
   switch (kind) {
     case "text":
       return {
@@ -33,6 +33,8 @@ export function createElement(kind: "text" | "rectangle" | "ellipse" | "line" | 
       return { kind, ...shared(id, "مستطیل", 120, 80), fill: "#dcefeb", stroke: "#16877b", strokeWidth: 2, cornerRadius: 8 };
     case "ellipse":
       return { kind, ...shared(id, "بیضی", 100, 100), fill: "#dcefeb", stroke: "#16877b", strokeWidth: 2 };
+    case "triangle":
+      return { kind, ...shared(id, "مثلث", 120, 100), fill: "#dcefeb", stroke: "#16877b", strokeWidth: 2 };
     case "line":
       return { kind, ...shared(id, "خط", 120, 0.01), stroke: "#16877b", strokeWidth: 2 };
     case "group": {

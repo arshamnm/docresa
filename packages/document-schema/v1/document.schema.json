@@ -220,9 +220,20 @@
             "style": {
               "type": "object",
               "properties": {
-                "color": { "$ref": "#/$defs/color" },
-                "fontSize": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
-                "fontWeight": { "enum": [400, 700] }
+                "color": {
+                  "$ref": "#/$defs/color"
+                },
+                "fontSize": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 1000
+                },
+                "fontWeight": {
+                  "enum": [
+                    400,
+                    700
+                  ]
+                }
               },
               "additionalProperties": false
             }
@@ -947,6 +958,9 @@
           "$ref": "#/$defs/ellipse"
         },
         {
+          "$ref": "#/$defs/triangle"
+        },
+        {
           "$ref": "#/$defs/line"
         },
         {
@@ -956,6 +970,110 @@
           "$ref": "#/$defs/svg"
         }
       ]
+    },
+    "triangle": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "visible",
+        "locked",
+        "opacity",
+        "width",
+        "height",
+        "transform",
+        "fill",
+        "stroke",
+        "strokeWidth"
+      ],
+      "properties": {
+        "kind": {
+          "const": "triangle"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000
+        },
+        "transform": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number"
+          }
+        },
+        "fill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/color"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stroke": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/color"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

@@ -7,7 +7,7 @@
 
 export type Color = string;
 export type Uuid = string;
-export type Element = Text | Image | Rectangle | Ellipse | Line | Group | Svg;
+export type Element = Text | Image | Rectangle | Ellipse | Triangle | Line | Group | Svg;
 export type TextSegment =
   | {
       kind: "literal";
@@ -126,6 +126,24 @@ export interface Rectangle {
 }
 export interface Ellipse {
   kind: "ellipse";
+  id: Uuid;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  width: number;
+  height: number;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  transform: [number, number, number, number, number, number];
+  fill: Color | null;
+  stroke: Color | null;
+  strokeWidth: number;
+}
+export interface Triangle {
+  kind: "triangle";
   id: Uuid;
   name: string;
   visible: boolean;

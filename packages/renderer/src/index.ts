@@ -136,6 +136,12 @@ async function elementNode(
       setColor(ellipse, "fill", element.fill); setColor(ellipse, "stroke", element.stroke);
       ellipse.setAttribute("stroke-width", String(element.strokeWidth)); group.append(ellipse); return group;
     }
+    case "triangle": {
+      const triangle = svgElement("polygon");
+      triangle.setAttribute("points", `${element.width / 2},0 ${element.width},${element.height} 0,${element.height}`);
+      setColor(triangle, "fill", element.fill); setColor(triangle, "stroke", element.stroke);
+      triangle.setAttribute("stroke-width", String(element.strokeWidth)); group.append(triangle); return group;
+    }
     case "line": {
       const line = svgElement("line");
       line.setAttribute("x1", "0"); line.setAttribute("y1", "0");

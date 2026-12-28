@@ -7,6 +7,7 @@ const paths = {
   text: "M4 6V4h16v2M12 4v16m-4 0h8",
   textAdd: "M3 6V4h13v2M9.5 4v16m-4 0h8M19 12v8m-4-4h8",
   rectangle: "M4 5h16v14H4z",
+  triangle: "M12 3 22 20H2z",
   ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 0 1 18 0z",
   line: "M5 19 19 5",
   group: "M3 3h18v18H3zM7 7h6v6H7zM11 11h6v6h-6z",
