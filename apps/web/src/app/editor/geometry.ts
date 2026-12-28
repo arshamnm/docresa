@@ -77,14 +77,29 @@ export function handlePoint(handle: ResizeHandle, width: number, height: number)
     y: handle.includes("n") ? 0 : handle.includes("s") ? height : height / 2 };
 }
 
-export function resizeElement(element: Element, handle: ResizeHandle, localDelta: Point): Element {
+export type ResizeModifiers = { fromCenter?: boolean; proportional?: boolean };
+
+export function resizeElement(element: Element, handle: ResizeHandle, localDelta: Point, modifiers: ResizeModifiers = {}): Element {
   if (![localDelta.x, localDelta.y].every(Number.isFinite)) return element;
+  if (localDelta.x === 0 && localDelta.y === 0) return element;
   const width = Math.max(1, element.width);
   const height = Math.max(1, element.height);
-  const nextWidth = handle.includes("w") || handle.includes("e") ? Math.min(100000, Math.max(1, width + (handle.includes("w") ? -localDelta.x : localDelta.x))) : element.width;
-  const nextHeight = handle.includes("n") || handle.includes("s") ? Math.min(100000, Math.max(1, height + (handle.includes("n") ? -localDelta.y : localDelta.y))) : element.height;
-  const x = handle.includes("w") ? width - nextWidth : 0;
-  const y = handle.includes("n") ? height - nextHeight : 0;
+  const horizontal = handle.includes("w") ? -1 : handle.includes("e") ? 1 : 0;
+  const vertical = handle.includes("n") ? -1 : handle.includes("s") ? 1 : 0;
+  const factor = modifiers.fromCenter ? 2 : 1;
+  const dw = horizontal * localDelta.x * factor;
+  const dh = vertical * localDelta.y * factor;
+  let nextWidth = horizontal ? Math.min(100000, Math.max(1, width + dw)) : element.width;
+  let nextHeight = vertical ? Math.min(100000, Math.max(1, height + dh)) : element.height;
+  if (modifiers.proportional) {
+    const change = horizontal && vertical ? (Math.abs(dw / width) >= Math.abs(dh / height) ? dw / width : dh / height)
+      : horizontal ? dw / width : dh / height;
+    const scale = Math.max(Math.max(1 / width, 1 / height), Math.min(100000 / width, 100000 / height, 1 + change));
+    nextWidth = width * scale;
+    nextHeight = height * scale;
+  }
+  const x = !horizontal && !modifiers.proportional ? 0 : modifiers.fromCenter || !horizontal ? (width - nextWidth) / 2 : horizontal < 0 ? width - nextWidth : 0;
+  const y = !vertical && !modifiers.proportional ? 0 : modifiers.fromCenter || !vertical ? (height - nextHeight) / 2 : vertical < 0 ? height - nextHeight : 0;
   if (element.kind === "group") {
     return { ...element, transform: multiply(element.transform, [nextWidth / width, 0, 0, nextHeight / height, x, y]) };
   }

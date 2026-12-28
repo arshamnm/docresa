@@ -34,6 +34,42 @@ test("resize handles preserve the opposite edge under rotation and scale groups"
   assert.equal(resizeElement(shape, "e", { x: -1000, y: 0 }).width, 1);
 });
 
+test("Alt resizes around the center in the element's local axes", () => {
+  const shape = rectangle("r", [0, 1, -1, 0, 100, 20]);
+  const resized = resizeElement(shape, "nw", { x: -5, y: -3 }, { fromCenter: true });
+  assert.equal(resized.width, 30);
+  assert.equal(resized.height, 16);
+  assert.deepEqual(mapPoint(resized.transform, { x: 15, y: 8 }), mapPoint(shape.transform, { x: 10, y: 5 }));
+  const group = { ...shape, kind: "group", children: [shape] };
+  const scaled = resizeElement(group, "e", { x: 5, y: 0 }, { fromCenter: true });
+  assert.deepEqual(mapPoint(scaled.transform, { x: 10, y: 5 }), mapPoint(group.transform, { x: 10, y: 5 }));
+});
+
+test("Shift preserves the original ratio and anchors the opposite corner or edge center", () => {
+  const shape = rectangle("r", [1, 0, 0, 1, 10, 20]);
+  const corner = resizeElement(shape, "nw", { x: -10, y: -1 }, { proportional: true });
+  assert.equal(corner.width, 30);
+  assert.equal(corner.height, 15);
+  assert.deepEqual(mapPoint(corner.transform, { x: 30, y: 15 }), mapPoint(shape.transform, { x: 20, y: 10 }));
+  const edge = resizeElement(shape, "e", { x: 10, y: 0 }, { proportional: true });
+  assert.equal(edge.width, 30);
+  assert.equal(edge.height, 15);
+  assert.deepEqual(mapPoint(edge.transform, { x: 0, y: 7.5 }), mapPoint(shape.transform, { x: 0, y: 5 }));
+});
+
+test("Alt and Shift combine and proportional limits retain the ratio", () => {
+  const shape = rectangle("r", [1, 0.2, 0, 1, 10, 20]);
+  const resized = resizeElement(shape, "se", { x: 5, y: 0 }, { fromCenter: true, proportional: true });
+  assert.equal(resized.width, 30);
+  assert.equal(resized.height, 15);
+  const center = mapPoint(resized.transform, { x: 15, y: 7.5 });
+  const original = mapPoint(shape.transform, { x: 10, y: 5 });
+  near(center.x, original.x); near(center.y, original.y);
+  const limited = resizeElement(shape, "e", { x: -1000, y: 0 }, { proportional: true });
+  assert.equal(limited.height, 1);
+  assert.equal(limited.width, 2);
+});
+
 test("affine composition is parent-world multiplied by local and inverse maps round-trip", () => {
   const parent = [1, 0.25, 0, 1, 100, 200];
   const local = [0, 1.5, -2, 0, 9, 4];

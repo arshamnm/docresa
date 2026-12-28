@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from "react";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
-import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, translateMatrix, type Affine, type Guide, type Point, type ResizeHandle } from "./geometry";
+import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, translateMatrix, type Affine, type Guide, type Point, type ResizeHandle, type ResizeModifiers } from "./geometry";
 import styles from "./editor.module.css";
 
 export type CanvasBox = { left: number; top: number; width: number; height: number; frameWidth: number; frameHeight: number };
 type GuideDrag = { index: number | null; axis: "x" | "y"; pointerId: number };
-type ResizeDrag = { element: Element; handle: ResizeHandle; start: Point; inverse: NonNullable<ReturnType<typeof invert>>; pointerId: number };
+type ResizeDrag = { element: Element; handle: ResizeHandle; start: Point; last: Point; inverse: NonNullable<ReturnType<typeof invert>>; pointerId: number };
 
 function ticks(origin: number, scale: number, extent: number) {
   if (!Number.isFinite(scale) || scale <= 0) return [];
@@ -107,15 +107,19 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     if (!selected || !inverse || !point || selected.locked) return;
     event.preventDefault(); event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
-    resizeDrag.current = { element: selected, handle, start: mapPoint(inverse, point), inverse, pointerId: event.pointerId };
+    const start = mapPoint(inverse, point);
+    resizeDrag.current = { element: selected, handle, start, last: start, inverse, pointerId: event.pointerId };
     previewElement.current = selected;
   }
   function moveResize(event: PointerEvent<HTMLButtonElement>) {
     const drag = resizeDrag.current;
     const point = documentPoint(event);
     if (!drag || drag.pointerId !== event.pointerId || !point) return;
-    const local = mapPoint(drag.inverse, point);
-    const next = resizeElement(drag.element, drag.handle, { x: local.x - drag.start.x, y: local.y - drag.start.y });
+    drag.last = mapPoint(drag.inverse, point);
+    updateResize(drag, { fromCenter: event.altKey, proportional: event.shiftKey });
+  }
+  function updateResize(drag: ResizeDrag, modifiers: ResizeModifiers) {
+    const next = resizeElement(drag.element, drag.handle, { x: drag.last.x - drag.start.x, y: drag.last.y - drag.start.y }, modifiers);
     previewElement.current = next; setResizePreview(next);
     const target = svg()?.querySelector<SVGElement>(`[data-element-id="${CSS.escape(next.id)}"]`);
     if (target) {
@@ -123,9 +127,24 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
       target.setAttribute("transform", `matrix(${scaled.join(" ")})`);
     }
   }
+  useEffect(() => {
+    function updateModifiers(event: KeyboardEvent) {
+      const drag = resizeDrag.current;
+      if (!drag || (event.key !== "Alt" && event.key !== "Shift")) return;
+      if (event.key === "Alt" && event.type === "keydown") event.preventDefault();
+      updateResize(drag, { fromCenter: event.altKey, proportional: event.shiftKey });
+    }
+    window.addEventListener("keydown", updateModifiers);
+    window.addEventListener("keyup", updateModifiers);
+    return () => {
+      window.removeEventListener("keydown", updateModifiers);
+      window.removeEventListener("keyup", updateModifiers);
+    };
+  });
   function endResize(event: PointerEvent<HTMLButtonElement>, cancel = false) {
     const drag = resizeDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!cancel) moveResize(event);
     const next = previewElement.current;
     const target = svg()?.querySelector<SVGElement>(`[data-element-id="${CSS.escape(drag.element.id)}"]`);
     target?.setAttribute("transform", `matrix(${drag.element.transform.join(" ")})`);
@@ -171,7 +190,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
           if (!delta || !selected) return;
           event.preventDefault(); event.stopPropagation();
           const amount = event.shiftKey ? 10 : 1;
-          onResize(selected.id, resizeElement(selected, handle, { x: delta.x * amount, y: delta.y * amount }));
+          onResize(selected.id, resizeElement(selected, handle, { x: delta.x * amount, y: delta.y * amount }, { fromCenter: event.altKey, proportional: event.shiftKey }));
         }} />;
     })}
   </>;

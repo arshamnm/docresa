@@ -47,7 +47,6 @@ export function RichTextEditor({ text, variables, onChange, label }: {
     signature.current = next;
     selection.current = null;
   // The signature preserves the caret while the parent receives edits.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text.segments]);
   useLayoutEffect(() => {
     editor.current?.querySelectorAll<HTMLElement>("[data-variable-token]").forEach(node => {
@@ -55,7 +54,6 @@ export function RichTextEditor({ text, variables, onChange, label }: {
       if (segment) decorate(node, segment);
     });
   // Update variable labels when the variable definitions change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variables]);
   useLayoutEffect(() => {
     if (editingToken !== null && !dialog.current?.open) dialog.current?.showModal();

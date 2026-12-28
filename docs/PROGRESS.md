@@ -3,7 +3,7 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0028](tracking/sessions/S0028.md)
+- Last session: [S0029](tracking/sessions/S0029.md)
 
 ## Current reality
 
@@ -12,6 +12,8 @@ Four further editor cards were handled individually under H02. [S0026](tracking/
 [S0027](tracking/sessions/S0027.md) keeps variable popup styles out of the text editor token appearance. Focused tests and typecheck passed.
 
 [S0028](tracking/sessions/S0028.md) adds the rectangle radius control. Web typecheck passed.
+
+[S0029](tracking/sessions/S0029.md) adds centered and proportional resize modifiers. Geometry tests, typecheck and lint passed.
 
 The 14 editor modification cards were implemented in separate commits under H02. [S0025](tracking/sessions/S0025.md) records the changes and static checks. The broader interactive review remains open.
 
