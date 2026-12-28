@@ -973,6 +973,9 @@
           "$ref": "#/$defs/line"
         },
         {
+          "$ref": "#/$defs/spline"
+        },
+        {
           "$ref": "#/$defs/group"
         },
         {
@@ -1093,6 +1096,150 @@
         "dashed",
         "dotted"
       ]
+    },
+    "splineCoordinate": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "splinePoint": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "y": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "in": {
+          "$ref": "#/$defs/splineCoordinate"
+        },
+        "out": {
+          "$ref": "#/$defs/splineCoordinate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "spline": {
+      "type": "object",
+      "required": [
+        "kind",
+        "id",
+        "name",
+        "visible",
+        "locked",
+        "opacity",
+        "width",
+        "height",
+        "transform",
+        "stroke",
+        "strokeWidth",
+        "points"
+      ],
+      "properties": {
+        "kind": {
+          "const": "spline"
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "width": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "transform": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number"
+          }
+        },
+        "stroke": {
+          "$ref": "#/$defs/color"
+        },
+        "strokeWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1000
+        },
+        "strokeStyle": {
+          "$ref": "#/$defs/strokeStyle"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/splinePoint"
+          }
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

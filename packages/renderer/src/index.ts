@@ -1,4 +1,5 @@
 import type { DocresaDocumentV1, Element as DocElement } from "../../document-schema/src/generated/document-v1.js";
+import { splinePath } from "./spline.ts";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
@@ -156,6 +157,13 @@ async function elementNode(
       line.setAttribute("x2", String(element.width)); line.setAttribute("y2", String(element.height));
       setStroke(line, element);
       group.append(line); return group;
+    }
+    case "spline": {
+      const path = svgElement("path");
+      path.setAttribute("d", splinePath(element));
+      path.setAttribute("fill", "none");
+      setStroke(path, element);
+      group.append(path); return group;
     }
     case "image":
       group.append(await imageNode(element.assetId, element.fit, element.width, element.height, options.assets));

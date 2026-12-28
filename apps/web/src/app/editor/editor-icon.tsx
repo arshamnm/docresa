@@ -10,6 +10,7 @@ const paths = {
   triangle: "M12 3 22 20H2z",
   ellipse: "M21 12a9 7 0 1 1-18 0 9 7 0 0 1 18 0z",
   line: "M5 19 19 5",
+  spline: "M3 18C8 18 7 6 13 6s4 11 8 8M2 17h2v2H2zM20 13h2v2h-2z",
   group: "M3 3h18v18H3zM7 7h6v6H7zM11 11h6v6h-6z",
   image: "M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01",
   minus: "M5 12h14",

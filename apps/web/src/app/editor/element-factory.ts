@@ -12,7 +12,7 @@ const shared = (id: string, name: string, width: number, height: number) => ({
   transform: identity(),
 });
 
-export function createElement(kind: "text" | "rectangle" | "ellipse" | "triangle" | "line" | "group", id = crypto.randomUUID()): Element {
+export function createElement(kind: "text" | "rectangle" | "ellipse" | "triangle" | "line" | "spline" | "group", id = crypto.randomUUID()): Element {
   switch (kind) {
     case "text":
       return {
@@ -37,6 +37,12 @@ export function createElement(kind: "text" | "rectangle" | "ellipse" | "triangle
       return { kind, ...shared(id, "مثلث", 120, 100), fill: "#dcefeb", stroke: "#16877b", strokeWidth: 2 };
     case "line":
       return { kind, ...shared(id, "خط", 120, 0.01), stroke: "#16877b", strokeWidth: 2 };
+    case "spline":
+      return { kind, ...shared(id, "منحنی", 160, 90), stroke: "#16877b", strokeWidth: 2, points: [
+        { x: 0, y: 1, out: { x: 0.25, y: 1 } },
+        { x: 0.5, y: 0.5, in: { x: 0.3, y: 0.5 }, out: { x: 0.7, y: 0.5 } },
+        { x: 1, y: 0, in: { x: 0.75, y: 0 } },
+      ] };
     case "group": {
       const child = createElement("rectangle");
       return {

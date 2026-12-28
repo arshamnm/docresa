@@ -213,6 +213,20 @@
   transform: translate(-50%, -50%);
   touch-action: none;
 }
+.splineControlLine { stroke: #68a7d0; stroke-width: 1; stroke-dasharray: 3 2; }
+.splinePoint, .splineControl, .splineAdd {
+  position: absolute;
+  z-index: 6;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid #258fca;
+  background: white;
+  touch-action: none;
+  cursor: move;
+}
+.splinePoint { width: 11px; height: 11px; border-radius: 2px; }
+.splineControl { width: 9px; height: 9px; border-radius: 50%; background: #cfeafb; }
+.splineAdd { width: 16px; height: 16px; border-radius: 50%; font-size: 12px; line-height: 12px; cursor: pointer; color: #17628b; }
 .canvasError { position: absolute; bottom: 8px; left: 32px; margin: 0; color: #ffd2c6; }
 .layers { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--ed-line); border-radius: 8px; }
 .layerRow, .variableRow { display: flex; align-items: center; gap: 3px; min-width: 0; }

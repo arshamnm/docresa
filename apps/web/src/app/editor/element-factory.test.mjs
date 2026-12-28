@@ -9,6 +9,8 @@ test("element factories produce schema and server-semantic valid v1 elements", (
     createElement("text"),
     createElement("rectangle"),
     createElement("ellipse"),
+    createElement("triangle"),
+    createElement("spline"),
     createElement("line"),
     createElement("group"),
     createAssetElement(assetId, "image"),

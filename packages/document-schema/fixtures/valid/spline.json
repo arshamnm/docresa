@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "page": { "width": 300, "height": 200, "unit": "px", "background": { "kind": "transparent" } },
+  "elements": [
+    { "kind": "spline", "id": "10000000-0000-4000-a000-000000000004", "name": "منحنی", "visible": true, "locked": false, "opacity": 1, "width": 160, "height": 90, "transform": [1, 0, 0, 1, 20, 20], "stroke": "#16877b", "strokeWidth": 2, "strokeStyle": "dotted", "points": [{ "x": 0, "y": 1, "out": { "x": 0.25, "y": 1 } }, { "x": 1, "y": 0, "in": { "x": 0.75, "y": 0 } }] }
+  ],
+  "variables": [],
+  "guides": []
+}

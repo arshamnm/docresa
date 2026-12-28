@@ -16,6 +16,8 @@ public sealed class DocumentV1FixtureTests
     [Theory]
     [InlineData("fa-mixed.json")]
     [InlineData("en-group.json")]
+    [InlineData("triangle.json")]
+    [InlineData("spline.json")]
     public void Accepts_bilingual_valid_fixture(string name)
     {
         var validator = CreateValidator();

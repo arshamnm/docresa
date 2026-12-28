@@ -7,7 +7,7 @@
 
 export type Color = string;
 export type Uuid = string;
-export type Element = Text | Image | Rectangle | Ellipse | Triangle | Line | Group | Svg;
+export type Element = Text | Image | Rectangle | Ellipse | Triangle | Line | Spline | Group | Svg;
 export type TextSegment =
   | {
       kind: "literal";
@@ -181,6 +181,39 @@ export interface Line {
   stroke: Color;
   strokeWidth: number;
   strokeStyle?: StrokeStyle;
+}
+export interface Spline {
+  kind: "spline";
+  id: Uuid;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number;
+  width: number;
+  height: number;
+  /**
+   * @minItems 6
+   * @maxItems 6
+   */
+  transform: [number, number, number, number, number, number];
+  stroke: Color;
+  strokeWidth: number;
+  strokeStyle?: StrokeStyle;
+  /**
+   * @minItems 2
+   * @maxItems 100
+   */
+  points: [SplinePoint, SplinePoint, ...SplinePoint[]];
+}
+export interface SplinePoint {
+  x: number;
+  y: number;
+  in?: SplineCoordinate;
+  out?: SplineCoordinate;
+}
+export interface SplineCoordinate {
+  x: number;
+  y: number;
 }
 export interface Group {
   kind: "group";

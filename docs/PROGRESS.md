@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0029](tracking/sessions/S0029.md)
+- Last session: [S0030](tracking/sessions/S0030.md)
 
 ## Current reality
+
+Four editor cards covering page clipping, triangles, borders and splines were handled individually. [S0030](tracking/sessions/S0030.md) records the checks. The broader H02 review remains open.
 
 Four further editor cards were handled individually under H02. [S0026](tracking/sessions/S0026.md) records the SVG, layer and text editor corrections and focused checks. Interactive review remains open.
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { createManipulationAdapter, handlePoint, invert, mapPoint, multiply, resizeElement, resizeHandles, translateMatrix, type Affine, type Guide, type Point, type ResizeHandle, type ResizeModifiers } from "./geometry";
 import styles from "./editor.module.css";
+import { SplineControls } from "./spline-controls";
 
 export type CanvasBox = { left: number; top: number; width: number; height: number; frameWidth: number; frameHeight: number };
 type GuideDrag = { index: number | null; axis: "x" | "y"; pointerId: number };
@@ -179,6 +180,9 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
       <div key={index} className={`${styles.guideHit} ${guide.axis === "x" ? styles.guideX : styles.guideY}`} style={{ ...guideStyle(guide), opacity: guidePreview?.index === index ? 0 : 1 }} {...guideEvents(guide.axis, index)} title="جابجایی راهنما" />)}
     {guidePreview && <div className={`${styles.guideHit} ${guidePreview.axis === "x" ? styles.guideX : styles.guideY} ${styles.guidePreview}`} style={guideStyle(guidePreview)} />}
     {outlines.length > 0 && <svg className={styles.selectionOutline} width="100%" height="100%" aria-hidden="true">{outlines.map(outline => <polygon key={outline.id} points={outline.points} />)}</svg>}
+    {selected?.kind === "spline" && parent && !selected.locked && !resizePreview &&
+      <SplineControls key={selected.id} spline={selected} parent={parent} host={host}
+        box={{ left: box.left, top: box.top, scaleX, scaleY }} onChange={onResize} />}
     {shown && shownWorld && !shown.locked && resizeHandles.map(handle => {
       const point = screen(mapPoint(shownWorld, handlePoint(handle, shown.width, shown.height)));
       return <button key={handle} type="button" className={styles.resizeHandle} data-handle={handle} aria-label={`تغییر اندازه ${handle}`}
