@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "./validated-form";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,7 +75,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
         const result = await post("/auth/login", { email: formEmail, password, returnTo });
         router.replace(safeDestination(result.returnTo ?? returnTo));
       } else if (mode === "signup") {
-        if (password !== data.get("confirmPassword")) throw new Error("تکرار گذرواژه یکسان نیست.");
+        if (password !== data.get("confirmPassword")) {
+          const confirmation = event.currentTarget.elements.namedItem("confirmPassword") as HTMLInputElement;
+          confirmation.setCustomValidity("تکرار گذرواژه یکسان نیست.");
+          event.currentTarget.reportValidity();
+          return;
+        }
         const result = await post("/auth/register", { email: formEmail, password, displayName: String(data.get("displayName") ?? "").trim() || null, returnTo });
         if (result.confirmationRequired) setNotice("اگر بتوانیم حساب را ایجاد کنیم، راهنمای تأیید به ایمیل شما فرستاده می‌شود. پس از تأیید می‌توانید وارد شوید.");
         else router.replace(safeDestination(result.returnTo ?? returnTo));
@@ -82,7 +88,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
         await post("/auth/password/forgot", { email: formEmail });
         setNotice("اگر حسابی با این نشانی وجود داشته باشد، راهنمای بازیابی ارسال می‌شود.");
       } else if (mode === "reset") {
-        if (password !== data.get("confirmPassword")) throw new Error("تکرار گذرواژه یکسان نیست.");
+        if (password !== data.get("confirmPassword")) {
+          const confirmation = event.currentTarget.elements.namedItem("confirmPassword") as HTMLInputElement;
+          confirmation.setCustomValidity("تکرار گذرواژه یکسان نیست.");
+          event.currentTarget.reportValidity();
+          return;
+        }
         await post("/auth/password/reset", { email: formEmail, token, newPassword: password });
         setNotice("گذرواژه تغییر کرد. اکنون می‌توانید وارد شوید.");
       } else {
@@ -106,15 +117,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
     {!authChecked && <p className="muted" role="status">در حال بررسی نشست…</p>}
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     {disabled && <Notice>این امکان در پیکربندی فعلی فعال نیست. برای ادامه با مسیر ورود اقدام کنید.</Notice>}
-    {mode === "confirm" && (!email || !token) && <><Notice error>پیوند تأیید ناقص یا نامعتبر است. برای دریافت راهنمای تازه، نشانی ایمیل را وارد کنید.</Notice><form className="stack-form" onSubmit={event => { event.preventDefault(); void resendConfirmation(); }}><label>ایمیل<input type="email" required maxLength={320} value={email} onChange={event => setEmail(event.target.value)} /></label><PrimaryButton disabled={resendBusy}>{resendBusy ? "در حال ارسال…" : "ارسال راهنمای تازه"}</PrimaryButton></form></>}
-    {authChecked && !disabled && (mode !== "confirm" || (email && token)) && <form className="stack-form" onSubmit={submit}>
+    {mode === "confirm" && (!email || !token) && <><Notice error>پیوند تأیید ناقص یا نامعتبر است. برای دریافت راهنمای تازه، نشانی ایمیل را وارد کنید.</Notice><ValidatedForm className="stack-form" onSubmit={event => { event.preventDefault(); void resendConfirmation(); }}><label>ایمیل<input type="email" required maxLength={320} value={email} onChange={event => setEmail(event.target.value)} /></label><PrimaryButton disabled={resendBusy}>{resendBusy ? "در حال ارسال…" : "ارسال راهنمای تازه"}</PrimaryButton></ValidatedForm></>}
+    {authChecked && !disabled && (mode !== "confirm" || (email && token)) && <ValidatedForm className="stack-form" onSubmit={submit}>
       {mode === "signup" && <label>نام نمایشی <input name="displayName" maxLength={100} autoComplete="name" /></label>}
       {mode !== "reset" && mode !== "confirm" && <label>ایمیل <input name="email" type="email" required maxLength={320} autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>}
       {(mode === "reset" || mode === "confirm") && <label>ایمیل <input name="email" type="email" required value={email} onChange={event => setEmail(event.target.value)} /></label>}
       {(mode === "login" || mode === "signup" || mode === "reset") && <label>{mode === "reset" ? "گذرواژهٔ تازه" : "گذرواژه"}<input name="password" type="password" required minLength={12} maxLength={128} autoComplete={mode === "login" ? "current-password" : "new-password"} /><small>گذرواژه باید دست‌کم ۱۲ نویسه داشته باشد.</small></label>}
       {(mode === "signup" || mode === "reset") && <label>تکرار گذرواژه<input name="confirmPassword" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>}
       <PrimaryButton disabled={busy}>{busy ? "در حال انجام…" : ({ login: "ورود", signup: "ساخت حساب", forgot: "ارسال راهنما", reset: "تغییر گذرواژه", confirm: "تأیید ایمیل" } as const)[mode]}</PrimaryButton>
-    </form>}
+    </ValidatedForm>}
     {mode === "login" && <div className="auth-links">{capabilities.registrationEnabled && <Link href={`/signup?returnTo=${encodeURIComponent(returnTo)}`}>ساخت حساب</Link>}{capabilities.recoveryEnabled && <Link href="/forgot-password">فراموشی گذرواژه</Link>}</div>}
     {mode === "signup" && <p className="form-foot">حساب دارید؟ <Link href={`/login?returnTo=${encodeURIComponent(returnTo)}`}>وارد شوید</Link></p>}
     {mode === "signup" && notice && email && <button className="text-button" type="button" disabled={resendBusy} onClick={() => void resendConfirmation()}>{resendBusy ? "در حال ارسال…" : "ارسال دوبارهٔ راهنمای تأیید"}</button>}

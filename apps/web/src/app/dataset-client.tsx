@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "./validated-form";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -44,15 +45,15 @@ export function DatasetListPage() {
   return <WorkspaceFrame active="datasets">
     <div className="workspace-heading"><Heading title="مجموعه‌داده‌های من" description="جدول‌های مستقل برای استفاده در چند طرح" /><div className="actions"><Link className="button" href="/workspace/datasets/new">درون‌ریزی و قالب‌ها</Link><Link className="button" href="/workspace">بازگشت به سندها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
-    <form className="dataset-create setup-card" onSubmit={create}>
+    <ValidatedForm className="dataset-create setup-card" onSubmit={create}>
       <label>نام مجموعه‌داده<input value={name} onChange={event => setName(event.target.value)} required maxLength={200} placeholder="مثلاً دریافت‌کنندگان گواهی" /></label>
       <button className="button primary" disabled={creating}>{creating ? "در حال ساخت…" : "ساخت مجموعه‌داده"}</button>
-    </form>
-    <form className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}>
+    </ValidatedForm>
+    <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}>
       <label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی مجموعه‌داده" placeholder="جست‌وجوی نام مجموعه‌داده" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <button className="button" type="submit">جست‌وجو</button>
       {appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}
-    </form>
+    </ValidatedForm>
     {loading && <p role="status" className="muted">در حال بارگیری…</p>}
     {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▦</span><h2>{appliedSearch ? "مجموعه‌داده‌ای با این نام پیدا نشد." : "هنوز مجموعه‌داده‌ای ندارید."}</h2><p>یک جدول بسازید و آن را در چند طرح به کار ببرید.</p></div>}
     {items.length > 0 && <div className="dataset-list" aria-label="مجموعه‌داده‌ها">{items.map(dataset => <article className="dataset-card" key={dataset.id}>

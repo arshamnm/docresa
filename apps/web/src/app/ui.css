@@ -60,6 +60,8 @@ button:disabled { cursor: wait; opacity: .65; }
 .stack-form input, .stack-form select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid #cbd8dd; border-radius: 6px; color: var(--ink); background: #fff; }
 .stack-form input[type="color"] { width: 64px; height: 42px; padding: 4px; }
 .stack-form small { font-size: 12px; font-weight: 400; }
+.field-error { display: block; color: var(--danger); font-size: 12px; font-weight: 500; line-height: 1.7; }
+[aria-invalid="true"] { border-color: var(--danger) !important; }
 .stack-form > .button { justify-self: start; min-width: 112px; margin-top: 3px; }
 .auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 17px; font-size: 13px; }
 .form-foot { margin: 18px 0 0; font-size: 13px; }

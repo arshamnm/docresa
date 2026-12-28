@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "./validated-form";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -135,13 +136,13 @@ export function DesignImportPage() {
 
   return <WorkspaceFrame><div className="workspace-heading"><Heading title="درون‌ریزی طرح" description="یک فایل را به سند تازه تبدیل کنید." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>
     {error && <Notice error>{error}</Notice>}
-    {!session && <form className={styles.form} onSubmit={event => void submit(event)}>
+    {!session && <ValidatedForm className={styles.form} onSubmit={event => void submit(event)}>
       <label className={styles.field}>فایل طرح<input type="file" accept=".psd,.ora,.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" disabled={busy} onChange={event => { const next = event.currentTarget.files?.[0] ?? null; setFile(next); if (next && !title) setTitle(next.name.replace(/\.[^.]+$/, "")); }} /></label>
       <label className={styles.field}>عنوان سند<input value={title} maxLength={200} onChange={event => setTitle(event.currentTarget.value)} required /></label>
       {busy && <div className={styles.progress} role="status"><span>بارگذاری فایل: {progress}٪</span><progress max={100} value={progress} /></div>}
       <div className="actions"><button className="button primary" type="submit" disabled={busy || !file}>{busy ? "در حال بارگذاری…" : "بارگذاری و ادامه"}</button></div>
       <p className="form-foot">فایل واردشده به‌صورت خصوصی ذخیره می‌شود و تا بررسی گزارش وارد سندی نخواهد شد.</p>
-    </form>}
+    </ValidatedForm>}
     {session && <section className={styles.session} aria-live="polite">
       <h2>وضعیت واردسازی</h2>
       <p>شناسه: <bdi>{session.id}</bdi></p>

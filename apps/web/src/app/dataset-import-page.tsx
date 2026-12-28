@@ -1,4 +1,5 @@
 "use client";
+import { ValidatedForm } from "./validated-form";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -153,11 +154,11 @@ export function DatasetImportPage() {
       <Link className="button" href="/workspace/datasets">بازگشت به مجموعه‌داده‌ها</Link></div>
     {error && <Notice error>{error}</Notice>}
     {!session && <>
-      <form className="setup-card stack-form" onSubmit={upload}>
+      <ValidatedForm className="setup-card stack-form" onSubmit={upload}>
         <label>فایل CSV یا XLSX<input type="file" accept=".csv,.xlsx" required onChange={event => setFile(event.target.files?.[0] ?? null)} /></label>
         <small>حداکثر ۱۰ مگابایت، ۵۰۰ ردیف و ۱۰۰ ستون. CSV باید UTF-8 باشد. فرمول و ماکرو پشتیبانی نمی‌شوند.</small>
         <button className="button primary" disabled={busy}>{busy ? "بارگذاری " + progress + "٪" : "بارگذاری و بررسی"}</button>
-      </form>
+      </ValidatedForm>
       <section className="setup-card stack-form dataset-template">
         <h2>دریافت قالب خالی</h2>
         <label>سند<select aria-label="سند قالب" value={templateId} onChange={event => setTemplateId(event.target.value)}>
@@ -168,7 +169,7 @@ export function DatasetImportPage() {
           <a className="button" key={format} href={"/api/v1/documents/" + templateId + "/data-template?format=" + format}>دریافت {format.toUpperCase()}</a>)}</div>}
       </section>
     </>}
-    {session && !table && <form className="setup-card stack-form" onSubmit={parse}>
+    {session && !table && <ValidatedForm className="setup-card stack-form" onSubmit={parse}>
       <p>فایل <bdi>{session.fileName}</bdi> بررسی شد.</p>
       {csv ? <label>جداکننده<select value={delimiter} onChange={event => setDelimiter(event.target.value)}>
         <option value=",">ویرگول</option><option value=";">نقطه‌ویرگول</option><option value={'\t'}>جداساز تب</option>
@@ -177,8 +178,8 @@ export function DatasetImportPage() {
       </select></label>}
       <div className="actions"><button className="button primary" disabled={busy}>نمایش پیش‌نمایش</button>
         <button type="button" className="button" disabled={busy} onClick={() => void run(cancel)}>لغو</button></div>
-    </form>}
-    {session && table && <form className="stack-form dataset-import-review" onSubmit={commit}>
+    </ValidatedForm>}
+    {session && table && <ValidatedForm className="stack-form dataset-import-review" onSubmit={commit}>
       <h2>پیش‌نمایش و اصلاح</h2>
       {session.report.entries.map((entry, i) => <Notice key={i} error={entry.severity === "error"}>
         {diagnostics[entry.code] ?? "داده‌های فایل را بررسی کنید."}{entry.fileRow ? " · ردیف " + entry.fileRow : ""}
@@ -201,6 +202,6 @@ export function DatasetImportPage() {
         <input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}
       <div className="actions"><button className="button primary" disabled={busy || uncorrectable || invalidHeaders || longCells || (session.report.entries.some(entry => entry.severity === "warning") && !acknowledged)}>ذخیرهٔ مجموعه‌داده</button>
         <button type="button" className="button" disabled={busy} onClick={() => void run(cancel)}>لغو</button></div>
-    </form>}
+    </ValidatedForm>}
   </WorkspaceFrame>;
 }
