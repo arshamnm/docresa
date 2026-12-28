@@ -279,3 +279,36 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   padding: 1rem;
   border-top: 1px solid var(--line);
 }
+
+.site-notices { align-items: center; flex-wrap: wrap; color: var(--muted); }
+.theme-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.theme-toggle button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; }
+.theme-toggle button:hover, .theme-toggle button[aria-pressed="true"] { color: var(--accent-dark); background: var(--soft); }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #202428;
+  --surface: #292e33;
+  --paper: #32383e;
+  --ink: #e1e6e9;
+  --muted: #a0abb3;
+  --line: #41484f;
+  --accent: #65c6ba;
+  --accent-dark: #91ded4;
+  --soft: #244742;
+  --danger: #f29d89;
+}
+:root[data-theme="dark"] :is(.side-nav, .document-row.table-head, .document-icon, .empty-state, .setup-card, .confirm-dialog, .dataset-card, .dataset-grid, .dataset-grid-head, .grid-column-head input, .dataset-grid-row:nth-child(even), .dataset-grid-row > input:focus, .generation-section) { background: var(--surface); }
+:root[data-theme="dark"] :is(.stack-form input, .stack-form select, .import-table-scroll input, .grid-column-head input, .dataset-grid-row > input) { color: var(--ink); }
+:root[data-theme="dark"] :is(.stack-form input, .stack-form select) { background: var(--paper); border-color: var(--line); }
+:root[data-theme="dark"] .stack-form label { color: var(--ink); }
+:root[data-theme="dark"] :is(.button:hover, .account-chip:hover) { background: var(--paper); border-color: var(--line); }
+:root[data-theme="dark"] .button.primary { color: #fff; background: #23796f; border-color: #359387; }
+:root[data-theme="dark"] .button.primary:hover { background: #296a63; }
+:root[data-theme="dark"] .button.danger { color: #fff; background: #963e2c; border-color: #963e2c; }
+:root[data-theme="dark"] :is(.side-nav, .dataset-grid-head, .dataset-grid-row, .dataset-grid-row > input, .generation-map-row, .generation-rows) { border-color: var(--line); }
+:root[data-theme="dark"] .dataset-conflict { background: #443b29; border-color: #79653c; }
+:root[data-theme="dark"] .save-indicator { color: #9bceae; }
+:root[data-theme="dark"] .save-indicator.pending { color: #e0bc77; }
+:root[data-theme="dark"] :is(.grid-column-head button, .grid-delete-row) { color: var(--danger); }
+:root[data-theme="dark"] :is(.grid-column-head button, .grid-delete-row):hover { background: #50352f; }

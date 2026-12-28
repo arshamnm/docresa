@@ -304,6 +304,28 @@
 .variableDialog h2 { margin: 0; font-size: 16px; }
 .variableDialog footer { display: flex; justify-content: flex-end; gap: 6px; }
 .dialogError { color: #ffb4a5; }
+:global(html[data-theme="light"]) .studio {
+  --ed-bg: #f1f5f6;
+  --ed-panel: #fff;
+  --ed-panel-raised: #f8fafb;
+  --ed-line: #dbe4e8;
+  --ed-text: #182b35;
+  --ed-muted: #526671;
+  --ed-accent: #17657a;
+  --ed-selected: #e5f1f4;
+  color-scheme: light;
+}
+:global(html[data-theme="light"]) .studioHeader { background: var(--ed-panel); }
+:global(html[data-theme="light"]) .studio :global(.button):hover,
+:global(html[data-theme="light"]) .iconButton:hover:not(:disabled) { background: var(--ed-selected); border-color: var(--ed-line); }
+:global(html[data-theme="light"]) .canvasFrame { background: #dce4e7; }
+:global(html[data-theme="light"]) .rulerCorner,
+:global(html[data-theme="light"]) .rulerHorizontal,
+:global(html[data-theme="light"]) .rulerVertical { color: var(--ed-muted); background: var(--ed-panel-raised); border-color: var(--ed-line); }
+:global(html[data-theme="light"]) .rulerHorizontal text,
+:global(html[data-theme="light"]) .rulerVertical text { fill: #526671; }
+:global(html[data-theme="light"]) .inlineVariable { color: var(--ed-text); background: var(--ed-selected); border-color: #9bb8c1; }
+:global(html[data-theme="light"]) :is(.titleError, .canvasError, .dialogError) { color: #a64630; }
 @media (max-width: 1000px) {
   .editorLayout { display: none; }
   .desktopNotice { display: block; padding: 16px; }
