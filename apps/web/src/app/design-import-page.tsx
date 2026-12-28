@@ -134,7 +134,7 @@ export function DesignImportPage() {
   const hasFlattened = warnings.some(entry => entry.result === "flattened");
   const readyToCommit = session?.state === "needs_review" && !blockers && warnings.every(entry => acknowledged.includes(entry.id)) && (!hasFlattened || acknowledgeFlattened);
 
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title="درون‌ریزی طرح" description="یک فایل را به سند تازه تبدیل کنید." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title="وارد کردن طرح" description="یک فایل را به سند تازه تبدیل کنید." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>
     {error && <Notice error>{error}</Notice>}
     {!session && <ValidatedForm className={styles.form} onSubmit={event => void submit(event)}>
       <label className={styles.field}>فایل طرح<input type="file" accept=".psd,.ora,.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" disabled={busy} onChange={event => { const next = event.currentTarget.files?.[0] ?? null; setFile(next); if (next && !title) setTitle(next.name.replace(/\.[^.]+$/, "")); }} /></label>

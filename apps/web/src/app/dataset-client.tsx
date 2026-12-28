@@ -43,7 +43,7 @@ export function DatasetListPage() {
   }
 
   return <WorkspaceFrame active="datasets">
-    <div className="workspace-heading"><Heading title="مجموعه‌داده‌های من" description="جدول‌های مستقل برای استفاده در چند طرح" /><div className="actions"><Link className="button" href="/workspace/datasets/new">درون‌ریزی و قالب‌ها</Link><Link className="button" href="/workspace">بازگشت به سندها</Link></div></div>
+    <div className="workspace-heading"><Heading title="مجموعه‌داده‌های من" description="جدول‌های مستقل برای استفاده در چند طرح" /><div className="actions"><Link className="button" href="/workspace/datasets/new">وارد کردن داده و قالب‌ها</Link><Link className="button" href="/workspace">بازگشت به سندها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
     <ValidatedForm className="dataset-create setup-card" onSubmit={create}>
       <label>نام مجموعه‌داده<input value={name} onChange={event => setName(event.target.value)} required maxLength={200} placeholder="مثلاً دریافت‌کنندگان گواهی" /></label>

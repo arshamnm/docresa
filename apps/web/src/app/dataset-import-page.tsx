@@ -150,7 +150,7 @@ export function DatasetImportPage() {
   }
 
   return <WorkspaceFrame active="datasets">
-    <div className="workspace-heading"><Heading title="درون‌ریزی مجموعه‌داده" description="فایل را بررسی و پیش از ذخیره، داده‌ها را اصلاح کنید." />
+    <div className="workspace-heading"><Heading title="وارد کردن مجموعه‌داده" description="فایل را بررسی و پیش از ذخیره، داده‌ها را اصلاح کنید." />
       <Link className="button" href="/workspace/datasets">بازگشت به مجموعه‌داده‌ها</Link></div>
     {error && <Notice error>{error}</Notice>}
     {!session && <>

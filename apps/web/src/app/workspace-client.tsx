@@ -88,7 +88,7 @@ export function WorkspacePage() {
   }
   const emptyMessage = useMemo(() => appliedSearch ? "سندی با این عنوان پیدا نشد." : "هنوز سندی ندارید. با ساخت یک سند خالی شروع کنید.", [appliedSearch]);
 
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title="سندهای من" description="طرح‌های ذخیره‌شده در فضای شخصی شما" /><div className="actions"><Link className="button" href="/workspace/imports/new">درون‌ریزی طرح</Link><Link className="button primary" href="/workspace/documents/new">＋ سند جدید</Link></div></div>
+  return <WorkspaceFrame><div className="workspace-heading"><Heading title="سندهای من" description="طرح‌های ذخیره‌شده در فضای شخصی شما" /><div className="actions"><Link className="button" href="/workspace/imports/new">وارد کردن طرح</Link><Link className="button primary" href="/workspace/documents/new">＋ سند جدید</Link></div></div>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}><label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی عنوان سند" placeholder="جست‌وجوی عنوان سند" value={search} onChange={event => setSearch(event.target.value)} /></label><button className="button" type="submit">جست‌وجو</button>{appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}</ValidatedForm>
     {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
