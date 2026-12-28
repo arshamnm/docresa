@@ -216,6 +216,10 @@
 .canvasError { position: absolute; bottom: 8px; left: 32px; margin: 0; color: #ffd2c6; }
 .layers { display: grid; gap: 10px; padding: 12px; margin-bottom: 12px; border: 1px solid var(--ed-line); border-radius: 8px; }
 .layerRow, .variableRow { display: flex; align-items: center; gap: 3px; min-width: 0; }
+.layerRow { cursor: grab; }
+.layerRow:active { cursor: grabbing; }
+.layerRow[data-drop="top"] { box-shadow: 0 -2px 0 var(--ed-accent); }
+.layerRow[data-drop="bottom"] { box-shadow: 0 2px 0 var(--ed-accent); }
 .layerSelect {
   flex: 1;
   min-width: 0;

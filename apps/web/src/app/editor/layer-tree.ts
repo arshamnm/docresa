@@ -200,3 +200,27 @@ export function reorderLayer(elements: readonly Element[], id: string, direction
   }
   return elements.map(element => element.kind === "group" ? { ...element, children: reorderLayer(element.children, id, direction) } : element);
 }
+
+export function moveLayerRelative(elements: readonly Element[], sourceId: string, targetId: string, placement: "before" | "after"): Element[] | null {
+  if (sourceId === targetId) return null;
+  const source = elements.findIndex(element => element.id === sourceId);
+  const target = elements.findIndex(element => element.id === targetId);
+  if (source >= 0 && target >= 0) {
+    const result = [...elements];
+    const [moved] = result.splice(source, 1);
+    const destination = result.findIndex(element => element.id === targetId);
+    result.splice(destination + (placement === "after" ? 1 : 0), 0, moved!);
+    return result;
+  }
+  for (let index = 0; index < elements.length; index++) {
+    const element = elements[index]!;
+    if (element.kind !== "group") continue;
+    const children = moveLayerRelative(element.children, sourceId, targetId, placement);
+    if (children) {
+      const result = [...elements];
+      result[index] = { ...element, children };
+      return result;
+    }
+  }
+  return null;
+}

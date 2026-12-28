@@ -15,7 +15,7 @@ import { EditorIcon, IconButton } from "./editor/editor-icon";
 import { ColorField } from "./editor/color-field";
 import { SliderField } from "./editor/slider-field";
 import { referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
-import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
+import { deleteElements, duplicateElementsInTree, findElement, groupElementsInTree, moveLayerRelative, reorderLayer, ungroupElementInTree, updateElementInTree, type DuplicateResult, type GroupResult, type LayerOperation } from "./editor/layer-tree";
 import { validateEditorDocument } from "./editor/editor-validation";
 import { editorShortcut, isEditableShortcutTarget } from "./editor/editor-shortcuts";
 import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation, translateMatrix, unionBounds, worldBounds, zoomAtPoint, type Alignment, type SnapTarget } from "./editor/geometry";
@@ -195,6 +195,8 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     if (!assetBusy && dialog.open) dialog.close();
   }, [assetBusy]);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
+  const [draggedLayerId, setDraggedLayerId] = useState<string | null>(null);
+  const [layerDrop, setLayerDrop] = useState<{ id: string; side: "top" | "bottom" } | null>(null);
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
   const [samplePreview, setSamplePreview] = useState(false);
@@ -659,7 +661,34 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
 
   function renderLayerRows(elements: Element[], depth = 0): ReactNode[] {
     return [...elements].reverse().flatMap(element => [
-      <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}>
+      <div className={editorStyles.layerRow} key={element.id} style={{ paddingInlineStart: `${depth * 14}px` }}
+        draggable data-drop={layerDrop?.id === element.id ? layerDrop.side : undefined}
+        onDragStart={event => {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", element.id);
+          setDraggedLayerId(element.id);
+        }}
+        onDragOver={event => {
+          if (!draggedLayerId || !moveLayerRelative(design!.elements, draggedLayerId, element.id, "before")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          const rect = event.currentTarget.getBoundingClientRect();
+          setLayerDrop({ id: element.id, side: event.clientY < rect.top + rect.height / 2 ? "top" : "bottom" });
+        }}
+        onDragLeave={event => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setLayerDrop(null);
+        }}
+        onDrop={event => {
+          if (!draggedLayerId) return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          const placement = event.clientY < rect.top + rect.height / 2 ? "after" : "before";
+          const next = moveLayerRelative(design!.elements, draggedLayerId, element.id, placement);
+          if (next) applyLayerTree(next);
+          setDraggedLayerId(null);
+          setLayerDrop(null);
+        }}
+        onDragEnd={() => { setDraggedLayerId(null); setLayerDrop(null); }}>
         {element.kind === "group" && <IconButton icon={expandedGroups.has(element.id) ? "down" : "chevron"}
           label={`${expandedGroups.has(element.id) ? "بستن" : "بازکردن"} ${element.name}`} aria-expanded={expandedGroups.has(element.id)}
           onClick={() => setExpandedGroups(previous => { const next = new Set(previous); if (next.has(element.id)) next.delete(element.id); else next.add(element.id); return next; })} />}

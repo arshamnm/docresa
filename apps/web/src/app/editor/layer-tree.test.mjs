@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deleteElements, duplicateSiblings, findElement, groupElementsInTree, reorderLayer, ungroupElementInTree, updateElementInTree } from "./layer-tree.ts";
+import { deleteElements, duplicateSiblings, findElement, groupElementsInTree, moveLayerRelative, reorderLayer, ungroupElementInTree, updateElementInTree } from "./layer-tree.ts";
 
 const rect = (id, transform = [1, 0, 0, 1, 0, 0], extra = {}) => ({
   kind: "rectangle", id, name: id, visible: true, locked: false, opacity: 1,
@@ -18,6 +18,16 @@ test("tree lookup, update, deletion and reorder reach nested layers", () => {
   assert.equal(findElement(renamed, "b")?.name, "Renamed");
   assert.deepEqual(reorderLayer(renamed, "a", 1)[0].children.map(item => item.id), ["b", "a"]);
   assert.deepEqual(deleteElements(renamed, new Set(["b"]))[0].children.map(item => item.id), ["a"]);
+});
+
+test("drag ordering moves siblings relative to the target without changing their group", () => {
+  const tree = [group("g", [rect("a"), rect("b"), rect("c")]), rect("outside")];
+  const moved = moveLayerRelative(tree, "a", "c", "after");
+  assert.deepEqual(moved[0].children.map(item => item.id), ["b", "c", "a"]);
+  assert.deepEqual(moveLayerRelative(moved, "a", "b", "before")[0].children.map(item => item.id), ["a", "b", "c"]);
+  assert.equal(moveLayerRelative(tree, "a", "outside", "before"), null);
+  assert.equal(moveLayerRelative(tree, "g", "a", "after"), null);
+  assert.deepEqual(tree[0].children.map(item => item.id), ["a", "b", "c"]);
 });
 
 test("group inserts at highest selected paint position and preserves world matrices", () => {
