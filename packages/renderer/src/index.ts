@@ -203,6 +203,7 @@ export async function renderDocument(
   root.setAttribute("xmlns", SVG_NS);
   root.setAttribute("width", String(widthPx)); root.setAttribute("height", String(heightPx));
   root.setAttribute("viewBox", `0 0 ${widthPx} ${heightPx}`);
+  root.setAttribute("overflow", "hidden");
   root.setAttribute("role", "img"); root.setAttribute("aria-label", "Document preview");
   const background = svgElement("rect");
   background.setAttribute("x", "0"); background.setAttribute("y", "0");
