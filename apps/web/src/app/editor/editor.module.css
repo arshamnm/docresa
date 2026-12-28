@@ -258,6 +258,14 @@
   box-shadow: 0 16px 48px #0006;
 }
 .variableDialog::backdrop { background: #1119; }
+.richText { min-height: 76px; max-height: 220px; overflow: auto; padding: 8px; border: 1px solid var(--ed-line); border-radius: 5px; background: var(--ed-bg); color: var(--ed-text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; }
+.richText:focus { outline: 2px solid var(--ed-accent); outline-offset: 2px; }
+.inlineVariable { display: inline-block; padding: 0 5px; margin: 0 2px; border: 1px solid #73948e; border-radius: 4px; cursor: pointer; line-height: 1.3; vertical-align: baseline; direction: ltr; unicode-bidi: isolate; }
+.inlineVariable:focus-visible { outline: 2px solid var(--ed-accent); }
+.textDialog { width: min(760px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow: auto; padding: 20px; color: var(--ed-text); background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 9px; }
+.textDialog::backdrop { background: #1119; }
+.textDialog .richText { min-height: 220px; max-height: 55vh; margin-block: 12px; }
+.textDialog footer { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .assetDialog { color: var(--ed-text); background: var(--ed-panel); border: 1px solid var(--ed-line); border-radius: 8px; padding: 20px 28px; }
 .assetDialog::backdrop { background: #111a; }
 .assetDialog div { display: flex; align-items: center; gap: 12px; }

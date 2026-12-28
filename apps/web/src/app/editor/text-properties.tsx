@@ -1,79 +1,31 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
-import type { Text } from "../../../../../packages/document-schema/src/generated/document-v1";
-import type { Variable } from "../../../../../packages/document-schema/src/generated/document-v1";
-import { expandSelectionOverTokens, parseTextProjection, projectTextSegments } from "./text-editing";
-import { insertVariableAt } from "./variable-editing";
+import type { Text, TextSegment, Variable } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { ColorField } from "./color-field";
+import { RichTextEditor } from "./rich-text-editor";
+import { IconButton } from "./editor-icon";
 import styles from "./editor.module.css";
 
 const curatedFonts = fontManifest.fonts.filter(font => font.id === "vazirmatn" || font.id === "noto-sans");
 
 export function TextProperties({ text, variables, update }: { text: Text; variables: Variable[]; update: (next: Text) => void }) {
-  const projection = useMemo(() => projectTextSegments(text.segments), [text.segments]);
-  const [draft, setDraft] = useState(projection.value);
-  const composing = useRef(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  const pendingCaret = useRef<number | null>(null);
-
-  useEffect(() => setDraft(projection.value), [projection.value]);
-  useLayoutEffect(() => {
-    if (pendingCaret.current === null) return;
-    const caret = pendingCaret.current;
-    pendingCaret.current = null;
-    textarea.current?.setSelectionRange(caret, caret);
-  }, [draft]);
-  function commit(value = textarea.current?.value ?? draft) {
-    if (composing.current) return;
-    update({ ...text, segments: parseTextProjection(value, projection.tokens) });
-  }
-  function change(value: string) {
-    setDraft(value);
-  }
-  function insertVariable(variableId: string) {
-    const input = textarea.current;
-    if (!input) return;
-    const inserted = insertVariableAt(parseTextProjection(draft, projection.tokens), input.selectionStart, input.selectionEnd, variableId);
-    const nextProjection = projectTextSegments(inserted.segments);
-    pendingCaret.current = Math.min(inserted.caret, nextProjection.value.length);
-    setDraft(nextProjection.value);
-    update({ ...text, segments: inserted.segments });
-    input.focus();
-  }
-
+  const [modalSegments, setModalSegments] = useState<TextSegment[] | null>(null);
+  const modal = useRef<HTMLDialogElement>(null);
+  const open = modalSegments !== null;
+  useEffect(() => { if (open && !modal.current?.open) modal.current?.showModal(); }, [open]);
+  function close() { modal.current?.close(); setModalSegments(null); }
   return <>
-    <label className={styles.propertyField}>متن<textarea ref={textarea} aria-label="متن" value={draft} rows={3}
-      onChange={event => change(event.currentTarget.value)}
-      onCompositionStart={() => { composing.current = true; }}
-      onCompositionEnd={event => { composing.current = false; const value = event.currentTarget.value; setDraft(value); commit(value); }}
-      onBlur={() => commit()}
-      onPaste={event => {
-        const input = event.currentTarget;
-        const range = expandSelectionOverTokens(input.selectionStart, input.selectionEnd, projection.tokens);
-        if (range.start !== input.selectionStart || range.end !== input.selectionEnd) input.setSelectionRange(range.start, range.end);
-      }}
-      onKeyDown={event => {
-        if (composing.current || event.nativeEvent.isComposing) return;
-        if (event.key.length !== 1 && event.key !== "Backspace" && event.key !== "Delete" && event.key !== "Enter") return;
-        const input = event.currentTarget;
-        const range = expandSelectionOverTokens(input.selectionStart, input.selectionEnd, projection.tokens);
-        if (range.start !== input.selectionStart || range.end !== input.selectionEnd) {
-          input.setSelectionRange(range.start, range.end);
-        }
-        if (range.start === range.end || (event.key !== "Backspace" && event.key !== "Delete")) return;
-        event.preventDefault();
-        const value = `${draft.slice(0, range.start)}${draft.slice(range.end)}`;
-        setDraft(value);
-        commit(value);
-        requestAnimationFrame(() => { input.setSelectionRange(range.start, range.start); });
-      }} />
-    </label>
-    {variables.length > 0 && <div className={styles.layerActions} aria-label="افزودن متغیر به متن">
-      {variables.map(variable => <button className="button" type="button" key={variable.id} onMouseDown={event => event.preventDefault()} onClick={() => insertVariable(variable.id)}>＋ {variable.label}</button>)}
-    </div>}
-    {projection.tokens.length > 0 && <p className="muted">متغیرها به‌شکل نشانهٔ ⟦شناسه⟧ نمایش داده می‌شوند و ویرایش یا حذف آن‌ها یکپارچه است.</p>}
+    <div className={styles.layerRow}><span className={styles.variableName}>متن</span>
+      <IconButton icon="fit" label="بازکردن ویرایشگر بزرگ متن" onClick={() => setModalSegments(text.segments)} />
+    </div>
+    <RichTextEditor text={text} variables={variables} label="متن" onChange={segments => update({ ...text, segments })} />
+    {modalSegments && <dialog ref={modal} className={styles.textDialog} onCancel={event => { event.preventDefault(); close(); }}>
+      <h2>ویرایش متن</h2>
+      <RichTextEditor text={{ ...text, segments: modalSegments }} variables={variables} label="متن در پنجرهٔ ویرایش" onChange={setModalSegments} />
+      <footer><button className="button" type="button" onClick={close}>انصراف</button><button className="button primary" type="button" onClick={() => { update({ ...text, segments: modalSegments }); close(); }}>ذخیره</button></footer>
+    </dialog>}
     <div className={styles.propertyGrid}>
       <label className={styles.propertyField}>قلم سند<select aria-label="قلم سند" value={text.fontId} onChange={event => update({ ...text, fontId: event.currentTarget.value })}>
         {curatedFonts.map(font => <option key={font.id} value={font.id}>{font.family}</option>)}

@@ -7,7 +7,7 @@
 
 ## Current reality
 
-Editor modification cards are being handled individually under H02. See [S0025](tracking/sessions/S0025.md).
+The 14 editor modification cards were implemented in separate commits under H02. [S0025](tracking/sessions/S0025.md) records the changes and static checks. The broader interactive review remains open.
 
 The editor workspace redesign and direct-manipulation controls passed focused browser and workspace checks in [S0024](tracking/sessions/S0024.md). H02 remains in progress for the broader review.
 

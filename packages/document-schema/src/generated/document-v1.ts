@@ -16,6 +16,11 @@ export type TextSegment =
   | {
       kind: "variable";
       variableId: Uuid;
+      style?: {
+        color?: Color;
+        fontSize?: number;
+        fontWeight?: 400 | 700;
+      };
     };
 
 export interface DocresaDocumentV1 {

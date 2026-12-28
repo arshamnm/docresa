@@ -173,7 +173,17 @@ async function elementNode(
       block.style.whiteSpace = element.wrap === "none" ? "pre" : "pre-wrap";
       block.style.overflowWrap = element.wrap === "none" ? "normal" : "anywhere";
       block.style.unicodeBidi = "plaintext";
-      block.textContent = content;
+      for (const segment of element.segments) {
+        if (segment.kind === "literal") { block.append(document.createTextNode(segment.text)); continue; }
+        const value = values[segment.variableId] ?? "";
+        if (!segment.style) { block.append(document.createTextNode(value)); continue; }
+        const span = xhtmlElement("span");
+        span.textContent = value;
+        if (segment.style.color) span.style.color = segment.style.color;
+        if (segment.style.fontSize) span.style.fontSize = `${segment.style.fontSize}px`;
+        if (segment.style.fontWeight) span.style.fontWeight = String(segment.style.fontWeight);
+        block.append(span);
+      }
       foreign.append(block); group.append(foreign); return group;
     }
   }

@@ -153,6 +153,18 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `apps/web/src/app/editor/`, `apps/web/src/app/workspace-client.tsx`, `apps/web/src/app/ui.css`.
 - Verification: [S0024-C01](tracking/sessions/S0024.md#s0024-c01) and [S0024-C02](tracking/sessions/S0024.md#s0024-c02).
 
+## DEC-0013 — Store styles on individual variable occurrences
+
+- Date: 2026-12-28
+- Status: active
+- Source: Editor Modifications text editor card in [S0025](tracking/sessions/S0025.md).
+- Problem: A variable can appear more than once in a text field with different formatting.
+- Decision: Add optional color, font size and weight to each variable segment in the v1 document schema. Render these properties in the shared renderer and expose them in the editor.
+- Reason: Each occurrence can inherit the surrounding text style or carry its own values while retaining the same variable binding.
+- Consequences: Existing segments remain valid. Deploy the API, web and renderer together so every reader accepts the optional properties.
+- Affected files: `packages/document-schema/v1/document.schema.json`, generated types, `packages/renderer/src/index.ts`, `apps/web/src/app/editor/rich-text-editor.tsx`.
+- Verification: TypeScript checks recorded in [S0025-C14](tracking/sessions/S0025.md#s0025-c14). Browser interaction review remains part of H02.
+
 Append `## DEC-0002 — Title` using the next unused ID. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

@@ -216,6 +216,15 @@
             },
             "variableId": {
               "$ref": "#/$defs/uuid"
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "color": { "$ref": "#/$defs/color" },
+                "fontSize": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+                "fontWeight": { "enum": [400, 700] }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
