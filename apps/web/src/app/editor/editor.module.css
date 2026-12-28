@@ -73,7 +73,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) 304px;
+  grid-template-columns: 260px minmax(0, 1fr) 304px;
   overflow: hidden;
 }
 .editorMain, .inspector, .layerPanel { min-width: 0; min-height: 0; }
