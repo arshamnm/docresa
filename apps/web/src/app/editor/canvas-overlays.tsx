@@ -55,7 +55,12 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     const drag = guideDrag.current;
     const point = documentPoint(event);
     if (!drag || drag.pointerId !== event.pointerId || !point) return;
-    setGuidePreview({ index: drag.index, axis: drag.axis, position: drag.axis === "x" ? point.x : point.y });
+    setGuidePreview({ index: drag.index, axis: drag.axis, position: guidePosition(point, drag.axis, event.altKey) });
+  }
+  function guidePosition(point: Point, axis: "x" | "y", free: boolean) {
+    const center = (axis === "x" ? pageWidth : pageHeight) / 2;
+    const scale = axis === "x" ? box.width / pageWidth : box.height / pageHeight;
+    return !free && Math.abs(point[axis] - center) * scale <= 6 ? center : point[axis];
   }
   function endGuide(event: PointerEvent<HTMLElement>, cancel = false) {
     const drag = guideDrag.current;
@@ -64,7 +69,7 @@ export function CanvasOverlays({ box, host, pageWidth, pageHeight, elements, sel
     guideDrag.current = null; setGuidePreview(null);
     if (!cancel && point) {
       const inside = point.x >= 0 && point.x <= pageWidth && point.y >= 0 && point.y <= pageHeight;
-      if (inside) onGuide(drag.index, drag.axis, drag.axis === "x" ? point.x : point.y);
+      if (inside) onGuide(drag.index, drag.axis, guidePosition(point, drag.axis, event.altKey));
       else if (drag.index !== null) onGuide(drag.index, drag.axis, null);
     }
   }
