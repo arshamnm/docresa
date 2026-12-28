@@ -284,6 +284,11 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .theme-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .theme-toggle button { display: grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 5px; color: var(--muted); background: transparent; cursor: pointer; }
 .theme-toggle button:hover, .theme-toggle button[aria-pressed="true"] { color: var(--accent-dark); background: var(--soft); }
+.toast-stack { position: fixed; z-index: 1000; inset-block-start: 18px; inset-inline-end: 18px; display: grid; gap: 8px; width: min(420px, calc(100vw - 36px)); pointer-events: none; }
+.toast { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: 8px; color: var(--ink); background: var(--surface); box-shadow: 0 6px 24px #142e3b26; line-height: 1.75; pointer-events: auto; }
+.toast > div { flex: 1; overflow-wrap: anywhere; }
+.toast-error { border-inline-start-color: var(--danger); }
+.toast button { border: 0; border-radius: 4px; color: var(--muted); background: transparent; font-size: 20px; line-height: 1; cursor: pointer; }
 
 :root[data-theme="dark"] {
   color-scheme: dark;

@@ -181,11 +181,11 @@ export function DatasetImportPage() {
     </ValidatedForm>}
     {session && table && <ValidatedForm className="stack-form dataset-import-review" onSubmit={commit}>
       <h2>پیش‌نمایش و اصلاح</h2>
-      {session.report.entries.map((entry, i) => <Notice key={i} error={entry.severity === "error"}>
+      {session.report.entries.map((entry, i) => <Notice key={i} inline error={entry.severity === "error"}>
         {diagnostics[entry.code] ?? "داده‌های فایل را بررسی کنید."}{entry.fileRow ? " · ردیف " + entry.fileRow : ""}
       </Notice>)}
-      {uncorrectable && <Notice error>فایل منبع را اصلاح و دوباره بارگذاری کنید. برخی ردیف‌ها کامل خوانده نشدند.</Notice>}
-      {(invalidHeaders || longCells) && <Notice error>نام ستون‌ها باید یکتا و غیرخالی باشد و هر خانه حداکثر ۱۰۰۰ نویسه داشته باشد.</Notice>}
+      {uncorrectable && <Notice inline error>فایل منبع را اصلاح و دوباره بارگذاری کنید. برخی ردیف‌ها کامل خوانده نشدند.</Notice>}
+      {(invalidHeaders || longCells) && <Notice inline error>نام ستون‌ها باید یکتا و غیرخالی باشد و هر خانه حداکثر ۱۰۰۰ نویسه داشته باشد.</Notice>}
       <div className="import-table-scroll"><table><thead><tr><th>ردیف</th>{table.columns.map((column, i) =>
         <th key={column.id}><input aria-label={"سرستون " + (i + 1)} value={column.header} onChange={event => updateHeader(i, event.target.value)} /></th>)}</tr></thead>
         <tbody>{table.rows.slice(page * pageSize, (page + 1) * pageSize).map((row, i) => <tr key={i}>

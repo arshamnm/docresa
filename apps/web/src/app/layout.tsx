@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./ui.css";
 import { ThemeToggle } from "./theme-toggle";
+import { ToastProvider } from "./toasts";
 
 export const metadata: Metadata = {
   title: "داک‌رسا",
@@ -14,7 +15,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var p=localStorage.getItem("docresa-theme");document.documentElement.dataset.theme=p==="light"||p==="dark"?p:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}catch(e){}})();` }} />
       </head>
       <body>
-        {children}
+        <ToastProvider>{children}</ToastProvider>
         <footer className="site-notices" dir="rtl">
           <a href="/privacy">حریم خصوصی</a>
           <a href="/acceptable-use">استفاده مجاز</a>

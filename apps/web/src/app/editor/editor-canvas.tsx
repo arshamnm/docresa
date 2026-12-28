@@ -8,6 +8,7 @@ import type { Element } from "../../../../../packages/document-schema/src/genera
 import { CanvasOverlays, type CanvasBox } from "./canvas-overlays";
 import { constrainMovement, createManipulationAdapter, movementAxis, translateMatrix, zoomAtPoint, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
+import { Notice } from "../components";
 
 type FontEntry = { id: string; codePointRanges: [number, number][] };
 const fonts = fontManifest.fonts as unknown as FontEntry[];
@@ -271,6 +272,6 @@ export function EditorCanvas({ design, values, selectedElementIds, activeTool, v
     <div ref={hostRef} className={styles.canvasHost} role="region" tabIndex={0} aria-label="بوم طراحی" aria-describedby="editor-shortcut-help" />
     {guideBox && <CanvasOverlays box={guideBox} host={hostRef} pageWidth={pageWidth} pageHeight={pageHeight}
       elements={design.elements} selectedIds={selectedElementIds} movePreview={movePreview} guides={guides} guidesVisible={guidesVisible} onGuide={onGuide} onResize={onResize} />}
-    {error && <p className={styles.canvasError} role="alert">{error}</p>}
+    {error && <Notice error>{error}</Notice>}
   </div>;
 }

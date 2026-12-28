@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type MouseEventHandler } from "react";
 import { csrfFetch } from "../api/csrf";
+import { ToastNotice } from "./toasts";
 
 export function Brand({ onClick }: { onClick?: MouseEventHandler<HTMLAnchorElement> }) {
   return <Link className="brand" href="/" onClick={onClick} aria-label="داک‌رسا، صفحهٔ آغاز"><Image src="/logo.svg" alt="" width={40} height={40} priority />داک‌رسا</Link>;
@@ -36,8 +37,9 @@ export function WorkspaceFrame({ children, active = "documents" }: { children: R
   return <main className="app-frame"><header className="app-top"><Brand /><div className="top-actions"><Link href="/workspace/account" className="account-chip"><span className="avatar">د</span><span>حساب کاربری</span></Link><button className="text-button" onClick={logout} disabled={busy}>{busy ? "در حال خروج…" : "خروج"}</button></div></header>{logoutError && <div className="shell-notice"><Notice error>{logoutError}</Notice></div>}<div className="workspace-layout"><nav className="side-nav" aria-label="بخش‌های فضای کار">{nav.map(([key, href, icon, label]) => <Link key={key} className={active === key ? "selected" : ""} href={href}><span aria-hidden="true">{icon}</span>{label}</Link>)}</nav><section className="workspace-main">{children}</section></div></main>;
 }
 
-export function Notice({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
-  return <div className={`notice${error ? " error" : ""}`} role={error ? "alert" : "status"}>{children}</div>;
+export function Notice({ children, error = false, inline = false }: { children: React.ReactNode; error?: boolean; inline?: boolean }) {
+  if (inline) return <div className={`notice${error ? " error" : ""}`}>{children}</div>;
+  return <ToastNotice error={error}>{children}</ToastNotice>;
 }
 
 export function Heading({ title, description }: { title: string; description?: string }) {

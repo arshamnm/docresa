@@ -327,10 +327,10 @@ export function GenerationSetupPage() {
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
           <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
-          {validation.diagnosticsTruncated && <Notice>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
+          {validation.diagnosticsTruncated && <Notice inline>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
           {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
           {validation.warningCodes.length > 0 && <label className="generation-confirm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}
-          {validation.canGenerate && <Notice>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
+          {validation.canGenerate && <Notice inline>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
         </section>}
         {validation && <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
           rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />}
