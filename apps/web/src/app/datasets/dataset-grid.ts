@@ -3,6 +3,15 @@ import type { DatasetTable } from "../../api/datasets";
 export const maxDatasetColumns = 100;
 export const maxDatasetRows = 500;
 
+export function headerIssues(columns: DatasetTable["columns"]) {
+  const groups = new Map<string, number[]>();
+  columns.forEach((column, index) => {
+    const key = column.header.trim().normalize("NFKC").toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), index]);
+  });
+  return [...groups].flatMap(([key, indices]) => !key || indices.length > 1 ? [{ kind: key ? "duplicate" as const : "empty" as const, indices }] : []);
+}
+
 export function createColumn(header: string, width: number) {
   const normalized = `ستون ${new Intl.NumberFormat("fa-IR").format(width + 1)}`;
   return { id: crypto.randomUUID(), header: header.trim() || normalized };

@@ -8,6 +8,7 @@ import { csrfFetch, csrfUpload } from "../api/csrf";
 import { loadDocument } from "../api/documents";
 import { listDatasets, type DatasetTable } from "../api/datasets";
 import { Heading, Notice, WorkspaceFrame } from "./components";
+import { headerIssues } from "./datasets/dataset-grid";
 
 type ImportSession = {
   id: string; version: number | string; fileName: string;
@@ -65,8 +66,8 @@ export function DatasetImportPage() {
   const pageSize = 20;
   const uncorrectable = session?.report.entries.some(entry => entry.severity === "error"
     && !["duplicate_header", "empty_header", "cell_too_long"].includes(entry.code)) ?? false;
-  const invalidHeaders = table ? table.columns.some(column => !column.header.trim())
-    || new Set(table.columns.map(column => column.header.trim().normalize("NFKC").toLowerCase())).size !== table.columns.length : false;
+  const currentHeaderIssues = table ? headerIssues(table.columns) : [];
+  const invalidHeaders = currentHeaderIssues.length > 0;
   const longCells = table?.rows.some(row => row.some(cell => cell.length > 1000)) ?? false;
 
   useEffect(() => {
@@ -186,13 +187,14 @@ export function DatasetImportPage() {
     </ValidatedForm>}
     {session && table && <ValidatedForm className="stack-form dataset-import-review" onSubmit={commit}>
       <h2>پیش‌نمایش و اصلاح</h2>
-      {session.report.entries.map((entry, i) => <Notice key={i} inline error={entry.severity === "error"}>
+      {session.report.entries.filter(entry => !["duplicate_header", "empty_header", "cell_too_long"].includes(entry.code)).map((entry, i) => <Notice key={i} inline error={entry.severity === "error"}>
         {diagnostics[entry.code] ?? "داده‌های فایل را بررسی کنید."}{entry.fileRow ? " · ردیف " + entry.fileRow : ""}
       </Notice>)}
+      {currentHeaderIssues.map(issue => <Notice key={issue.indices.join(",")} inline error>{issue.kind === "duplicate" ? "نام ستون‌ها تکراری است" : "نام ستون خالی است"} · {issue.indices.map(index => <a key={index} href={`#import-header-${index}`} onClick={event => { event.preventDefault(); document.getElementById(`import-header-${index}`)?.focus(); }}>ستون {index + 1} </a>)}</Notice>)}
       {uncorrectable && <Notice inline error>فایل منبع را اصلاح و دوباره بارگذاری کنید. برخی ردیف‌ها کامل خوانده نشدند.</Notice>}
-      {(invalidHeaders || longCells) && <Notice inline error>نام ستون‌ها باید یکتا و غیرخالی باشد و هر خانه حداکثر ۱۰۰۰ نویسه داشته باشد.</Notice>}
+      {longCells && <Notice inline error>هر خانه باید حداکثر ۱۰۰۰ نویسه داشته باشد.</Notice>}
       <div className="import-table-scroll"><table><thead><tr><th>ردیف</th>{table.columns.map((column, i) =>
-        <th key={column.id}><input aria-label={"سرستون " + (i + 1)} value={column.header} onChange={event => updateHeader(i, event.target.value)} /></th>)}</tr></thead>
+        <th key={column.id}><input id={`import-header-${i}`} aria-label={"سرستون " + (i + 1)} aria-invalid={currentHeaderIssues.some(issue => issue.indices.includes(i))} value={column.header} onChange={event => updateHeader(i, event.target.value)} /></th>)}</tr></thead>
         <tbody>{table.rows.slice(page * pageSize, (page + 1) * pageSize).map((row, i) => <tr key={i}>
           <th>{page * pageSize + i + 1}</th>{row.map((cell, j) => <td key={j}><input aria-label={"ردیف " + (page * pageSize + i + 1) + " ستون " + (j + 1)}
             value={cell} onChange={event => updateCell(page * pageSize + i, j, event.target.value)} /></td>)}</tr>)}</tbody></table></div>
