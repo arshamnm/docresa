@@ -2,11 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { csrfFetch } from "../api/csrf";
 import type { DocresaDocumentV1, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import { renderDocument } from "../../../../packages/renderer/src/index";
 import fontManifest from "../../../../packages/renderer/fonts/manifest.json";
-import { DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
+import { createDataset, saveDataset, DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
+import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable } from "./datasets/dataset-grid";
 import { loadDocument, PersistedDocument } from "../api/documents";
 import { validateGeneration, GenerationBinding, GenerationValidation, GenerationValidationRequest } from "./api/generation";
 import { Heading, Notice } from "./components";
@@ -146,6 +148,46 @@ export function GenerationSetupPage() {
   const [validation, setValidation] = useState<GenerationValidation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [recipientMode, setRecipientMode] = useState<"create" | "paste" | null>(null);
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientText, setRecipientText] = useState("");
+  const [hasHeader, setHasHeader] = useState(true);
+  const [recipientError, setRecipientError] = useState("");
+  const [recipientBusy, setRecipientBusy] = useState(false);
+  const createdRecipient = useRef<DatasetDocument | null>(null);
+  const recipientDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { if (recipientMode) recipientDialog.current?.showModal(); }, [recipientMode]);
+
+  function openRecipient(mode: "create" | "paste") {
+    setRecipientName(""); setRecipientText(""); setHasHeader(true); setRecipientError("");
+    createdRecipient.current = null; setRecipientMode(mode);
+  }
+  async function createRecipient(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setRecipientError("");
+    const pasted = recipientMode === "paste" ? parseClipboardTable(recipientText) : [];
+    const width = Math.max(0, ...pasted.map(row => row.length));
+    const rows = hasHeader ? pasted.slice(1) : pasted;
+    if (recipientMode === "paste" && (!recipientText.trim() || width > maxDatasetColumns || rows.length > maxDatasetRows)) {
+      setRecipientError("داده‌ها را وارد کنید و سقف ۱۰۰ ستون و ۵۰۰ ردیف را رعایت کنید."); return;
+    }
+    const headers = hasHeader ? pasted[0] ?? [] : [];
+    const columns = Array.from({ length: width }, (_, i) => createColumn(headers[i] ?? "", i));
+    if (recipientMode === "paste" && new Set(columns.map(c => c.header.normalize("NFKC").toLowerCase())).size !== columns.length) {
+      setRecipientError("نام ستون‌ها باید یکتا باشد."); return;
+    }
+    setRecipientBusy(true);
+    try {
+      const created = createdRecipient.current ?? await createDataset(recipientName.trim());
+      createdRecipient.current = created;
+      if (recipientMode === "paste") {
+        const data = { schemaVersion: 1 as const, columns, rows: rows.map(row => Array.from({ length: width }, (_, i) => row[i] ?? "")) };
+        await saveDataset(created.id, data, created.eTag, crypto.randomUUID());
+      }
+      setDatasets(current => [created, ...current.filter(item => item.id !== created.id)]);
+      setDatasetId(created.id); setRecipientMode(null); createdRecipient.current = null;
+    } catch (reason) { setRecipientError(reason instanceof Error ? reason.message : "ساخت مجموعه‌داده انجام نشد."); }
+    finally { setRecipientBusy(false); }
+  }
   const [rerunSetup, setRerunSetup] = useState<{
     batchId: string; documentId: string; documentRevisionId: string; datasetId: string; datasetRevisionId: string;
     selectedRows: number[]; bindings: GenerationBinding[]; output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null };
@@ -304,6 +346,10 @@ export function GenerationSetupPage() {
         <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div></section>
+      {!datasetId && <section className="generation-section"><p>برای تولید، داده‌های دریافت‌کنندگان را در یک مجموعه‌داده قرار دهید. سند انتخاب‌شده حفظ می‌شود.</p>
+        <div className="actions"><button type="button" className="button" onClick={() => openRecipient("create")}>ساخت مجموعه‌داده</button>
+          <button type="button" className="button" onClick={() => openRecipient("paste")}>چسباندن داده‌ها</button>
+          <Link className="button" href={`/workspace/datasets/new${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`}>وارد کردن فایل</Link></div></section>}
       {document && dataset && <>
         <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
           const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
@@ -342,6 +388,14 @@ export function GenerationSetupPage() {
         <button className="button primary" type="button" disabled={busy || (!uncertain && Boolean(validation?.warningCodes.length) && !acknowledged)}
           onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : "تأیید و شروع تولید"}</button>
       </section>}
+      {recipientMode && <dialog ref={recipientDialog} className="confirm-dialog" onCancel={() => { if (!recipientBusy) setRecipientMode(null); }}>
+        <form className="stack-form" onSubmit={event => void createRecipient(event)}><h2>{recipientMode === "paste" ? "چسباندن داده‌ها" : "ساخت مجموعه‌داده"}</h2>
+          <label>نام مجموعه‌داده<input required maxLength={200} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>
+          {recipientMode === "paste" && <><label>داده‌های صفحه‌گسترده<textarea required rows={6} value={recipientText} onChange={event => setRecipientText(event.target.value)} /></label>
+            <label className="generation-confirm"><input type="checkbox" checked={hasHeader} onChange={event => setHasHeader(event.target.checked)} />ردیف نخست نام ستون‌هاست</label></>}
+          {recipientError && <Notice error>{recipientError}</Notice>}
+          <div className="actions"><button className="button primary" disabled={recipientBusy}>ساخت و انتخاب</button><button type="button" className="button" disabled={recipientBusy} onClick={() => setRecipientMode(null)}>لغو</button></div>
+        </form></dialog>}
     </div>
   </>;
 }

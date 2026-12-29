@@ -60,6 +60,7 @@ export function DatasetImportPage() {
   const [documents, setDocuments] = useState<Choice[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [hasVariables, setHasVariables] = useState<boolean | null>(null);
+  const [returnDocumentId, setReturnDocumentId] = useState("");
   const csv = (session?.fileName ?? file?.name ?? "").toLowerCase().endsWith(".csv");
   const pageSize = 20;
   const uncorrectable = session?.report.entries.some(entry => entry.severity === "error"
@@ -69,6 +70,8 @@ export function DatasetImportPage() {
   const longCells = table?.rows.some(row => row.some(cell => cell.length > 1000)) ?? false;
 
   useEffect(() => {
+    const documentId = new URLSearchParams(window.location.search).get("documentId") ?? "";
+    if (/^[0-9a-f-]{36}$/i.test(documentId)) { setReturnDocumentId(documentId); setTemplateId(documentId); }
     void listDatasets().then(result => setTargets(result.items)).catch(() => undefined);
     void fetch("/api/v1/documents?limit=100", { credentials: "include", cache: "no-store" })
       .then(response => jsonReply<{ items: Choice[] }>(response, "سندها بارگیری نشدند."))
@@ -138,7 +141,9 @@ export function DatasetImportPage() {
         expectedVersion: session.version, name, data: table, datasetId: target?.id ?? null,
         replaceExisting: Boolean(target), ifMatch: target?.eTag ?? null,
       }, "ستون‌ها یا ردیف‌ها را بررسی کنید و دوباره تلاش کنید.");
-      router.push("/workspace/datasets/" + result.datasetId);
+      router.push(returnDocumentId
+        ? `/workspace/generation?documentId=${encodeURIComponent(returnDocumentId)}&datasetId=${encodeURIComponent(result.datasetId)}`
+        : "/workspace/datasets/" + result.datasetId);
     });
   }
 
@@ -151,7 +156,7 @@ export function DatasetImportPage() {
 
   return <WorkspaceFrame active="datasets">
     <div className="workspace-heading"><Heading title="وارد کردن مجموعه‌داده" description="فایل را بررسی و پیش از ذخیره، داده‌ها را اصلاح کنید." />
-      <Link className="button" href="/workspace/datasets">بازگشت به مجموعه‌داده‌ها</Link></div>
+      <Link className="button" href={returnDocumentId ? `/workspace/generation?documentId=${encodeURIComponent(returnDocumentId)}` : "/workspace/datasets"}>{returnDocumentId ? "بازگشت به تنظیم تولید" : "بازگشت به مجموعه‌داده‌ها"}</Link></div>
     {error && <Notice error>{error}</Notice>}
     {!session && <>
       <ValidatedForm className="setup-card stack-form" onSubmit={upload}>
