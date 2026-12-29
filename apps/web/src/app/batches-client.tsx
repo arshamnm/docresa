@@ -38,8 +38,17 @@ export function BatchHistoryPage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const restoreScroll = useRef<number | null>(null);
+  const requestRef = useRef<{ key: string; controller: AbortController } | null>(null);
+  const lastLoaded = useRef(0);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
   const itemRequests = useRef<Record<string, number>>({});
   const load = useCallback(async () => {
+    const key = JSON.stringify([applied, pages]);
+    if (requestRef.current?.key === key) return;
+    requestRef.current?.controller.abort();
+    const controller = new AbortController();
+    requestRef.current = { key, controller }; setLoading(true);
     try {
       const result: Batch[] = [];
       let next: string | null = null;
@@ -47,16 +56,18 @@ export function BatchHistoryPage() {
         const query = new URLSearchParams({ limit: "50", paged: "true" });
         for (const [key, value] of Object.entries(applied)) if (value.trim()) query.set(key, value.trim());
         if (next) query.set("cursor", next);
-        const response = await csrfFetch(`/api/v1/batches?${query}`);
+        const response = await csrfFetch(`/api/v1/batches?${query}`, { signal: controller.signal });
         if (!response.ok) throw new Error();
         const body = await response.json() as { items: Batch[]; nextCursor: string | null } | Batch[];
         if (Array.isArray(body)) { result.push(...body); next = null; }
         else { result.push(...body.items); next = body.nextCursor; }
         if (!next) break;
       }
-      setBatches(result); setCursor(next); setError("");
+      if (controller.signal.aborted) return;
+      setBatches(result); setCursor(next); setError(""); setLoadFailed(false); lastLoaded.current = Date.now();
       if (restoreScroll.current !== null) { const y = restoreScroll.current; restoreScroll.current = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
-    } catch { setError("بارگیری تاریخچهٔ تولید انجام نشد. اتصال را بررسی کنید."); }
+    } catch { if (!controller.signal.aborted) { setLoadFailed(true); setError("بارگیری تاریخچهٔ تولید انجام نشد. اتصال را بررسی کنید."); } }
+    finally { if (requestRef.current?.controller === controller) { requestRef.current = null; setLoading(false); } }
   }, [applied, pages]);
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -72,8 +83,31 @@ export function BatchHistoryPage() {
     for (const [key, value] of Object.entries(applied)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
     if (pages > 1) url.searchParams.set("pages", String(pages)); else url.searchParams.delete("pages");
     window.history.replaceState(null, "", url);
-    void load(); const timer = window.setInterval(() => void load(), 4000); return () => window.clearInterval(timer);
+    void load();
+    return () => { requestRef.current?.controller.abort(); requestRef.current = null; };
   }, [load, initialized, applied, pages]);
+  const hasActive = batches.some(batch => batch.status === "queued" || batch.status === "running");
+  useEffect(() => {
+    if (!initialized) return;
+    let timer = 0;
+    let disposed = false;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (disposed) return;
+      if (document.visibilityState === "visible" && (hasActive || loadFailed))
+        timer = window.setTimeout(() => { void load().finally(schedule); }, 4000);
+    };
+    const resume = () => {
+      window.clearTimeout(timer);
+      if (document.visibilityState === "visible") {
+        if (Date.now() - lastLoaded.current < 1000) schedule();
+        else void load().finally(schedule);
+      }
+    };
+    schedule();
+    document.addEventListener("visibilitychange", resume); window.addEventListener("focus", resume); window.addEventListener("online", resume);
+    return () => { disposed = true; window.clearTimeout(timer); document.removeEventListener("visibilitychange", resume); window.removeEventListener("focus", resume); window.removeEventListener("online", resume); };
+  }, [initialized, hasActive, loadFailed, load]);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("batchId");
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
@@ -123,6 +157,7 @@ export function BatchHistoryPage() {
   }
 
   return <div className="stack-form"><Heading title="تاریخچهٔ تولید" description="وضعیت ردیف‌ها و فایل‌های آمادهٔ دریافت" />
+    <button className="button" type="button" disabled={loading} onClick={() => void load()}>تازه‌سازی تاریخچه</button>
     <form className="setup-card generation-output" onSubmit={event => { event.preventDefault(); setApplied({ ...filters }); setPages(1); }}>
       <label>نام سند<input value={filters.document} onChange={event => setFilters({ ...filters, document: event.target.value })} /></label>
       <label>نام مجموعه‌داده<input value={filters.dataset} onChange={event => setFilters({ ...filters, dataset: event.target.value })} /></label>
