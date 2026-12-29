@@ -1,5 +1,7 @@
 # Docresa
 
+[راهنمای کاربر داک‌رسا](docs/USER_MANUAL.md)
+
 Docresa is planned as a web app for creating reusable, single-page documents and generating personalized PDF, PNG, or JPEG files from reusable datasets. Phase 1 covers the private core journey from account and workspace through editing, mapping data, batch processing, and downloading a private ZIP. Payments, public recipient links, messaging, marketplace features, and other later-phase modules are out of scope.
 
 ## Project status

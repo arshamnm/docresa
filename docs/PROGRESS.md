@@ -3,9 +3,13 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0037](tracking/sessions/S0037.md)
+- Last session: [S0039](tracking/sessions/S0039.md)
 
 ## Current reality
+
+[S0039](tracking/sessions/S0039.md) records the [local QA report](QA_REPORT.md). Immediate navigation can lose dataset edits and wide grids misalign headings and values. See ISS-0011 through ISS-0013. No application or gate state changed.
+
+[S0038](tracking/sessions/S0038.md) adds the [Farsi end-user manual](USER_MANUAL.md). Application and milestone states are unchanged.
 
 [S0037](tracking/sessions/S0037.md) corrects the worker’s variable-ID mapping. PDF, PNG and JPEG regression checks passed. The running local worker still needs a rebuild and restart.
 
@@ -77,6 +81,8 @@ Task and gate statuses are authoritative in those records. This file is the curr
 - Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). Use the [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) as implementation references.
 
 ## Exact next action
+
+Review [QA findings 01–02](QA_REPORT.md#1-issues) first. For an authorized fix, reproduce immediate navigation in `apps/web/src/app/dataset-client.tsx` and wide-table scrolling in `apps/web/src/app/ui.css`, then retest against the report’s pass conditions.
 
 Review the new editor preview modal. Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `.\run-local.bat` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
 

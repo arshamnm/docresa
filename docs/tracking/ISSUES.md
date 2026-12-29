@@ -1,5 +1,45 @@
 # Docresa issue register
 
+## ISS-0011 — Immediate generation navigation loses the last dataset edit
+
+- State: open
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H02
+- First observed: [S0039](sessions/S0039.md)
+- Symptom and reproduction: Edit a saved cell and immediately open generation. Reopening shows the earlier value.
+- Expected behavior: Preserve edits or warn before leaving.
+- Impact: Stale production inputs.
+- Next action: Review [QA report](../QA_REPORT.md) and retest the corresponding acceptance conditions after authorized changes.
+- Resolution: pending.
+
+## ISS-0012 — Wide dataset headers and values scroll out of alignment
+
+- State: open
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H02
+- First observed: [S0039](sessions/S0039.md)
+- Symptom and reproduction: Open a saved 500 × 100 CSV at 1024 px. The first value appears under far-end headers.
+- Expected behavior: Keep all headers aligned and values reachable.
+- Impact: Risk of editing the wrong field.
+- Next action: Review [QA report](../QA_REPORT.md) and retest the corresponding acceptance conditions after authorized changes.
+- Resolution: pending.
+
+## ISS-0013 — Generation, history and onboarding usability defects
+
+- State: open
+- Severity: medium
+- Blocks gate: no
+- Milestone/task: 1H/H02
+- First observed: [S0039](sessions/S0039.md)
+- Symptom and reproduction: Queued jobs display an expired date, completed rows stay pending and the first-run path loses context. See [findings 03–12](../QA_REPORT.md#1-issues) for individual reproductions, performance observations and limitations.
+- Expected behavior: Provide consistent, actionable feedback through setup, import and delivery.
+- Impact: Users can abandon a valid job or retrieve an earlier run.
+- Next action: Review [QA report](../QA_REPORT.md) and retest the corresponding acceptance conditions after authorized changes.
+- Resolution: pending.
+
+
 ## ISS-0010 — Generated documents omit mapped dataset values
 
 - State: resolved
