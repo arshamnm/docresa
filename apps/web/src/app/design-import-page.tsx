@@ -134,7 +134,8 @@ export function DesignImportPage() {
       });
       const body = await response.json().catch(() => ({})) as { documentId?: string };
       if (!response.ok || !body.documentId) { setError("ساخت سند انجام نشد. گزارش و تأییدها را بررسی کنید."); return; }
-      router.push(`/workspace/documents/${body.documentId}/edit`);
+      const guided = new URLSearchParams(window.location.search).get("guided") === "1";
+      router.push(guided ? `/workspace/first-certificate?documentId=${encodeURIComponent(body.documentId)}` : `/workspace/documents/${body.documentId}/edit`);
     } catch { setError("ساخت سند انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید."); }
     finally { setBusy(false); }
   }
