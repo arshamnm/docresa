@@ -127,7 +127,7 @@ public sealed class GenerationController(
             new HashSet<string>(["vazirmatn", "noto-sans"], StringComparer.Ordinal), readyAssets, options.Limits.MaxGroupDepth);
         if (!semantic.IsValid)
             foreach (var code in semantic.Errors) Add(code == "asset_not_ready" ? "missing_asset" : "invalid_document");
-        if (ContainsClipText(designRoot)) Add("text_clipping_possible");
+        // Clip is a layout policy. Actual overflow is measured in the rendered preview.
 
         var warningCodes = aggregate.Where(pair => IsWarning(pair.Key)).Select(pair => pair.Key).Order(StringComparer.Ordinal).ToArray();
         var errorCount = aggregate.Where(pair => !IsWarning(pair.Key)).Sum(pair => pair.Value);

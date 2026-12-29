@@ -13,6 +13,7 @@ import { loadDocument, PersistedDocument } from "../api/documents";
 import { validateGeneration, GenerationBinding, GenerationValidation, GenerationValidationRequest } from "./api/generation";
 import { Heading, Notice } from "./components";
 import { unusedColumnMessage } from "./generation-diagnostics";
+import { findElement } from "./editor/layer-tree";
 
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
 
@@ -74,6 +75,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
   const hostRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
+  const [overflowIds, setOverflowIds] = useState<string[]>([]);
   useEffect(() => { setPosition(0); }, [rowIndices.join(","), document.currentRevisionId, dataset.currentRevisionId]);
   const rowIndex = rowIndices[Math.min(position, Math.max(rowIndices.length - 1, 0))];
 
@@ -81,7 +83,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     let current = true;
     const host = hostRef.current;
     if (!host || rowIndex === undefined) return;
-    host.replaceChildren(); setStatus("");
+    host.replaceChildren(); setStatus(""); setOverflowIds([]);
     const row = dataset.data.rows[rowIndex] ?? [];
     const columnIndex = new Map(dataset.data.columns.map((column, index) => [column.id, index]));
     const values = Object.fromEntries(variables.map(variable => {
@@ -105,6 +107,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
       if (!current) return;
       const overflowing = [...result.svg.querySelectorAll<HTMLElement>("[data-overflow-policy]")]
         .filter(element => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
+      setOverflowIds([...new Set(overflowing.map(element => element.closest("[data-element-id]")?.getAttribute("data-element-id")).filter((id): id is string => Boolean(id)))]);
       setStatus(overflowing.length > 0 ? `ردیف ${rowIndex + 1}: متن از محدودهٔ طراحی بیرون می‌زند.` : `پیش‌نمایش ردیف ${rowIndex + 1} آماده است.`);
     }).catch(reason => {
       if (current) setStatus(reason instanceof Error ? `پیش‌نمایش آماده نشد: ${reason.message}` : "پیش‌نمایش آماده نشد.");
@@ -123,6 +126,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     </div>
     <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${rowIndex + 1}`} />
     {status && <p aria-live="polite">{status}</p>}
+    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {rowIndex + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
   </section>;
 }
 
@@ -353,7 +357,7 @@ export function GenerationSetupPage() {
       {document && dataset && <>
         <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
           const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
-          return <div className="generation-map-row" key={variable.id}>
+          return <div className="generation-map-row" id={`mapping-${variable.id}`} key={variable.id}>
             <div><strong>{variable.label}</strong><div className="muted">{variable.key}{variable.required ? " · الزامی" : " · اختیاری"}</div></div>
             <select aria-label={`اتصال ${variable.label}`} value={mapping.source === "column" ? mapping.columnId ?? "" : "default"} onChange={event => updateMapping(variable.id, event.target.value === "default" ? { source: "default", columnId: null, confirmed: false } : { source: "column", columnId: event.target.value, confirmed: false })}>
               <option value="default">فقط مقدار پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}
@@ -370,10 +374,12 @@ export function GenerationSetupPage() {
           {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} /></label>}
           <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => { setFilenameColumnId(event.target.value); setValidation(null); }}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
         </div></section>
+        {variables.filter(variable => !mappings[variable.id]?.confirmed).map(variable => <p key={variable.id}><a href={`#mapping-${variable.id}`}>برای ادامه، اتصال {variable.label} را تأیید کنید.</a></p>)}
+        {!allRows && selectedRows.size === 0 && <p>برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
         <button className="button primary" type="button" disabled={busy || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
-          <ul className="generation-diagnostics">{validation.diagnostics.map((item, index) => <li key={`${item.code}-${index}`}>{item.code === "unused_column" ? unusedColumnMessage(item.columnId, dataset?.data.columns ?? []) : messages[item.code] ?? item.code}{item.rowIndex !== null ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
+          <ul className="generation-diagnostics">{[...new Map(validation.diagnostics.map(item => [`${item.code}:${item.variableId ?? ""}:${item.columnId ?? ""}:${item.code === "default_substitution" ? "" : item.rowIndex ?? ""}`, item])).values()].map((item, index) => <li key={`${item.code}-${index}`}>{item.code === "unused_column" ? unusedColumnMessage(item.columnId, dataset?.data.columns ?? []) : messages[item.code] ?? item.code}{item.variableId && <> · <a href={`#mapping-${item.variableId}`}>اتصال {variables.find(variable => variable.id === item.variableId)?.label ?? "متغیر"}</a></>}{item.rowIndex !== null && item.code !== "default_substitution" ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
           {validation.diagnosticsTruncated && <Notice inline>تعداد زیادی نتیجه وجود دارد؛ جمع تفکیکی: {validation.aggregateCounts.map(item => `${messages[item.code] ?? item.code}: ${item.count}`).join("، ")}</Notice>}
           {validation.warningCodes.length > 0 && <p>هشدارها: {validation.warningCodes.map(code => messages[code] ?? code).join(" · ")}</p>}
           {validation.warningCodes.length > 0 && <label className="generation-confirm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}

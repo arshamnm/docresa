@@ -238,7 +238,10 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       etagRef.current = current.eTag;
       designRef.current = current.design;
       savedDesignRef.current = current.design;
-      setEditorState(reopenEditorState(current.design, { revisionId: current.currentRevisionId, eTag: current.eTag, saveState: "clean" }));
+      const reopened = reopenEditorState(current.design, { revisionId: current.currentRevisionId, eTag: current.eTag, saveState: "clean" });
+      const elementId = new URLSearchParams(window.location.search).get("elementId");
+      setEditorState(elementId && findElement(current.design.elements, elementId)
+        ? updateEditorSession(reopened, session => ({ ...session, selectedElementIds: [elementId] })) : reopened);
       pendingSaveRef.current = null;
       conflictRef.current = false;
       flushRequestedRef.current = false;
