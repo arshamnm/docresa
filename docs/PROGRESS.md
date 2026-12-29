@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0040](tracking/sessions/S0040.md)
+- Last session: [S0041](tracking/sessions/S0041.md)
 
 ## Current reality
+
+[S0041](tracking/sessions/S0041.md) updates the editor toolbar to use preview and save icons and gives generation the wider primary treatment. Web checks passed. H02 remains in progress.
 
 [S0040](tracking/sessions/S0040.md) committed QA-01 through QA-19 separately and moved them to Review. QA-20 remains Doing. Its study protocol, synthetic fixtures and archive checker are ready. H02 remains in progress.
 

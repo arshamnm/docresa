@@ -795,9 +795,9 @@ return <main className={editorStyles.studio}>
         <span role="status" aria-live="polite">{statusLabel}</span>
         <IconButton icon="undo" label="واگرد" disabled={!editorState?.history.undo.length} onClick={undoEdit} />
         <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
-        <button className="button" type="button" disabled={!design} onClick={() => setPreviewOpen(true)}>پیش نمایش</button>
-        <button className="button primary" type="button" disabled={renaming || !design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button>
-        <button className="button" type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
+        <IconButton icon="eye" label="پیش نمایش" disabled={!design} onClick={() => setPreviewOpen(true)} />
+        <IconButton icon="save" label="ذخیرهٔ تغییرها" disabled={renaming || !design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }} />
+        <button className={`button primary ${editorStyles.generateAction}`} type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
         <Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link>
       </div>
     </header>

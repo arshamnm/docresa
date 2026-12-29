@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import styles from "./editor.module.css";
 
 const paths = {
+  save: "M4 3h13l4 4v14H3V3h1zM7 3v7h10V3M7 21v-8h10v8",
   select: "m5 3 14 10-7 1-3 7z",
   pan: "M8 12V6a2 2 0 0 1 4 0v5-2a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4c0 4-3 6-7 6h-1c-3 0-5-2-7-5l-2-3a2 2 0 0 1 3-2l2 2",
   text: "M4 6V4h16v2M12 4v16m-4 0h8",

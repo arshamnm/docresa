@@ -32,6 +32,7 @@
 }
 .studio :global(.button):hover, .iconButton:hover:not(:disabled) { background: #3c444b; border-color: #56616a; }
 .studio :global(.button.primary) { background: #23796f; border-color: #359387; color: white; }
+.studio .generateAction { min-width: 132px; padding-inline: 18px; }
 .studio button:disabled { cursor: not-allowed; opacity: .42; }
 .studio :global(.notice) { margin: 0; border-radius: 0; }
 .studio :global(.actions) { gap: 6px; }
