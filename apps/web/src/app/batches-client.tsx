@@ -10,6 +10,7 @@ type Batch = {
   succeededCount: number; failedCount: number; canceledCount: number; version: number;
   documentRevisionId: string; datasetRevisionId: string; cancellationRequested: boolean; retainUntil: string;
   artifactExpiresAt: string | null;
+  documentTitle?: string | null; datasetName?: string | null; submittedAt?: string | null; format?: string | null;
 };
 type Item = { rowIndex: number; outputName: string; status: string; attemptCount: number; errorCode: string | null };
 const labels: Record<string, string> = { queued: "در صف", running: "در حال تولید", completed: "تکمیل شد", partially_completed: "تکمیل بخشی از ردیف‌ها", failed: "ناموفق", canceled: "لغو شد", pending: "در انتظار", succeeded: "موفق" };
@@ -74,7 +75,12 @@ export function BatchHistoryPage() {
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = `batch_${id.replaceAll("-", "")}.zip`;
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+      const plain = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+      let name = plain ?? `batch_${id.replaceAll("-", "")}.zip`;
+      if (encoded) { try { name = decodeURIComponent(encoded); } catch { /* use fallback */ } }
+      link.download = name;
       link.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch { setError("دریافت فایل ZIP انجام نشد. وضعیت و زمان نگهداری فایل را بررسی کنید."); }
@@ -84,7 +90,10 @@ export function BatchHistoryPage() {
   return <div className="stack-form"><Heading title="تاریخچهٔ تولید" description="وضعیت ردیف‌ها و فایل‌های آمادهٔ دریافت" />
     {error && <Notice error>{error}</Notice>}
     {batches.length === 0 ? <section className="setup-card"><p>هنوز تولید گروهی ثبت نشده است.</p><Link className="button primary" href="/workspace/generation">تنظیم تولید</Link></section> : batches.map(batch => <section className="setup-card" key={batch.id}>
-      <h2>{labels[batch.status] ?? batch.status}</h2>
+      <h2>{batch.documentTitle || "سند"} · <bdi>{batch.format?.toUpperCase() || "—"}</bdi></h2>
+      <p>{batch.datasetName || "مجموعه‌داده"} · {labels[batch.status] ?? batch.status}</p>
+      {batch.submittedAt && Number.isFinite(Date.parse(batch.submittedAt)) && <p><time dateTime={batch.submittedAt}>{new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.submittedAt))}</time> به وقت تهران</p>}
+      <progress aria-label="پیشرفت تولید" max={Math.max(1, batch.requestedCount)} value={batch.succeededCount + batch.failedCount + batch.canceledCount} />
       {selectedBatchId === batch.id && <p role="status">جزئیات تولید ثبت‌شده</p>}
       <p>ردیف‌های موفق: {batch.succeededCount} · ناموفق: {batch.failedCount} · لغوشده: {batch.canceledCount} · از {batch.requestedCount}</p>
       {batch.cancellationRequested && <p role="status">درخواست لغو ثبت شده؛ ردیف جاری در حال توقف است.</p>}
@@ -96,6 +105,7 @@ export function BatchHistoryPage() {
         <Link className="button" href={`/workspace/generation?rerunBatchId=${encodeURIComponent(batch.id)}`}>تنظیم اجرای تازه با همان نسخه‌ها</Link>
       </div>
       {expanded.has(batch.id) && (items[batch.id] ? <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}>{item.outputName} — {labels[item.status] ?? item.status}{item.errorCode ? ` (${item.errorCode})` : ""}</li>)}</ul> : <p role="status">در حال بارگیری ردیف‌ها…</p>)}
+      <details><summary>شناسهٔ اجرا</summary><bdi>{batch.id}</bdi></details>
     </section>)}
   </div>;
 }

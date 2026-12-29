@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text;
+using System.Text.RegularExpressions;
 using Docresa.Api.Infrastructure;
 using Docresa.Infrastructure.Persistence;
 using Docresa.Infrastructure.Storage;
@@ -22,19 +24,21 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
         limit = Math.Clamp(limit, 1, 100);
         var rows = await database.Batches.AsNoTracking().Where(row => row.OwnerId == ownerId)
             .OrderByDescending(row => row.CreatedAt).Take(limit)
-            .Select(row => new BatchStatusResponse(row.Id, row.Status, row.RequestedCount, 0, 0, row.SucceededCount,
+            .Select(row => new { Status = new BatchStatusResponse(row.Id, row.Status, row.RequestedCount, 0, 0, row.SucceededCount,
                 row.FailedCount, row.CanceledCount, row.Version, row.DocumentRevisionId, row.DatasetRevisionId,
-                row.CancelRequestedAt != null, row.RetainUntil)).ToListAsync(HttpContext.RequestAborted);
-        var batchIds = rows.Select(row => row.Id).ToArray();
+                row.CancelRequestedAt != null, row.RetainUntil), row.DocumentTitleSnapshot, row.DatasetNameSnapshot, row.CreatedAt, row.OutputOptionsJson }).ToListAsync(HttpContext.RequestAborted);
+        var batchIds = rows.Select(row => row.Status.Id).ToArray();
         var expiry = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId)
                 ).ToDictionaryAsync(row => row.BatchId, row => row.ExpiresAt, HttpContext.RequestAborted);
         var counts = await database.BatchItems.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId))
             .GroupBy(row => new { row.BatchId, row.Status }).Select(group => new { group.Key.BatchId, group.Key.Status, Count = group.Count() })
             .ToListAsync(HttpContext.RequestAborted);
-        return Ok(rows.Select(row => row with {
-            ArtifactExpiresAt = expiry.TryGetValue(row.Id, out var date) ? date : null,
-            PendingCount = counts.Where(count => count.BatchId == row.Id && count.Status == "pending").Sum(count => count.Count),
-            RunningCount = counts.Where(count => count.BatchId == row.Id && count.Status == "running").Sum(count => count.Count)
+        return Ok(rows.Select(row => row.Status with {
+            ArtifactExpiresAt = expiry.TryGetValue(row.Status.Id, out var date) ? date : null,
+            PendingCount = counts.Where(count => count.BatchId == row.Status.Id && count.Status == "pending").Sum(count => count.Count),
+            RunningCount = counts.Where(count => count.BatchId == row.Status.Id && count.Status == "running").Sum(count => count.Count),
+            DocumentTitle = row.DocumentTitleSnapshot, DatasetName = row.DatasetNameSnapshot, SubmittedAt = row.CreatedAt,
+            Format = OutputFormat(row.OutputOptionsJson)
         }).ToArray());
     }
 
@@ -54,7 +58,8 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
         return new BatchStatusResponse(batch.Id, batch.Status, batch.RequestedCount, itemCounts.GetValueOrDefault("pending"),
             itemCounts.GetValueOrDefault("running"), itemCounts.GetValueOrDefault("succeeded"), itemCounts.GetValueOrDefault("failed"),
             itemCounts.GetValueOrDefault("canceled"), batch.Version, batch.DocumentRevisionId, batch.DatasetRevisionId,
-            batch.CancelRequestedAt is not null, batch.RetainUntil, artifactExpiresAt);
+            batch.CancelRequestedAt is not null, batch.RetainUntil, artifactExpiresAt, batch.DocumentTitleSnapshot,
+            batch.DatasetNameSnapshot, batch.CreatedAt, OutputFormat(batch.OutputOptionsJson));
     }
 
     [HttpGet("{id:guid}/items")]
@@ -151,7 +156,18 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         Response.ContentLength = artifact.ByteSize;
-        return File(stream, "application/zip", $"batch_{id:N}.zip", enableRangeProcessing: false);
+        var title = await database.Batches.AsNoTracking().Where(row => row.OwnerId == ownerId && row.Id == id)
+            .Select(row => row.DocumentTitleSnapshot).SingleAsync(HttpContext.RequestAborted);
+        var safe = Regex.Replace(title.Normalize(NormalizationForm.FormKC), @"[^\p{L}\p{M}\p{N}_-]+", "-").Trim('-', '_');
+        if (safe.Length > 60) safe = safe[..60];
+        if (string.IsNullOrWhiteSpace(safe)) safe = "document";
+        return File(stream, "application/zip", $"{safe}-{id:N}"[..(safe.Length + 13)] + ".zip", enableRangeProcessing: false);
+    }
+
+    private static string? OutputFormat(string json)
+    {
+        try { using var document = JsonDocument.Parse(json); return document.RootElement.TryGetProperty("Format", out var format) ? format.GetString() : null; }
+        catch (JsonException) { return null; }
     }
 
     private Guid CurrentOwnerId()
@@ -164,7 +180,8 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
 
 public sealed record BatchStatusResponse(Guid Id, string Status, int RequestedCount, int PendingCount, int RunningCount,
     int SucceededCount, int FailedCount, int CanceledCount, long Version, Guid DocumentRevisionId,
-    Guid DatasetRevisionId, bool CancellationRequested, DateTimeOffset RetainUntil, DateTimeOffset? ArtifactExpiresAt = null);
+    Guid DatasetRevisionId, bool CancellationRequested, DateTimeOffset RetainUntil, DateTimeOffset? ArtifactExpiresAt = null,
+    string? DocumentTitle = null, string? DatasetName = null, DateTimeOffset? SubmittedAt = null, string? Format = null);
 public sealed record BatchItemResponse(int RowIndex, string OutputName, string Status, int AttemptCount, string? ErrorCode);
 public sealed record BatchRerunSetupResponse(Guid BatchId, Guid DocumentId, Guid DocumentRevisionId, Guid DatasetId,
     Guid DatasetRevisionId, int[] SelectedRows, GenerationBindingV1[] Bindings, GenerationOutputV1 Output,
