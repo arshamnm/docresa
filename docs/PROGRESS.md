@@ -7,7 +7,9 @@
 
 ## Current reality
 
-[S0040](tracking/sessions/S0040.md) is handling the authorized QA Feedback cards individually. H02 remains in progress.
+[S0040](tracking/sessions/S0040.md) committed QA-01 through QA-19 separately and moved them to Review. QA-20 remains Doing. Its study protocol, synthetic fixtures and archive checker are ready. H02 remains in progress.
+
+Next, run the [participant study](qa/S0040/QA-20-study.md) with five beginners and five experienced users. Record observations and inspect outputs before moving QA-20 to Review. See ISS-0014.
 
 [S0039](tracking/sessions/S0039.md) records the [local QA report](QA_REPORT.md). Immediate navigation can lose dataset edits and wide grids misalign headings and values. See ISS-0011 through ISS-0013. No application or gate state changed.
 

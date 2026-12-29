@@ -1,5 +1,18 @@
 # Docresa issue register
 
+## ISS-0014 — Participant usability study remains unrun
+
+- State: open
+- Severity: medium
+- Blocks gate: no
+- Milestone/task: 1H/H02, QA-20
+- First observed: [S0039](sessions/S0039.md)
+- Symptom and reproduction: The expert review contains proposed usability targets without participant observations.
+- Expected behavior: Observe five beginners and five experienced users, verify generated outputs and retest failures.
+- Impact: Usability targets remain unverified.
+- Next action: Run the [study protocol](../qa/S0040/QA-20-study.md) and record anonymized results.
+- Resolution: pending.
+
 ## ISS-0011 — Immediate generation navigation loses the last dataset edit
 
 - State: resolved
