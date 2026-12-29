@@ -28,7 +28,14 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
         var batchIds = rows.Select(row => row.Id).ToArray();
         var expiry = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId)
                 ).ToDictionaryAsync(row => row.BatchId, row => row.ExpiresAt, HttpContext.RequestAborted);
-        return Ok(rows.Select(row => row with { ArtifactExpiresAt = expiry.GetValueOrDefault(row.Id) }).ToArray());
+        var counts = await database.BatchItems.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId))
+            .GroupBy(row => new { row.BatchId, row.Status }).Select(group => new { group.Key.BatchId, group.Key.Status, Count = group.Count() })
+            .ToListAsync(HttpContext.RequestAborted);
+        return Ok(rows.Select(row => row with {
+            ArtifactExpiresAt = expiry.TryGetValue(row.Id, out var date) ? date : null,
+            PendingCount = counts.Where(count => count.BatchId == row.Id && count.Status == "pending").Sum(count => count.Count),
+            RunningCount = counts.Where(count => count.BatchId == row.Id && count.Status == "running").Sum(count => count.Count)
+        }).ToArray());
     }
 
     [HttpGet("{id:guid}")]

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { csrfFetch } from "../api/csrf";
 import { Heading, Notice } from "./components";
@@ -14,12 +14,22 @@ type Batch = {
 type Item = { rowIndex: number; outputName: string; status: string; attemptCount: number; errorCode: string | null };
 const labels: Record<string, string> = { queued: "در صف", running: "در حال تولید", completed: "تکمیل شد", partially_completed: "تکمیل بخشی از ردیف‌ها", failed: "ناموفق", canceled: "لغو شد", pending: "در انتظار", succeeded: "موفق" };
 
+export function artifactDeadline(value: string | null, now = Date.now()) {
+  const time = value ? Date.parse(value) : NaN;
+  if (!Number.isFinite(time) || time < Date.UTC(2000, 0, 1)) return null;
+  const date = new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }).format(time);
+  const hours = Math.max(0, Math.ceil((time - now) / 3600000));
+  return { date, expired: time <= now, hours };
+}
+
 export function BatchHistoryPage() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [items, setItems] = useState<Record<string, Item[]>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const itemRequests = useRef<Record<string, number>>({});
   const load = useCallback(async () => {
     try {
       const response = await csrfFetch("/api/v1/batches?limit=50");
@@ -32,21 +42,23 @@ export function BatchHistoryPage() {
     const id = new URLSearchParams(window.location.search).get("batchId");
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
     setSelectedBatchId(id);
-    void csrfFetch("/api/v1/batches/" + id + "/items").then(async response => {
-      if (!response.ok) throw new Error();
-      const rows = await response.json() as Item[];
-      setItems(current => ({ ...current, [id]: rows }));
-    }).catch(() => setError("بارگیری جزئیات ردیف‌ها انجام نشد."));
+    setExpanded(new Set([id]));
   }, []);
 
-  async function showItems(id: string) {
+  const showItems = useCallback(async (id: string) => {
+    const request = (itemRequests.current[id] ?? 0) + 1;
+    itemRequests.current[id] = request;
     try {
       const response = await csrfFetch(`/api/v1/batches/${id}/items`);
       if (!response.ok) throw new Error();
       const result = await response.json() as Item[];
-      setItems(current => ({ ...current, [id]: result }));
+      if (itemRequests.current[id] === request) setItems(current => ({ ...current, [id]: result }));
     } catch { setError("بارگیری جزئیات ردیف‌ها انجام نشد."); }
-  }
+  }, []);
+  const expandedVersion = batches.filter(batch => expanded.has(batch.id)).map(batch => `${batch.id}:${batch.version}:${batch.status}:${batch.succeededCount}:${batch.failedCount}:${batch.canceledCount}`).join("|");
+  useEffect(() => {
+    for (const entry of expandedVersion.split("|")) if (entry) void showItems(entry.split(":")[0]);
+  }, [expandedVersion, showItems]);
   async function cancel(id: string) {
     setBusy(id);
     try { const response = await csrfFetch(`/api/v1/batches/${id}/cancel`, { method: "POST" }); if (!response.ok) throw new Error(); await load(); }
@@ -76,14 +88,14 @@ export function BatchHistoryPage() {
       {selectedBatchId === batch.id && <p role="status">جزئیات تولید ثبت‌شده</p>}
       <p>ردیف‌های موفق: {batch.succeededCount} · ناموفق: {batch.failedCount} · لغوشده: {batch.canceledCount} · از {batch.requestedCount}</p>
       {batch.cancellationRequested && <p role="status">درخواست لغو ثبت شده؛ ردیف جاری در حال توقف است.</p>}
-      {batch.artifactExpiresAt && <p>فایل تا {new Date(batch.artifactExpiresAt).toLocaleString("fa-IR")} نگهداری می‌شود{Date.parse(batch.artifactExpiresAt) <= Date.now() ? "؛ دریافت آن منقضی شده است." : ""}</p>}
+      {(() => { const deadline = artifactDeadline(batch.artifactExpiresAt); return deadline && !["queued", "running"].includes(batch.status) && <p>{deadline.expired ? `مهلت دریافت در ${deadline.date} پایان یافت.` : `مهلت دریافت تا ${deadline.date} به وقت تهران · حدود ${new Intl.NumberFormat("fa-IR").format(deadline.hours)} ساعت باقی مانده`}</p>; })()}
       <div className="actions">
         {(batch.status === "queued" || batch.status === "running") && !batch.cancellationRequested && <button className="button" type="button" disabled={busy === batch.id} onClick={() => void cancel(batch.id)}>{busy === batch.id ? "در حال لغو…" : "لغو تولید"}</button>}
-        {(batch.status === "completed" || batch.status === "partially_completed") && batch.artifactExpiresAt && Date.parse(batch.artifactExpiresAt) > Date.now() && <button className="button primary" type="button" disabled={busy === batch.id} onClick={() => void download(batch.id)}>دریافت ZIP</button>}
-        <button className="button" type="button" onClick={() => void showItems(batch.id)}>{items[batch.id] ? "تازه‌سازی ردیف‌ها" : "نمایش ردیف‌ها"}</button>
+        {(batch.status === "completed" || batch.status === "partially_completed") && artifactDeadline(batch.artifactExpiresAt)?.expired === false && <button className="button primary" type="button" disabled={busy === batch.id} onClick={() => void download(batch.id)}>دریافت ZIP</button>}
+        <button className="button" type="button" aria-expanded={expanded.has(batch.id)} onClick={() => setExpanded(current => { const next = new Set(current); if (next.has(batch.id)) next.delete(batch.id); else next.add(batch.id); return next; })}>{expanded.has(batch.id) ? "بستن ردیف‌ها" : "نمایش ردیف‌ها"}</button>
         <Link className="button" href={`/workspace/generation?rerunBatchId=${encodeURIComponent(batch.id)}`}>تنظیم اجرای تازه با همان نسخه‌ها</Link>
       </div>
-      {items[batch.id] && <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}>{item.outputName} — {labels[item.status] ?? item.status}{item.errorCode ? ` (${item.errorCode})` : ""}</li>)}</ul>}
+      {expanded.has(batch.id) && (items[batch.id] ? <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}>{item.outputName} — {labels[item.status] ?? item.status}{item.errorCode ? ` (${item.errorCode})` : ""}</li>)}</ul> : <p role="status">در حال بارگیری ردیف‌ها…</p>)}
     </section>)}
   </div>;
 }
