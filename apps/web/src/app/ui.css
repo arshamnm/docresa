@@ -197,7 +197,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .dataset-conflict { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 12px; padding: 12px; border: 1px solid #d1a64e; border-radius: 7px; background: #fff9e9; }
 .dataset-conflict p { margin: 0; line-height: 1.8; }
 .dataset-grid { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-.dataset-grid-head, .dataset-grid-row { display: grid; align-items: stretch; gap: 0; min-width: max-content; }
+.dataset-grid-head, .dataset-grid-row { display: grid; align-items: stretch; gap: 0; width: 100%; }
 .dataset-grid-head { position: sticky; z-index: 2; top: 0; border-bottom: 1px solid #c9d6da; background: #f3f7f8; }
 .grid-index-head, .grid-row-number { display: grid; place-items: center; color: var(--muted); font-size: 11px; }
 .grid-column-head { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; gap: 4px; min-width: 0; padding: 6px; border-inline-start: 1px solid var(--line); }
@@ -206,8 +206,10 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .grid-column-head button, .grid-delete-row { width: 28px; height: 28px; border: 0; border-radius: 4px; color: #8d4f45; background: transparent; font-size: 18px; cursor: pointer; }
 .grid-column-head button:hover, .grid-delete-row:hover { background: #f7e9e6; }
 .grid-column-head button:disabled { opacity: .35; cursor: default; }
-.dataset-grid-scroll { max-height: min(62vh, 620px); overflow: auto; direction: ltr; }
-.dataset-grid-scroll > div { direction: rtl; }
+.dataset-grid-scroll { max-height: min(62vh, 620px); overflow: auto; direction: rtl; }
+.dataset-grid-content { direction: rtl; }
+.grid-column-head.grid-active, .grid-row-number.grid-active { background: #d8ebee; color: #174f59; }
+:root[data-theme="dark"] :is(.grid-column-head.grid-active, .grid-row-number.grid-active) { background: #254850; color: var(--ink); }
 .dataset-grid-row { position: absolute; inset-inline: 0; top: 0; height: 44px; border-bottom: 1px solid #edf1f2; }
 .dataset-grid-row:nth-child(even) { background: #fbfcfd; }
 .dataset-grid-row > input { min-width: 0; padding: 7px 9px; border: 0; border-inline-start: 1px solid #edf1f2; outline: 0; background: transparent; }

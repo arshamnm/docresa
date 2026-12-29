@@ -15,7 +15,7 @@
 
 ## ISS-0012 — Wide dataset headers and values scroll out of alignment
 
-- State: open
+- State: resolved
 - Severity: high
 - Blocks gate: yes
 - Milestone/task: 1H/H02
@@ -24,7 +24,7 @@
 - Expected behavior: Keep all headers aligned and values reachable.
 - Impact: Risk of editing the wrong field.
 - Next action: Review [QA report](../QA_REPORT.md) and retest the corresponding acceptance conditions after authorized changes.
-- Resolution: pending.
+- Resolution: Headers and virtual rows share one RTL content width and scroll origin. Active row and column are highlighted. [S0040-C02](sessions/S0040.md#s0040-c02) covers alignment, navigation and edits.
 
 ## ISS-0013 — Generation, history and onboarding usability defects
 

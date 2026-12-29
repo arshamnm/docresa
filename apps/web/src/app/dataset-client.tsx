@@ -80,6 +80,8 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const [conflict, setConflict] = useState(false);
   const [undoReady, setUndoReady] = useState(false);
   const [redoReady, setRedoReady] = useState(false);
+  const [activeCell, setActiveCell] = useState<CellLocation | null>(null);
+  const pendingFocus = useRef<CellLocation | null>(null);
   const gridScroll = useRef<HTMLDivElement>(null);
   const history = useRef<DatasetTable[]>([]);
   const future = useRef<DatasetTable[]>([]);
@@ -163,8 +165,18 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   function focusCell(row: number, column: number) {
     const safeRow = Math.max(0, Math.min((table?.rows.length ?? 1) - 1, row));
     const safeColumn = Math.max(0, Math.min((table?.columns.length ?? 1) - 1, column));
-    gridScroll.current?.querySelector<HTMLInputElement>(`input[data-cell="${safeRow}:${safeColumn}"]`)?.focus();
+    const input = gridScroll.current?.querySelector<HTMLInputElement>(`input[data-cell="${safeRow}:${safeColumn}"]`);
+    if (input) { input.focus(); return; }
+    pendingFocus.current = { row: safeRow, column: safeColumn };
+    virtualizer.scrollToIndex(safeRow, { align: "auto" });
   }
+
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    const input = gridScroll.current?.querySelector<HTMLInputElement>(`input[data-cell="${target.row}:${target.column}"]`);
+    if (input) { pendingFocus.current = null; input.focus(); }
+  });
 
   function paste(event: ClipboardEvent<HTMLInputElement>, location: CellLocation) {
     const pasted = parseClipboardTable(event.clipboardData.getData("text/plain"));
@@ -227,24 +239,26 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
     </section>
     <div className="dataset-grid" role="grid" aria-label={`جدول ${dataset.name}`}>
       <div ref={gridScroll} className="dataset-grid-scroll" role="rowgroup">
+        <div className="dataset-grid-content" style={{ width: `max(100%, ${48 + table.columns.length * 160 + 52}px)` }}>
         <div className="dataset-grid-head" style={{ gridTemplateColumns: templateColumns }}>
           <span className="grid-index-head">ردیف</span>
-          {table.columns.map((column, columnIndex) => <label key={column.id} className="grid-column-head"><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>)}
+          {table.columns.map((column, columnIndex) => <label key={column.id} className={`grid-column-head${activeCell?.column === columnIndex ? " grid-active" : ""}`}><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} onFocus={() => setActiveCell({ row: -1, column: columnIndex })} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>)}
           <button className="grid-add-button" type="button" aria-label="افزودن ستون" title="افزودن ستون" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}><EditorIcon name="plus" /></button>
         </div>
-        <div style={{ height: virtualizer.getTotalSize(), position: "relative", minWidth: "100%" }}>
+        <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
           {virtualizer.getVirtualItems().map(virtualRow => {
             const rowIndex = virtualRow.index;
             const row = table.rows[rowIndex];
             return <div role="row" className="dataset-grid-row" key={rowIndex} style={{ gridTemplateColumns: templateColumns, transform: `translateY(${virtualRow.start}px)` }}>
-              <span className="grid-row-number">{countText(rowIndex + 1)}</span>
-              {table.columns.map((column, columnIndex) => <input key={column.id} data-cell={`${rowIndex}:${columnIndex}`} aria-label={`ردیف ${countText(rowIndex + 1)}، ${column.header}`} value={row[columnIndex] ?? ""} onPaste={event => paste(event, { row: rowIndex, column: columnIndex })} onKeyDown={event => navigate(event, { row: rowIndex, column: columnIndex })} onChange={event => { const rows = table.rows.map((cells, index) => index === rowIndex ? cells.map((value, cellIndex) => cellIndex === columnIndex ? event.target.value : value) : cells); change({ ...table, rows }); }} />)}
+              <span className={`grid-row-number${activeCell?.row === rowIndex ? " grid-active" : ""}`}>{countText(rowIndex + 1)}</span>
+              {table.columns.map((column, columnIndex) => <input key={column.id} data-cell={`${rowIndex}:${columnIndex}`} aria-label={`ردیف ${countText(rowIndex + 1)}، ${column.header}`} onFocus={() => setActiveCell({ row: rowIndex, column: columnIndex })} value={row[columnIndex] ?? ""} onPaste={event => paste(event, { row: rowIndex, column: columnIndex })} onKeyDown={event => navigate(event, { row: rowIndex, column: columnIndex })} onChange={event => { const rows = table.rows.map((cells, index) => index === rowIndex ? cells.map((value, cellIndex) => cellIndex === columnIndex ? event.target.value : value) : cells); change({ ...table, rows }); }} />)}
               <button type="button" className="grid-delete-row" aria-label={`حذف ردیف ${countText(rowIndex + 1)}`} onClick={() => change({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}>×</button>
             </div>;
           })}
         </div>
         {table.rows.length === 0 && <p className="dataset-grid-empty">هنوز ردیفی ندارید. با دکمهٔ افزودن ردیف، ردیف تازه بسازید یا داده‌ها را بچسبانید.</p>}
         <div className="dataset-grid-add-row"><button className="grid-add-button" type="button" aria-label="افزودن ردیف" title="افزودن ردیف" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}><EditorIcon name="plus" /></button></div>
+        </div>
       </div>
     </div>
     <div className="dataset-footer"><span>{countText(table.rows.length)} ردیف از حداکثر {countText(maxDatasetRows)}</span><span>{countText(table.columns.length)} ستون از حداکثر {countText(maxDatasetColumns)}</span><span>{dirty ? "ذخیرهٔ خودکار فعال است" : "تمام تغییرها ذخیره شده‌اند"}</span></div>
