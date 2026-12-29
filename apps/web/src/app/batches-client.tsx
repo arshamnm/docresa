@@ -14,6 +14,8 @@ type Batch = {
 };
 type Item = { rowIndex: number; outputName: string; status: string; attemptCount: number; errorCode: string | null };
 const labels: Record<string, string> = { queued: "در صف", running: "در حال تولید", completed: "تکمیل شد", partially_completed: "تکمیل بخشی از ردیف‌ها", failed: "ناموفق", canceled: "لغو شد", pending: "در انتظار", succeeded: "موفق" };
+type Filters = { document: string; dataset: string; format: string };
+const emptyFilters: Filters = { document: "", dataset: "", format: "" };
 
 export function artifactDeadline(value: string | null, now = Date.now()) {
   const time = value ? Date.parse(value) : NaN;
@@ -30,15 +32,48 @@ export function BatchHistoryPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [applied, setApplied] = useState<Filters>(emptyFilters);
+  const [pages, setPages] = useState(1);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [initialized, setInitialized] = useState(false);
+  const restoreScroll = useRef<number | null>(null);
   const itemRequests = useRef<Record<string, number>>({});
   const load = useCallback(async () => {
     try {
-      const response = await csrfFetch("/api/v1/batches?limit=50");
-      if (!response.ok) throw new Error();
-      setBatches(await response.json() as Batch[]); setError("");
+      const result: Batch[] = [];
+      let next: string | null = null;
+      for (let page = 0; page < pages; page++) {
+        const query = new URLSearchParams({ limit: "50", paged: "true" });
+        for (const [key, value] of Object.entries(applied)) if (value.trim()) query.set(key, value.trim());
+        if (next) query.set("cursor", next);
+        const response = await csrfFetch(`/api/v1/batches?${query}`);
+        if (!response.ok) throw new Error();
+        const body = await response.json() as { items: Batch[]; nextCursor: string | null } | Batch[];
+        if (Array.isArray(body)) { result.push(...body); next = null; }
+        else { result.push(...body.items); next = body.nextCursor; }
+        if (!next) break;
+      }
+      setBatches(result); setCursor(next); setError("");
+      if (restoreScroll.current !== null) { const y = restoreScroll.current; restoreScroll.current = null; requestAnimationFrame(() => window.scrollTo(0, y)); }
     } catch { setError("بارگیری تاریخچهٔ تولید انجام نشد. اتصال را بررسی کنید."); }
+  }, [applied, pages]);
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    const initial = { document: query.get("document") ?? "", dataset: query.get("dataset") ?? "", format: query.get("format") ?? "" };
+    setFilters(initial); setApplied(initial); setPages(Math.max(1, Math.min(1000, Number(query.get("pages")) || 1)));
+    const scroll = sessionStorage.getItem("docresa-batch-scroll");
+    if (scroll !== null) { restoreScroll.current = Number(scroll); sessionStorage.removeItem("docresa-batch-scroll"); }
+    setInitialized(true);
   }, []);
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 4000); return () => window.clearInterval(timer); }, [load]);
+  useEffect(() => {
+    if (!initialized) return;
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries(applied)) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key); }
+    if (pages > 1) url.searchParams.set("pages", String(pages)); else url.searchParams.delete("pages");
+    window.history.replaceState(null, "", url);
+    void load(); const timer = window.setInterval(() => void load(), 4000); return () => window.clearInterval(timer);
+  }, [load, initialized, applied, pages]);
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("batchId");
     if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return;
@@ -88,8 +123,14 @@ export function BatchHistoryPage() {
   }
 
   return <div className="stack-form"><Heading title="تاریخچهٔ تولید" description="وضعیت ردیف‌ها و فایل‌های آمادهٔ دریافت" />
+    <form className="setup-card generation-output" onSubmit={event => { event.preventDefault(); setApplied({ ...filters }); setPages(1); }}>
+      <label>نام سند<input value={filters.document} onChange={event => setFilters({ ...filters, document: event.target.value })} /></label>
+      <label>نام مجموعه‌داده<input value={filters.dataset} onChange={event => setFilters({ ...filters, dataset: event.target.value })} /></label>
+      <label>قالب<select value={filters.format} onChange={event => setFilters({ ...filters, format: event.target.value })}><option value="">همه</option>{["pdf", "png", "jpeg"].map(format => <option key={format} value={format}>{format.toUpperCase()}</option>)}</select></label>
+      <button className="button" type="submit">جست‌وجو</button><button className="button" type="button" onClick={() => { setFilters(emptyFilters); setApplied({ ...emptyFilters }); setPages(1); }}>پاک‌کردن فیلترها</button>
+    </form>
     {error && <Notice error>{error}</Notice>}
-    {batches.length === 0 ? <section className="setup-card"><p>هنوز تولید گروهی ثبت نشده است.</p><Link className="button primary" href="/workspace/generation">تنظیم تولید</Link></section> : batches.map(batch => <section className="setup-card" key={batch.id}>
+    {batches.length === 0 ? <section className="setup-card"><p>{Object.values(applied).some(Boolean) ? "اجرایی با این فیلترها پیدا نشد." : "هنوز تولید گروهی ثبت نشده است."}</p><Link className="button primary" href="/workspace/generation">تنظیم تولید</Link></section> : batches.map(batch => <section className="setup-card" key={batch.id}>
       <h2>{batch.documentTitle || "سند"} · <bdi>{batch.format?.toUpperCase() || "—"}</bdi></h2>
       <p>{batch.datasetName || "مجموعه‌داده"} · {labels[batch.status] ?? batch.status}</p>
       {batch.submittedAt && Number.isFinite(Date.parse(batch.submittedAt)) && <p><time dateTime={batch.submittedAt}>{new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.submittedAt))}</time> به وقت تهران</p>}
@@ -102,10 +143,11 @@ export function BatchHistoryPage() {
         {(batch.status === "queued" || batch.status === "running") && !batch.cancellationRequested && <button className="button" type="button" disabled={busy === batch.id} onClick={() => void cancel(batch.id)}>{busy === batch.id ? "در حال لغو…" : "لغو تولید"}</button>}
         {(batch.status === "completed" || batch.status === "partially_completed") && artifactDeadline(batch.artifactExpiresAt)?.expired === false && <button className="button primary" type="button" disabled={busy === batch.id} onClick={() => void download(batch.id)}>دریافت {new Intl.NumberFormat("fa-IR").format(batch.succeededCount)} گواهی در یک فایل ZIP</button>}
         <button className="button" type="button" aria-expanded={expanded.has(batch.id)} onClick={() => setExpanded(current => { const next = new Set(current); if (next.has(batch.id)) next.delete(batch.id); else next.add(batch.id); return next; })}>{expanded.has(batch.id) ? "بستن ردیف‌ها" : "نمایش ردیف‌ها"}</button>
-        <Link className="button" href={`/workspace/generation?rerunBatchId=${encodeURIComponent(batch.id)}`}>تنظیم اجرای تازه با همان نسخه‌ها</Link>
+        <Link className="button" onClick={() => sessionStorage.setItem("docresa-batch-scroll", String(window.scrollY))} href={`/workspace/generation?rerunBatchId=${encodeURIComponent(batch.id)}`}>تنظیم اجرای تازه با همان نسخه‌ها</Link>
       </div>
       {expanded.has(batch.id) && (items[batch.id] ? <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}>{item.outputName} — {labels[item.status] ?? item.status}{item.errorCode ? ` (${item.errorCode})` : ""}</li>)}</ul> : <p role="status">در حال بارگیری ردیف‌ها…</p>)}
       <details><summary>شناسهٔ اجرا</summary><bdi>{batch.id}</bdi></details>
     </section>)}
+    {cursor && <button className="button" type="button" onClick={() => setPages(value => value + 1)}>نمایش اجراهای بیشتر</button>}
   </div>;
 }

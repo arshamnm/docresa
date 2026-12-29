@@ -18,28 +18,56 @@ namespace Docresa.Api.Controllers;
 public sealed class BatchArtifactsController(DocresaDbContext database, IPrivateFileStore files) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<BatchStatusResponse>>> List([FromQuery] int limit = 50)
+    public async Task<IActionResult> List([FromQuery] int limit = 50, [FromQuery] bool paged = false,
+        [FromQuery] string? document = null, [FromQuery] string? dataset = null, [FromQuery] string? format = null, [FromQuery] string? cursor = null)
     {
         var ownerId = CurrentOwnerId();
         limit = Math.Clamp(limit, 1, 100);
-        var rows = await database.Batches.AsNoTracking().Where(row => row.OwnerId == ownerId)
-            .OrderByDescending(row => row.CreatedAt).Take(limit)
+        var snapshot = DateTimeOffset.UtcNow;
+        var offset = 0;
+        if (cursor is not null)
+        {
+            try
+            {
+                var token = JsonSerializer.Deserialize<BatchCursor>(Convert.FromBase64String(cursor));
+                if (token is null || token.Offset < 0 || token.Offset > 10000000) return BadRequest();
+                snapshot = token.Snapshot; offset = token.Offset;
+            }
+            catch (Exception exception) when (exception is FormatException or JsonException) { return BadRequest(); }
+        }
+        var query = database.Batches.AsNoTracking().Where(row => row.OwnerId == ownerId && row.CreatedAt <= snapshot);
+        static string Pattern(string text) => "%" + text.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        if (!string.IsNullOrWhiteSpace(document)) { var pattern = Pattern(document); query = query.Where(row => EF.Functions.ILike(row.DocumentTitleSnapshot, pattern, "\\")); }
+        if (!string.IsNullOrWhiteSpace(dataset)) { var pattern = Pattern(dataset); query = query.Where(row => EF.Functions.ILike(row.DatasetNameSnapshot, pattern, "\\")); }
+        if (!string.IsNullOrWhiteSpace(format))
+        {
+            var normalized = format.ToLowerInvariant();
+            if (normalized is not ("pdf" or "png" or "jpeg")) return BadRequest();
+            var json = JsonSerializer.Serialize(new { Format = normalized });
+            query = query.Where(row => EF.Functions.JsonContains(row.OutputOptionsJson, json));
+        }
+        var rows = await query.OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id).Skip(offset).Take(limit + (paged ? 1 : 0))
             .Select(row => new { Status = new BatchStatusResponse(row.Id, row.Status, row.RequestedCount, 0, 0, row.SucceededCount,
                 row.FailedCount, row.CanceledCount, row.Version, row.DocumentRevisionId, row.DatasetRevisionId,
                 row.CancelRequestedAt != null, row.RetainUntil), row.DocumentTitleSnapshot, row.DatasetNameSnapshot, row.CreatedAt, row.OutputOptionsJson }).ToListAsync(HttpContext.RequestAborted);
+        var hasMore = paged && rows.Count > limit;
+        if (hasMore) rows.RemoveAt(rows.Count - 1);
         var batchIds = rows.Select(row => row.Status.Id).ToArray();
         var expiry = await database.Artifacts.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId)
                 ).ToDictionaryAsync(row => row.BatchId, row => row.ExpiresAt, HttpContext.RequestAborted);
         var counts = await database.BatchItems.AsNoTracking().Where(row => row.OwnerId == ownerId && batchIds.Contains(row.BatchId))
             .GroupBy(row => new { row.BatchId, row.Status }).Select(group => new { group.Key.BatchId, group.Key.Status, Count = group.Count() })
             .ToListAsync(HttpContext.RequestAborted);
-        return Ok(rows.Select(row => row.Status with {
+        var result = rows.Select(row => row.Status with {
             ArtifactExpiresAt = expiry.TryGetValue(row.Status.Id, out var date) ? date : null,
             PendingCount = counts.Where(count => count.BatchId == row.Status.Id && count.Status == "pending").Sum(count => count.Count),
             RunningCount = counts.Where(count => count.BatchId == row.Status.Id && count.Status == "running").Sum(count => count.Count),
             DocumentTitle = row.DocumentTitleSnapshot, DatasetName = row.DatasetNameSnapshot, SubmittedAt = row.CreatedAt,
             Format = OutputFormat(row.OutputOptionsJson)
-        }).ToArray());
+        }).ToArray();
+        if (!paged) return Ok(result);
+        var nextCursor = hasMore ? Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new BatchCursor(snapshot, offset + limit))) : null;
+        return Ok(new { Items = result, NextCursor = nextCursor });
     }
 
     [HttpGet("{id:guid}")]
@@ -177,6 +205,8 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
             : throw new DocresaApiException(StatusCodes.Status401Unauthorized, "unauthorized", "برای انجام این درخواست وارد شوید.");
     }
 }
+
+public sealed record BatchCursor(DateTimeOffset Snapshot, int Offset);
 
 public sealed record BatchStatusResponse(Guid Id, string Status, int RequestedCount, int PendingCount, int RunningCount,
     int SucceededCount, int FailedCount, int CanceledCount, long Version, Guid DocumentRevisionId,
