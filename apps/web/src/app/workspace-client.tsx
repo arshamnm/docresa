@@ -145,11 +145,13 @@ export function NewDocumentPage() {
       if (response.status === 401) { router.replace(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`); return; }
       if (!response.ok) throw new Error(response.status === 413 ? "فضای ذخیره‌سازی کافی نیست." : "ساخت سند انجام نشد. عنوان و اندازه‌ها را بررسی کنید.");
       const document = await response.json() as { id: string };
-      router.push(`/workspace/documents/${document.id}/edit`);
+      router.push(window.matchMedia("(max-width: 1000px)").matches ? "/workspace" : `/workspace/documents/${document.id}/edit`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "ساخت سند انجام نشد."); }
     finally { setBusy(false); }
   }
   return <WorkspaceFrame><div className="workspace-heading"><Heading title="سند خالی جدید" description="اندازه و پس‌زمینهٔ صفحه را پیش از ورود به ویرایشگر انتخاب کنید." /></div>
+    <div className="narrow-only setup-card"><p>ویرایشگر به نمایشگر بزرگ‌تر از ۱۰۰۰ پیکسل نیاز دارد. می‌توانید سند را برای ویرایش روی رایانه ذخیره کنید.</p>
+      <div className="actions"><Link className="button" href="/workspace">بازگشت به سندها</Link><Link className="button" href="/workspace/datasets">مجموعه‌داده‌ها</Link><Link className="button" href="/workspace/batches">دریافت‌ها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
     <ValidatedForm className="setup-card stack-form" onSubmit={submit}><label>عنوان سند<input name="title" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="مثلاً گواهی حضور" /></label>
       <label>اندازهٔ صفحه<select value={preset} onChange={event => choosePreset(event.target.value)}><option value="a4-portrait">A4 عمودی</option><option value="a4-landscape">A4 افقی</option><option value="a5-portrait">A5 عمودی</option><option value="a5-landscape">A5 افقی</option><option value="custom">اندازهٔ دلخواه</option></select></label>
@@ -157,7 +159,7 @@ export function NewDocumentPage() {
         {dimensionErrors[field] && <small id={`${field}-limit`} role="alert">مقدار باید بین {displayDimension(10, unit)} و {displayDimension(2000, unit)} در واحد انتخاب‌شده باشد.</small>}</label>)}
         <label>واحد<select value={unit} onChange={event => changeUnit(event.target.value as PageUnit)}><option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="in">اینچ</option></select></label></div>
       <label className="color-field">پس‌زمینهٔ صفحه<input type="color" value={background} onChange={event => setBackground(event.target.value)} /><span>{background.toUpperCase()}</span></label>
-      <div className="form-actions"><Link className="button" href="/workspace">انصراف</Link><PrimaryButton disabled={busy}>{busy ? "در حال ساخت…" : "ساخت و ورود به ویرایشگر"}</PrimaryButton></div>
+      <div className="form-actions"><Link className="button" href="/workspace">انصراف</Link><span className="wide-only"><PrimaryButton disabled={busy}>{busy ? "در حال ساخت…" : "ساخت و ورود به ویرایشگر"}</PrimaryButton></span><span className="narrow-only"><PrimaryButton disabled={busy}>{busy ? "در حال ساخت…" : "ذخیره برای ویرایش روی رایانه"}</PrimaryButton></span></div>
     </ValidatedForm>
   </WorkspaceFrame>;
 }
@@ -788,7 +790,7 @@ return <main className={editorStyles.studio}>
           <IconButton icon="edit" label="تغییر عنوان سند" disabled={!document || saveState === "conflict" || saveState === "reauthentication_required"}
             onClick={() => { setTitleDraft(document?.title ?? ""); setTitleError(""); setEditingTitle(true); }} /></div>}
       </div>
-      <div className="actions">
+      <div className={`actions ${editorStyles.headerActions}`}>
         <span role="status" aria-live="polite">{statusLabel}</span>
         <IconButton icon="undo" label="واگرد" disabled={!editorState?.history.undo.length} onClick={undoEdit} />
         <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
@@ -799,7 +801,7 @@ return <main className={editorStyles.studio}>
       </div>
     </header>
     {previewOpen && design && <DocumentPreview design={design} onClose={() => setPreviewOpen(false)} />}
-    <p className={editorStyles.desktopNotice}>ویرایشگر کامل به نمایشگر بزرگ‌تر نیاز دارد. <Link href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></p>
+    <div className={editorStyles.desktopNotice}><p>ویرایشگر به نمایشگر بزرگ‌تر از ۱۰۰۰ پیکسل نیاز دارد. سند ذخیره‌شده روی رایانه قابل ویرایش است.</p><div className="actions"><Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link><Link className="button" href="/workspace/datasets" onClick={leaveWorkspace}>مجموعه‌داده‌ها</Link><Link className="button" href="/workspace/batches" onClick={leaveWorkspace}>دریافت‌ها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}
     {saveState === "reauthentication_required" && <div className="actions"><Link className="button" href={`/login?returnTo=${encodeURIComponent(window.location.pathname)}`} target="_blank">ورود دوباره در برگهٔ تازه</Link><button className="button" type="button" onClick={() => setSaveState("dirty")}>پس از ورود، ذخیره را دوباره امتحان کنید</button></div>}

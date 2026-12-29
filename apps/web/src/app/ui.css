@@ -327,3 +327,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 :root[data-theme="dark"] .save-indicator.pending { color: #e0bc77; }
 :root[data-theme="dark"] :is(.grid-column-head button, .grid-delete-row) { color: var(--danger); }
 :root[data-theme="dark"] :is(.grid-column-head button, .grid-delete-row):hover { background: #50352f; }
+.narrow-only { display: none; }
+@media (max-width: 1000px) {
+  .narrow-only { display: block; }
+  .wide-only { display: none; }
+}
