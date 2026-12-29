@@ -24,6 +24,7 @@ import type { Element, Variable } from "../../../../packages/document-schema/src
 import editorStyles from "./editor/editor.module.css";
 import { Brand, Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
 import { requestLeave, useLeaveGuard } from "./leave-guard";
+import { displayDimension, parseDimension, unitFactor, type PageUnit } from "./page-dimensions";
 
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
 type DocumentList = { items: DocumentSummary[]; nextCursor: string | null };
@@ -108,7 +109,9 @@ export function NewDocumentPage() {
   const [preset, setPreset] = useState("a4-portrait");
   const [width, setWidth] = useState("210");
   const [height, setHeight] = useState("297");
-  const [unit, setUnit] = useState("mm");
+  const [unit, setUnit] = useState<PageUnit>("mm");
+  const physical = useRef<{ width: number | null; height: number | null }>({ width: 210, height: 297 });
+  const [dimensionErrors, setDimensionErrors] = useState({ width: false, height: false });
   const [title, setTitle] = useState("");
   const [background, setBackground] = useState("#ffffff");
   const [busy, setBusy] = useState(false);
@@ -117,14 +120,25 @@ export function NewDocumentPage() {
   function choosePreset(value: string) {
     setPreset(value);
     const sizes: Record<string, [string, string]> = { "a4-portrait": ["210", "297"], "a4-landscape": ["297", "210"], "a5-portrait": ["148", "210"], "a5-landscape": ["210", "148"] };
-    if (sizes[value]) { setUnit("mm"); setWidth(sizes[value][0]); setHeight(sizes[value][1]); }
+    if (sizes[value]) { setUnit("mm"); setWidth(sizes[value][0]); setHeight(sizes[value][1]);
+      physical.current = { width: Number(sizes[value][0]), height: Number(sizes[value][1]) }; setDimensionErrors({ width: false, height: false }); }
+  }
+  function changeDimension(field: "width" | "height", value: string) {
+    setPreset("custom"); (field === "width" ? setWidth : setHeight)(value);
+    const parsed = parseDimension(value);
+    physical.current[field] = parsed === null ? null : parsed * unitFactor[unit];
+    const mm = physical.current[field];
+    setDimensionErrors(current => ({ ...current, [field]: mm === null || mm < 10 || mm > 2000 }));
+  }
+  function changeUnit(next: PageUnit) {
+    setWidth(displayDimension(physical.current.width, next)); setHeight(displayDimension(physical.current.height, next)); setUnit(next);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
-    const rawWidth = Number(width); const rawHeight = Number(height);
-    const factor = unit === "mm" ? 1 : unit === "cm" ? 10 : 25.4;
-    const widthMm = rawWidth * factor; const heightMm = rawHeight * factor;
-    if (!Number.isFinite(widthMm) || !Number.isFinite(heightMm) || widthMm < 10 || heightMm < 10 || widthMm > 2000 || heightMm > 2000) { setError("عرض و ارتفاع باید بین ۱۰ تا ۲۰۰۰ میلی‌متر باشند."); return; }
+    const { width: widthMm, height: heightMm } = physical.current;
+    const invalid = (mm: number | null) => mm === null || mm < 10 || mm > 2000;
+    setDimensionErrors({ width: invalid(widthMm), height: invalid(heightMm) });
+    if (widthMm === null || heightMm === null || invalid(widthMm) || invalid(heightMm)) return;
     setBusy(true);
     try {
       const response = await csrfFetch("/api/v1/documents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), widthMm, heightMm, backgroundColor: background }) });
@@ -139,7 +153,9 @@ export function NewDocumentPage() {
     {error && <Notice error>{error}</Notice>}
     <ValidatedForm className="setup-card stack-form" onSubmit={submit}><label>عنوان سند<input name="title" required maxLength={200} value={title} onChange={event => setTitle(event.target.value)} placeholder="مثلاً گواهی حضور" /></label>
       <label>اندازهٔ صفحه<select value={preset} onChange={event => choosePreset(event.target.value)}><option value="a4-portrait">A4 عمودی</option><option value="a4-landscape">A4 افقی</option><option value="a5-portrait">A5 عمودی</option><option value="a5-landscape">A5 افقی</option><option value="custom">اندازهٔ دلخواه</option></select></label>
-      <div className="dimension-grid"><label>عرض<input type="number" min="0.1" step="any" required value={width} onChange={event => { setPreset("custom"); setWidth(event.target.value); }} /></label><label>ارتفاع<input type="number" min="0.1" step="any" required value={height} onChange={event => { setPreset("custom"); setHeight(event.target.value); }} /></label><label>واحد<select value={unit} onChange={event => { setPreset("custom"); setUnit(event.target.value); }}><option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="in">اینچ</option></select></label></div>
+      <div className="dimension-grid">{([ ["width", "عرض", width], ["height", "ارتفاع", height] ] as const).map(([field, label, value]) => <label key={field}>{label}<input aria-label={label} type="text" inputMode="decimal" required value={value} aria-invalid={dimensionErrors[field]} aria-describedby={dimensionErrors[field] ? `${field}-limit` : undefined} onChange={event => changeDimension(field, event.target.value)} />
+        {dimensionErrors[field] && <small id={`${field}-limit`} role="alert">مقدار باید بین {displayDimension(10, unit)} و {displayDimension(2000, unit)} در واحد انتخاب‌شده باشد.</small>}</label>)}
+        <label>واحد<select value={unit} onChange={event => changeUnit(event.target.value as PageUnit)}><option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="in">اینچ</option></select></label></div>
       <label className="color-field">پس‌زمینهٔ صفحه<input type="color" value={background} onChange={event => setBackground(event.target.value)} /><span>{background.toUpperCase()}</span></label>
       <div className="form-actions"><Link className="button" href="/workspace">انصراف</Link><PrimaryButton disabled={busy}>{busy ? "در حال ساخت…" : "ساخت و ورود به ویرایشگر"}</PrimaryButton></div>
     </ValidatedForm>
