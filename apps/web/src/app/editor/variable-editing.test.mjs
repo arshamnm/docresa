@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { insertVariableAt, nextVariableKey, replaceVariableTokens, resolveDefaultPreview, resolveVariablePreview, validateVariableKey } from "./variable-editing.ts";
+import { insertVariableAt, nextVariableKey, replaceVariableTokens, resolveDefaultPreview, resolveVariablePreview, textLayerName, validateVariableKey } from "./variable-editing.ts";
 
 const variable = (id, key = id, defaultValue = null) => ({ id, key, label: key, required: false, defaultValue });
 
@@ -35,5 +35,12 @@ test("deleting an in-use variable substitutes its default and preview values sta
   const segments = [{ kind: "variable", variableId: "name" }, { kind: "literal", text: " / " }, { kind: "variable", variableId: "name" }];
   assert.deepEqual(replaceVariableTokens(segments, "name", "دوست"), [{ kind: "literal", text: "دوست" }, { kind: "literal", text: " / " }, { kind: "literal", text: "دوست" }]);
   assert.deepEqual(resolveVariablePreview([variable("name", "name", "پیش‌فرض")], { name: "نمونه" }, true), { name: "نمونه" });
-  assert.deepEqual(resolveVariablePreview([variable("name")], {}, false), { name: "{{name}}" });
+  assert.deepEqual(resolveVariablePreview([variable("name")], {}, false), { name: "‹name›" });
+});
+
+test("editor samples fall back to readable labels and text layers use their content", () => {
+  const field = { ...variable("id", "field_1"), label: "نام گیرنده" };
+  assert.deepEqual(resolveVariablePreview([field], {}, true), { id: "‹نام گیرنده›" });
+  assert.deepEqual(resolveVariablePreview([field], { id: "سارا" }, true), { id: "سارا" });
+  assert.equal(textLayerName([{ kind: "literal", text: "گواهی حضور " }, { kind: "variable", variableId: "id" }], [field]), "گواهی حضور نام گیرنده");
 });

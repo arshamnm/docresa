@@ -6,6 +6,7 @@ import type { Text, TextSegment, Variable } from "../../../../../packages/docume
 import { ColorField } from "./color-field";
 import { RichTextEditor } from "./rich-text-editor";
 import { IconButton } from "./editor-icon";
+import { textLayerName } from "./variable-editing";
 import styles from "./editor.module.css";
 
 const curatedFonts = fontManifest.fonts.filter(font => font.id === "vazirmatn" || font.id === "noto-sans");
@@ -16,15 +17,19 @@ export function TextProperties({ text, variables, update }: { text: Text; variab
   const open = modalSegments !== null;
   useEffect(() => { if (open && !modal.current?.open) modal.current?.showModal(); }, [open]);
   function close() { modal.current?.close(); setModalSegments(null); }
+  function updateSegments(segments: TextSegment[]) {
+    const automatic = text.name === "متن تازه" || text.name === textLayerName(text.segments, variables);
+    update({ ...text, segments, name: automatic ? textLayerName(segments, variables) : text.name });
+  }
   return <>
     <div className={styles.layerRow}><span className={styles.variableName}>متن</span>
       <IconButton icon="fit" label="بازکردن ویرایشگر بزرگ متن" onClick={() => setModalSegments(text.segments)} />
     </div>
-    <RichTextEditor text={text} variables={variables} label="متن" onChange={segments => update({ ...text, segments })} />
+    <RichTextEditor text={text} variables={variables} label="متن" onChange={updateSegments} />
     {modalSegments && <dialog ref={modal} className={styles.textDialog} onCancel={event => { event.preventDefault(); close(); }}>
       <h2>ویرایش متن</h2>
       <RichTextEditor text={{ ...text, segments: modalSegments }} variables={variables} label="متن در پنجرهٔ ویرایش" onChange={setModalSegments} />
-      <footer><button className="button" type="button" onClick={close}>انصراف</button><button className="button primary" type="button" onClick={() => { update({ ...text, segments: modalSegments }); close(); }}>ذخیره</button></footer>
+      <footer><button className="button" type="button" onClick={close}>انصراف</button><button className="button primary" type="button" onClick={() => { updateSegments(modalSegments); close(); }}>ذخیره</button></footer>
     </dialog>}
     <div className={styles.propertyGrid}>
       <label className={styles.propertyField}>قلم سند<select aria-label="قلم سند" value={text.fontId} onChange={event => update({ ...text, fontId: event.currentTarget.value })}>

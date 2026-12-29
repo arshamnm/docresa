@@ -80,8 +80,13 @@ export function insertVariableAt(segments: TextSegment[], start: number, end: nu
 export function resolveVariablePreview(variables: Variable[], sampleValues: Record<string, string>, enabled: boolean) {
   return Object.fromEntries(variables.map(variable => [
     variable.id,
-    enabled ? (sampleValues[variable.id] ?? variable.defaultValue ?? "") : `{{${variable.key}}}`,
+    enabled ? (sampleValues[variable.id]?.trim() || variable.defaultValue?.trim() || `‹${variable.label}›`) : `‹${variable.label}›`,
   ]));
+}
+
+export function textLayerName(segments: TextSegment[], variables: Variable[]) {
+  return segments.map(segment => segment.kind === "literal" ? segment.text : variables.find(variable => variable.id === segment.variableId)?.label ?? "متغیر")
+    .join("").trim().replace(/\s+/g, " ").slice(0, 80) || "متن تازه";
 }
 
 export function resolveDefaultPreview(variables: Variable[]) {

@@ -117,6 +117,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
 
   if (rowIndices.length === 0) return null;
   return <section className="generation-section"><h2>پیش‌نمایش ردیف انتخاب‌شده</h2>
+    <p>منبع پیش‌نمایش دادهٔ واقعی مجموعه‌داده است. نسخهٔ سند <bdi>{document.currentRevisionId}</bdi> · نسخهٔ داده <bdi>{dataset.currentRevisionId}</bdi></p>
     <div className="generation-preview-controls">
       <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(0)}>نخستین</button>
       <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(value => Math.max(0, value - 1))}>قبلی</button>

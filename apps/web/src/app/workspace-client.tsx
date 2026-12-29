@@ -216,7 +216,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [layerDrop, setLayerDrop] = useState<{ id: string; side: "top" | "bottom" } | null>(null);
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
-  const [samplePreview, setSamplePreview] = useState(false);
+  const [samplePreview, setSamplePreview] = useState(true);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
