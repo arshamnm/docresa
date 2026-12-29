@@ -76,6 +76,20 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
   const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [overflowIds, setOverflowIds] = useState<string[]>([]);
+  const longestPosition = useMemo(() => {
+    const indexes = new Map(dataset.data.columns.map((column, index) => [column.id, index]));
+    let longest = 0, size = -1;
+    rowIndices.forEach((rowIndex, position) => {
+      const row = dataset.data.rows[rowIndex] ?? [];
+      const length = variables.reduce((max, variable) => {
+        const mapping = mappings[variable.id];
+        const value = mapping?.source === "column" && mapping.columnId ? row[indexes.get(mapping.columnId) ?? -1] : variable.defaultValue;
+        return Math.max(max, value?.length ?? 0);
+      }, 0);
+      if (length > size) { size = length; longest = position; }
+    });
+    return longest;
+  }, [dataset, variables, mappings, rowIndices]);
   useEffect(() => { setPosition(0); }, [rowIndices.join(","), document.currentRevisionId, dataset.currentRevisionId]);
   const rowIndex = rowIndices[Math.min(position, Math.max(rowIndices.length - 1, 0))];
 
@@ -120,6 +134,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     <p>منبع پیش‌نمایش دادهٔ واقعی مجموعه‌داده است. نسخهٔ سند <bdi>{document.currentRevisionId}</bdi> · نسخهٔ داده <bdi>{dataset.currentRevisionId}</bdi></p>
     <div className="generation-preview-controls">
       <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(0)}>نخستین</button>
+      <button className="button secondary" type="button" disabled={position === longestPosition} onClick={() => setPosition(longestPosition)}>طولانی‌ترین نام</button>
       <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(value => Math.max(0, value - 1))}>قبلی</button>
       <label>ردیف<select value={rowIndex} onChange={event => setPosition(Number(event.target.selectedOptions[0].dataset.position))}>{rowIndices.map((index, itemPosition) => <option key={index} value={index} data-position={itemPosition}>ردیف اصلی {index + 1}</option>)}</select></label>
       <button className="button secondary" type="button" disabled={position >= rowIndices.length - 1} onClick={() => setPosition(value => Math.min(rowIndices.length - 1, value + 1))}>بعدی</button>
@@ -127,6 +142,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     </div>
     <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${rowIndex + 1}`} />
     {status && <p aria-live="polite">{status}</p>}
+    <p>این پیش‌نمایش یک ردیف را نشان می‌دهد. برای بررسی چیدمان، نخستین و طولانی‌ترین نام را ببینید.</p>
     {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {rowIndex + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
   </section>;
 }
@@ -370,7 +386,7 @@ export function GenerationSetupPage() {
           {!allRows && <div className="generation-rows">{dataset.data.rows.map((row, index) => <label key={index}><input type="checkbox" checked={selectedRows.has(index)} onChange={event => toggleRow(index, event.target.checked)} /><span>ردیف {index + 1} · {row.find(value => value.trim())?.slice(0, 48) || "خالی"}</span></label>)}</div>}
         </section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">
-          <label>قالب<select value={format} onChange={event => { setFormat(event.target.value as typeof format); setValidation(null); }}><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+          <label>قالب<select aria-label="قالب" value={format} onChange={event => { setFormat(event.target.value as typeof format); setValidation(null); }}><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
           {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => { setDpi(Number(event.target.value)); setValidation(null); }}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
           {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} /></label>}
           <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => { setFilenameColumnId(event.target.value); setValidation(null); }}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
@@ -386,14 +402,14 @@ export function GenerationSetupPage() {
           {validation.warningCodes.length > 0 && <label className="generation-confirm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}
           {validation.canGenerate && <Notice inline>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
         </section>}
-        {validation && <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
-          rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />}
+        <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
+          rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
       </>}
       </fieldset>
       {(uncertain || validation?.canGenerate) && <section className="generation-section">
-        <p>{uncertain ? "درخواست قبلی با همان کلید ارسال خواهد شد." : "تنظیمات و پیش‌نمایش را بررسی کنید. با تأیید، تولید گروهی آغاز می‌شود."}</p>
+        <p>{uncertain ? "درخواست قبلی با همان کلید ارسال خواهد شد." : "با تأیید، فایل‌های جداگانه ساخته می‌شوند و در یک فایل ZIP برای دریافت قرار می‌گیرند."}</p>
         <button className="button primary" type="button" disabled={busy || (!uncertain && Boolean(validation?.warningCodes.length) && !acknowledged)}
-          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : "تأیید و شروع تولید"}</button>
+          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : `ساخت ${new Intl.NumberFormat("fa-IR").format(allRows ? dataset?.data.rows.length ?? 0 : selectedRows.size)} فایل ${format.toUpperCase()}`}</button>
       </section>}
       {recipientMode && <dialog ref={recipientDialog} className="confirm-dialog" onCancel={() => { if (!recipientBusy) setRecipientMode(null); }}>
         <form className="stack-form" onSubmit={event => void createRecipient(event)}><h2>{recipientMode === "paste" ? "چسباندن داده‌ها" : "ساخت مجموعه‌داده"}</h2>

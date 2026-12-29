@@ -12,9 +12,9 @@ const { chromium } = require(path.resolve('backend/src/Docresa.Worker/bin/Releas
     for (const format of ['PDF','PNG','JPEG']) await page.getByRole('heading', { name: `گواهی QA · ${format}` }).waitFor();
     const card = page.locator('section.setup-card').filter({ hasText: 'PDF' });
     const download = page.waitForEvent('download');
-    await card.getByRole('button', { name: 'دریافت ZIP' }).click();
+    await card.getByRole('button', { name: /گواهی در یک فایل ZIP/ }).click();
     assert.equal((await download).suggestedFilename(), 'گواهی-QA-000000000000.zip');
-    assert.equal(await page.getByRole('button', { name: 'دریافت ZIP' }).count(), 2);
+    assert.equal(await page.getByRole('button', { name: /گواهی در یک فایل ZIP/ }).count(), 2);
     console.log('PASS: distinct formats and selected-run download filename while another run is queued');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

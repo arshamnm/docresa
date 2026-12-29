@@ -17,7 +17,7 @@ const { chromium } = require(path.resolve('backend/src/Docresa.Worker/bin/Releas
       status = 'completed'; version++;
       await page.getByText('row0 — موفق').waitFor({ timeout: 10000 });
       results.push(await page.getByText(/مهلت دریافت تا/).innerText());
-      assert.equal(await page.getByRole('button', { name: 'دریافت ZIP' }).count(), 1);
+      assert.equal(await page.getByRole('button', { name: /گواهی در یک فایل ZIP/ }).count(), 1);
       await page.close();
     }
     assert.equal(results[0], results[1]);
