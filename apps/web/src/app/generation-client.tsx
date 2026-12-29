@@ -18,6 +18,15 @@ import { findElement } from "./editor/layer-tree";
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
 
 function normalize(value: string) { return value.normalize("NFKC").trim().toLocaleLowerCase("en-US"); }
+function formatRevisionDate(value: string) {
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }).format(date) : "در دسترس نیست";
+}
+async function revisionDate(kind: "documents" | "datasets", id: string, revision: string) {
+  const response = await fetch(`/api/v1/${kind}/${encodeURIComponent(id)}/revisions/${encodeURIComponent(revision)}`, { credentials: "include", cache: "no-store" });
+  if (!response.ok) throw new Error("تاریخ نسخه بارگیری نشد.");
+  return (await response.json() as { createdAt: string }).createdAt;
+}
 
 function referencedVariables(design: DocresaDocumentV1): Variable[] {
   const referenced = new Set<string>();
@@ -213,6 +222,20 @@ export function GenerationSetupPage() {
     batchId: string; documentId: string; documentRevisionId: string; datasetId: string; datasetRevisionId: string;
     selectedRows: number[]; bindings: GenerationBinding[]; output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null };
   } | null>(null);
+  const [revisionMode, setRevisionMode] = useState<"original" | "latest">("original");
+  const [revisionConfirmed, setRevisionConfirmed] = useState(false);
+  const [originalColumns, setOriginalColumns] = useState<DatasetDocument["data"]["columns"]>([]);
+  const [revisionDates, setRevisionDates] = useState<{ document: string; dataset: string } | null>(null);
+
+  useEffect(() => {
+    if (!rerunSetup) return;
+    let current = true;
+    void fetch(`/api/v1/datasets/${encodeURIComponent(rerunSetup.datasetId)}/revisions/${encodeURIComponent(rerunSetup.datasetRevisionId)}`, { credentials: "include", cache: "no-store" })
+      .then(async response => { if (!response.ok) throw new Error(); return await response.json() as { data: DatasetDocument["data"] }; })
+      .then(revision => { if (current) setOriginalColumns(revision.data.columns); })
+      .catch(() => { if (current) setError("ستون‌های نسخهٔ پیشین بارگیری نشدند."); });
+    return () => { current = false; };
+  }, [rerunSetup]);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -251,25 +274,33 @@ export function GenerationSetupPage() {
     setDocument(null); setDataset(null); setValidation(null); setMappings({});
     if (documentId) void (async () => {
       const value = await loadDocument(documentId);
-      if (rerunSetup?.documentId === documentId) {
+      if (rerunSetup?.documentId === documentId && revisionMode === "original") {
         const revisionResponse = await fetch(`/api/v1/documents/${encodeURIComponent(documentId)}/revisions/${encodeURIComponent(rerunSetup.documentRevisionId)}`, { credentials: "include", cache: "no-store" });
         if (!revisionResponse.ok) throw new Error();
-        const revision = await revisionResponse.json() as { id: string; design: DocresaDocumentV1 };
+        const revision = await revisionResponse.json() as { id: string; design: DocresaDocumentV1; createdAt: string };
         value.currentRevisionId = revision.id; value.design = revision.design;
+        if (current) setRevisionDates(previous => ({ document: revision.createdAt, dataset: previous?.dataset ?? "" }));
+      } else if (current && rerunSetup?.documentId === documentId) {
+        const date = await revisionDate("documents", documentId, value.currentRevisionId);
+        if (current) setRevisionDates(previous => ({ document: date, dataset: previous?.dataset ?? "" }));
       }
       if (current) setDocument(value);
     })().catch(() => { if (current) setError("سند انتخاب‌شده بارگیری نشد."); });
     if (datasetId) void loadDataset(datasetId).then(value => {
       if (!current) return;
-      if (rerunSetup?.datasetId === datasetId) {
+      if (rerunSetup?.datasetId === datasetId && revisionMode === "original") {
         void fetch(`/api/v1/datasets/${encodeURIComponent(datasetId)}/revisions/${encodeURIComponent(rerunSetup.datasetRevisionId)}`, { credentials: "include", cache: "no-store" })
-          .then(async response => { if (!response.ok) throw new Error(); return await response.json() as { id: string; data: DatasetDocument["data"] }; })
-          .then(revision => { if (current) setDataset({ ...value, currentRevisionId: revision.id, data: revision.data }); })
+          .then(async response => { if (!response.ok) throw new Error(); return await response.json() as { id: string; data: DatasetDocument["data"]; createdAt: string }; })
+          .then(revision => { if (current) { setDataset({ ...value, currentRevisionId: revision.id, data: revision.data }); setSelectedRows(new Set(rerunSetup.selectedRows)); setRevisionDates(previous => ({ document: previous?.document ?? "", dataset: revision.createdAt })); } })
           .catch(() => { if (current) setError("نسخهٔ مجموعه‌داده برای اجرای تازه بارگیری نشد."); });
-      } else { setDataset(value); setSelectedRows(new Set()); setFilenameColumnId(""); }
+      } else { setDataset(value); if (rerunSetup?.datasetId === datasetId) {
+        void revisionDate("datasets", datasetId, value.currentRevisionId).then(date => { if (current) setRevisionDates(previous => ({ document: previous?.document ?? "", dataset: date })); })
+          .catch(() => { if (current) setError("تاریخ نسخهٔ داده بارگیری نشد."); });
+        setSelectedRows(new Set(rerunSetup.selectedRows.filter(index => index < value.data.rows.length)));
+      } else { setSelectedRows(new Set()); setFilenameColumnId(""); } }
     }).catch(() => { if (current) setError("مجموعه‌دادهٔ انتخاب‌شده بارگیری نشد."); });
     return () => { current = false; };
-  }, [documentId, datasetId, rerunSetup]);
+  }, [documentId, datasetId, rerunSetup, revisionMode]);
 
   const variables = useMemo(() => document ? referencedVariables(document.design) : [], [document]);
 
@@ -279,9 +310,14 @@ export function GenerationSetupPage() {
       const saved = new Map(rerunSetup.bindings.map(binding => [binding.variableId, binding]));
       setMappings(Object.fromEntries(variables.map(variable => {
         const binding = saved.get(variable.id);
-        return [variable.id, binding?.source === "column" && binding.columnId
-          ? { source: "column", columnId: binding.columnId, confirmed: true }
-          : { source: "default", columnId: null, confirmed: true }];
+        const column = dataset.data.columns.find(item => item.id === binding?.columnId);
+        const old = originalColumns.find(item => item.id === binding?.columnId);
+        const suggested = !column && binding?.source === "column" ? suggest(variable, dataset) : null;
+        const unchanged = revisionMode === "original" || (Boolean(column) && column?.header === old?.header);
+        return [variable.id, binding?.source === "column" && column
+          ? { source: "column", columnId: column.id, confirmed: unchanged }
+          : suggested ? { source: "column", columnId: suggested, confirmed: false }
+          : { source: "default", columnId: null, confirmed: revisionMode === "original" && binding?.source === "default" }];
       })));
       return;
     }
@@ -290,7 +326,7 @@ export function GenerationSetupPage() {
       return [variable.id, columnId ? { source: "column", columnId, confirmed: false } :
         { source: "default", columnId: null, confirmed: false }];
     })));
-  }, [dataset, variables, rerunSetup, documentId, datasetId]);
+  }, [dataset, variables, rerunSetup, documentId, datasetId, revisionMode, originalColumns]);
 
   function updateMapping(variableId: string, next: Mapping) {
     setMappings(current => ({ ...current, [variableId]: next })); setValidation(null);
@@ -363,6 +399,19 @@ export function GenerationSetupPage() {
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
       <fieldset className="generation-fields" disabled={busy || uncertain}>
+      {rerunSetup && <section className="generation-section"><h2>نسخه‌های اجرای تازه</h2>
+        <label><input type="radio" name="revisionMode" checked={revisionMode === "original"} onChange={() => { setRevisionMode("original"); setRevisionConfirmed(false); }} /> اجرای دوباره با داده‌های قبلی</label>
+        <label><input type="radio" name="revisionMode" checked={revisionMode === "latest"} onChange={() => { setRevisionMode("latest"); setRevisionConfirmed(false); }} /> استفاده از آخرین داده‌ها</label>
+        {revisionDates && <p>تاریخ نسخهٔ سند: {formatRevisionDate(revisionDates.document)} · تاریخ نسخهٔ داده: {formatRevisionDate(revisionDates.dataset)}</p>}
+        {revisionMode === "latest" && <>
+          <p>ردیف‌های پیشین بر اساس شمارهٔ ردیف انتخاب می‌شوند. ترتیب و نام‌ها را پیش از تولید بررسی کنید.</p>
+          <ul>{originalColumns.map(old => {
+            const next = dataset?.data.columns.find(column => column.id === old.id);
+            return !next || next.header !== old.header ? <li key={old.id}>{old.header} · {next ? `نام تازه ${next.header}` : "ستون حذف شده است"}</li> : null;
+          })}</ul>
+          <label className="generation-confirm"><input type="checkbox" checked={revisionConfirmed} onChange={event => { setRevisionConfirmed(event.target.checked); setValidation(null); }} /> نسخه‌ها و ردیف‌های تازه را بررسی کردم</label>
+        </>}
+      </section>}
       <section className="generation-section"><h2>سند و مجموعه‌داده</h2><div className="generation-selects">
         <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -393,7 +442,7 @@ export function GenerationSetupPage() {
         </div></section>
         {variables.filter(variable => !mappings[variable.id]?.confirmed).map(variable => <p key={variable.id}><a href={`#mapping-${variable.id}`}>برای ادامه، اتصال {variable.label} را تأیید کنید.</a></p>)}
         {!allRows && selectedRows.size === 0 && <p>برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
-        <button className="button primary" type="button" disabled={busy || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
+        <button className="button primary" type="button" disabled={busy || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
           <ul className="generation-diagnostics">{[...new Map(validation.diagnostics.map(item => [`${item.code}:${item.variableId ?? ""}:${item.columnId ?? ""}:${item.code === "default_substitution" ? "" : item.rowIndex ?? ""}`, item])).values()].map((item, index) => <li key={`${item.code}-${index}`}>{item.code === "unused_column" ? unusedColumnMessage(item.columnId, dataset?.data.columns ?? []) : messages[item.code] ?? item.code}{item.variableId && <> · <a href={`#mapping-${item.variableId}`}>اتصال {variables.find(variable => variable.id === item.variableId)?.label ?? "متغیر"}</a></>}{item.rowIndex !== null && item.code !== "default_substitution" ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
