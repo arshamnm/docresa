@@ -1,34 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { renderDocument, type RenderOptions } from "../../../../../packages/renderer/src/index";
-import fontManifest from "../../../../../packages/renderer/fonts/manifest.json";
+import { renderDocument } from "../../../../../packages/renderer/src/index";
+import { renderOptions, resolveOwnedAsset } from "./document-rendering";
 import type { DocumentDesign, EditorTool } from "./editor-state";
 import type { Element } from "../../../../../packages/document-schema/src/generated/document-v1";
 import { CanvasOverlays, type CanvasBox } from "./canvas-overlays";
 import { constrainMovement, createManipulationAdapter, movementAxis, translateMatrix, zoomAtPoint, type Affine, type Guide, type Point, type Viewport } from "./geometry";
 import styles from "./editor.module.css";
 import { Notice } from "../components";
-
-type FontEntry = { id: string; codePointRanges: [number, number][] };
-const fonts = fontManifest.fonts as unknown as FontEntry[];
-const renderOptions: Omit<RenderOptions, "assets"> = {
-  supportedFontIds: new Set(fonts.map(font => font.id)),
-  fontCodePointRanges: Object.fromEntries(fonts.map(font => [font.id, font.codePointRanges])),
-};
-
-async function resolveOwnedAsset(assetId: string): Promise<{ mediaType: string; dataUrl: string }> {
-  const response = await fetch(`/api/v1/assets/${encodeURIComponent(assetId)}`, { credentials: "include", cache: "no-store" });
-  if (!response.ok) throw new Error(response.status === 404 ? "دارایی در دسترس نیست." : "بارگیری دارایی انجام نشد.");
-  const blob = await response.blob();
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("خواندن تصویر انجام نشد."));
-    reader.onerror = () => reject(new Error("خواندن تصویر انجام نشد."));
-    reader.readAsDataURL(blob);
-  });
-  return { mediaType: response.headers.get("Content-Type")?.split(";")[0] ?? blob.type, dataUrl };
-}
 
 export function EditorCanvas({ design, values, selectedElementIds, activeTool, viewport, guides, guidesVisible, onSelect, onTranslate, onSnap, onViewportChange, onGuide, onResize }: {
   design: DocumentDesign;

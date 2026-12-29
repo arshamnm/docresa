@@ -12,6 +12,7 @@ import { EditorCanvas } from "./editor/editor-canvas";
 import { TextProperties } from "./editor/text-properties";
 import { VariableEditor } from "./editor/variable-editor";
 import { EditorIcon, IconButton } from "./editor/editor-icon";
+import { DocumentPreview } from "./editor/document-preview";
 import { ColorField } from "./editor/color-field";
 import { SliderField } from "./editor/slider-field";
 import { referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
@@ -197,6 +198,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [guidePosition, setGuidePosition] = useState("100");
   const [alignmentTarget, setAlignmentTarget] = useState<"page" | "selection">("page");
   const [samplePreview, setSamplePreview] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
@@ -756,11 +758,13 @@ return <main className={editorStyles.studio}>
         <span role="status" aria-live="polite">{statusLabel}</span>
         <IconButton icon="undo" label="واگرد" disabled={!editorState?.history.undo.length} onClick={undoEdit} />
         <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
+        <button className="button" type="button" disabled={!design} onClick={() => setPreviewOpen(true)}>پیش نمایش</button>
         <button className="button primary" type="button" disabled={renaming || !design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }}>ذخیرهٔ تغییرها</button>
         <button className="button" type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
         <Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link>
       </div>
     </header>
+    {previewOpen && design && <DocumentPreview design={design} onClose={() => setPreviewOpen(false)} />}
     <p className={editorStyles.desktopNotice}>ویرایشگر کامل به نمایشگر بزرگ‌تر نیاز دارد. <Link href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link></p>
     {error && <Notice error>{error}</Notice>}
     {saveState === "conflict" && !conflictDismissed && <div className="actions"><button className="button" type="button" onClick={() => { if (window.confirm("نسخهٔ سرور جایگزین تغییرهای محلی شود؟")) void load(); }}>بارگذاری نسخهٔ سرور</button><button className="button" type="button" onClick={() => void saveAsCopy()}>ساخت سند از تغییرهای محلی</button><button className="text-button" type="button" onClick={() => setConflictDismissed(true)}>ادامه با تغییرهای محلی</button><span>ذخیرهٔ خودکار تا حل تعارض متوقف است؛ تغییرهای محلی در این برگه باقی می‌مانند.</span></div>}

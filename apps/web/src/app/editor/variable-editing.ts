@@ -83,3 +83,9 @@ export function resolveVariablePreview(variables: Variable[], sampleValues: Reco
     enabled ? (sampleValues[variable.id] ?? variable.defaultValue ?? "") : `{{${variable.key}}}`,
   ]));
 }
+
+export function resolveDefaultPreview(variables: Variable[]) {
+  return Object.fromEntries(variables.map(variable => [
+    variable.id, variable.defaultValue?.trim() ? variable.defaultValue : variable.key,
+  ]));
+}

@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0035](tracking/sessions/S0035.md)
+- Last session: [S0036](tracking/sessions/S0036.md)
 
 ## Current reality
+
+[S0036](tracking/sessions/S0036.md) adds the editor preview modal with default values and key fallback. Web checks and focused Chromium verification passed. H02 remains in progress.
 
 [S0035](tracking/sessions/S0035.md) implements the five App Modifications cards in separate commits. Focused web checks passed. The cards are ready for user review.
 
@@ -74,7 +76,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Review the five App Modifications cards in Trello. Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `.\run-local.bat` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
+Review the new editor preview modal. Finish H02's full Farsi view/state, keyboard, bidi and native IME review against `docs/plans/Docresa_Phase_1_Frontend_Brief.md` and `docs/ui_design/`. Use `.\run-local.bat` and `node scripts/smoke-release-ui.cjs` with the local browser cache. Obtain the actual target host, operational contact and off-host backup destination from the operator for H04/H07, then verify deployment, backup and notices there. Complete H08 and the deferred gate reports only after the required evidence exists.
 
 ## Phase 1 final acceptance
 

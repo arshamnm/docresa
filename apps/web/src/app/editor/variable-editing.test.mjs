@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { insertVariableAt, nextVariableKey, replaceVariableTokens, resolveVariablePreview, validateVariableKey } from "./variable-editing.ts";
+import { insertVariableAt, nextVariableKey, replaceVariableTokens, resolveDefaultPreview, resolveVariablePreview, validateVariableKey } from "./variable-editing.ts";
 
 const variable = (id, key = id, defaultValue = null) => ({ id, key, label: key, required: false, defaultValue });
+
+test("document preview uses defaults and falls back to keys for empty values", () => {
+  assert.deepEqual(resolveDefaultPreview([
+    variable("a", "name", "آوا"), variable("b", "city", ""), variable("c", "code", null), variable("d", "date", "  "),
+  ]), { a: "آوا", b: "city", c: "code", d: "date" });
+});
 
 test("variable keys use the specified syntax and case-insensitive uniqueness with Farsi messages", () => {
   const variables = [variable("id-one", "first")];
