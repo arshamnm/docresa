@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent,
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { createDataset, listDatasets, loadDataset, renameDataset, saveDataset, type DatasetDocument, type DatasetSummary, type DatasetTable } from "../api/datasets";
 import { Heading, Notice, WorkspaceFrame } from "./components";
-import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
+import { createColumn, headerIssues, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
 import { EditorIcon, type EditorIconName } from "./editor/editor-icon";
 import { useLeaveGuard } from "./leave-guard";
 
@@ -81,6 +81,8 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const [undoReady, setUndoReady] = useState(false);
   const [redoReady, setRedoReady] = useState(false);
   const [activeCell, setActiveCell] = useState<CellLocation | null>(null);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteHeaders, setPasteHeaders] = useState(false);
   const pendingFocus = useRef<CellLocation | null>(null);
   const gridScroll = useRef<HTMLDivElement>(null);
   const history = useRef<DatasetTable[]>([]);
@@ -182,6 +184,10 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
     if (!target) return;
     const input = gridScroll.current?.querySelector<HTMLInputElement>(`input[data-cell="${target.row}:${target.column}"]`);
     if (input) { pendingFocus.current = null; input.focus(); }
+    else if (table && target.row < table.rows.length) {
+      virtualizer.scrollToIndex(target.row, { align: "auto" });
+      if (table.columns.length > 12) columnVirtualizer.scrollToIndex(target.column, { align: "auto" });
+    }
   });
 
   function paste(event: ClipboardEvent<HTMLInputElement>, location: CellLocation) {
@@ -196,6 +202,12 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   function navigate(event: KeyboardEvent<HTMLInputElement>, location: CellLocation) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
+    if (event.key === "Enter" && table && location.row === table.rows.length - 1) {
+      event.preventDefault();
+      if (table.rows.length >= maxDatasetRows) { setError("سقف ۵۰۰ ردیف تکمیل شده است."); return; }
+      pendingFocus.current = { row: table.rows.length, column: location.column };
+      change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] }); return;
+    }
     if (event.key === "ArrowDown" || event.key === "Enter") { event.preventDefault(); focusCell(location.row + 1, location.column); }
     else if (event.key === "ArrowUp") { event.preventDefault(); focusCell(location.row - 1, location.column); }
     else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === event.currentTarget.value.length) { event.preventDefault(); focusCell(location.row, location.column + 1); }
@@ -204,6 +216,22 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
 
   const templateColumns = useMemo(() => `48px repeat(${table?.columns.length ?? 1}, minmax(160px, 1fr)) 52px`, [table?.columns.length]);
   const countText = (value: number) => new Intl.NumberFormat("fa-IR").format(value);
+  function pasteIntoEmpty(event: React.FormEvent) {
+    event.preventDefault();
+    if (!table || !pasteText.trim()) return;
+    const parsed = parseClipboardTable(pasteText);
+    const headers = pasteHeaders ? parsed.shift() : undefined;
+    const width = Math.max(headers?.length ?? 0, ...parsed.map(row => row.length));
+    if (!parsed.length || width > maxDatasetColumns || parsed.length > maxDatasetRows || parsed.some(row => row.some(cell => cell.length > 1000))) {
+      setError("داده‌ها باید حداکثر ۵۰۰ ردیف و ۱۰۰ ستون داشته باشند و هر خانه حداکثر ۱۰۰۰ نویسه باشد."); return;
+    }
+    const columns = headers ? Array.from({ length: width }, (_, index) => ({ ...(table.columns[index] ?? createColumn("", index)), header: headers[index]?.trim() ?? "" })) : table.columns.slice();
+    while (columns.length < width) columns.push(createColumn("", columns.length));
+    if (headerIssues(columns).length) { setError("نام ستون‌های ردیف نخست باید یکتا و غیرخالی باشد."); return; }
+    const rows = parsed.map(row => Array.from({ length: columns.length }, (_, index) => row[index] ?? ""));
+    change({ ...table, columns, rows }); setPasteText("");
+    pendingFocus.current = { row: 0, column: 0 };
+  }
   async function rename() {
     const name = window.prompt("نام مجموعه‌داده", dataset?.name)?.trim();
     if (!dataset || !name || name === dataset.name) return;
@@ -262,7 +290,12 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
             </div>;
           })}
         </div>
-        {table.rows.length === 0 && <p className="dataset-grid-empty">هنوز ردیفی ندارید. با دکمهٔ افزودن ردیف، ردیف تازه بسازید یا داده‌ها را بچسبانید.</p>}
+        {table.rows.length === 0 && <form className="dataset-grid-empty stack-form" onSubmit={pasteIntoEmpty}>
+          <p>هنوز ردیفی ندارید. داده‌های صفحه‌گسترده را اینجا بچسبانید یا ردیف اضافه کنید.</p>
+          <label>داده‌های چسباندنی<textarea value={pasteText} onChange={event => setPasteText(event.target.value)} rows={3} /></label>
+          <label className="generation-confirm"><input type="checkbox" checked={pasteHeaders} onChange={event => setPasteHeaders(event.target.checked)} />ردیف نخست نام ستون‌هاست و جایگزین سرستون‌ها می‌شود</label>
+          <button type="submit" className="button" disabled={!pasteText.trim()}>چسباندن در جدول</button>
+        </form>}
         <div className="dataset-grid-add-row"><button className="grid-add-button" type="button" aria-label="افزودن ردیف" title="افزودن ردیف" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}><EditorIcon name="plus" /></button></div>
         </div>
       </div>
