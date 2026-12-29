@@ -91,6 +91,11 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const tableRef = useRef<DatasetTable | null>(null);
   const savedTable = useRef<DatasetTable | null>(null);
   const virtualizer = useVirtualizer({ count: table?.rows.length ?? 0, getScrollElement: () => gridScroll.current, estimateSize: () => 44, overscan: 8 });
+  const columnVirtualizer = useVirtualizer({ count: table?.columns.length ?? 0, getScrollElement: () => gridScroll.current,
+    estimateSize: () => 160, horizontal: true, isRtl: true, paddingStart: 48, paddingEnd: 52, overscan: 2 });
+  const virtualColumns = (table?.columns.length ?? 0) > 12
+    ? columnVirtualizer.getVirtualItems().map(item => item.index)
+    : Array.from({ length: table?.columns.length ?? 0 }, (_, index) => index);
 
   const accept = useCallback((next: DatasetDocument) => {
     setDataset(next); setTable(next.data); tableRef.current = next.data; savedTable.current = next.data; etagRef.current = next.eTag;
@@ -169,6 +174,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
     if (input) { input.focus(); return; }
     pendingFocus.current = { row: safeRow, column: safeColumn };
     virtualizer.scrollToIndex(safeRow, { align: "auto" });
+    if ((table?.columns.length ?? 0) > 12) columnVirtualizer.scrollToIndex(safeColumn, { align: "auto" });
   }
 
   useEffect(() => {
@@ -192,8 +198,8 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
     if (event.key === "ArrowDown" || event.key === "Enter") { event.preventDefault(); focusCell(location.row + 1, location.column); }
     else if (event.key === "ArrowUp") { event.preventDefault(); focusCell(location.row - 1, location.column); }
-    else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === event.currentTarget.value.length) { event.preventDefault(); focusCell(location.row, location.column + 1); }
-    else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === 0) { event.preventDefault(); focusCell(location.row, location.column - 1); }
+    else if (event.key === "ArrowLeft" && event.currentTarget.selectionStart === event.currentTarget.value.length) { event.preventDefault(); focusCell(location.row, location.column + 1); }
+    else if (event.key === "ArrowRight" && event.currentTarget.selectionStart === 0) { event.preventDefault(); focusCell(location.row, location.column - 1); }
   }
 
   const templateColumns = useMemo(() => `48px repeat(${table?.columns.length ?? 1}, minmax(160px, 1fr)) 52px`, [table?.columns.length]);
@@ -241,18 +247,18 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
       <div ref={gridScroll} className="dataset-grid-scroll" role="rowgroup">
         <div className="dataset-grid-content" style={{ width: `max(100%, ${48 + table.columns.length * 160 + 52}px)` }}>
         <div className="dataset-grid-head" style={{ gridTemplateColumns: templateColumns }}>
-          <span className="grid-index-head">ردیف</span>
-          {table.columns.map((column, columnIndex) => <label key={column.id} className={`grid-column-head${activeCell?.column === columnIndex ? " grid-active" : ""}`}><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} onFocus={() => setActiveCell({ row: -1, column: columnIndex })} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>)}
-          <button className="grid-add-button" type="button" aria-label="افزودن ستون" title="افزودن ستون" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}><EditorIcon name="plus" /></button>
+          <span className="grid-index-head" style={{ gridColumn: 1 }}>ردیف</span>
+          {virtualColumns.map(columnIndex => { const column = table.columns[columnIndex]; return <label key={column.id} data-column={columnIndex} style={{ gridColumn: columnIndex + 2 }} className={`grid-column-head${activeCell?.column === columnIndex ? " grid-active" : ""}`}><span>ستون {countText(columnIndex + 1)}</span><input aria-label={`سرستون ${countText(columnIndex + 1)}`} onFocus={() => setActiveCell({ row: -1, column: columnIndex })} value={column.header} onChange={event => change({ ...table, columns: table.columns.map((item, index) => index === columnIndex ? { ...item, header: event.target.value } : item) })} /><button type="button" aria-label={`حذف ستون ${column.header}`} disabled={table.columns.length <= 1} onClick={() => change({ ...table, columns: table.columns.filter((_, index) => index !== columnIndex), rows: table.rows.map(row => row.filter((_, index) => index !== columnIndex)) })}>×</button></label>; })}
+          <button style={{ gridColumn: table.columns.length + 2 }} className="grid-add-button" type="button" aria-label="افزودن ستون" title="افزودن ستون" disabled={table.columns.length >= maxDatasetColumns} onClick={() => change({ ...table, columns: [...table.columns, createColumn("", table.columns.length)], rows: table.rows.map(row => [...row, ""]) })}><EditorIcon name="plus" /></button>
         </div>
         <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
           {virtualizer.getVirtualItems().map(virtualRow => {
             const rowIndex = virtualRow.index;
             const row = table.rows[rowIndex];
             return <div role="row" className="dataset-grid-row" key={rowIndex} style={{ gridTemplateColumns: templateColumns, transform: `translateY(${virtualRow.start}px)` }}>
-              <span className={`grid-row-number${activeCell?.row === rowIndex ? " grid-active" : ""}`}>{countText(rowIndex + 1)}</span>
-              {table.columns.map((column, columnIndex) => <input key={column.id} data-cell={`${rowIndex}:${columnIndex}`} aria-label={`ردیف ${countText(rowIndex + 1)}، ${column.header}`} onFocus={() => setActiveCell({ row: rowIndex, column: columnIndex })} value={row[columnIndex] ?? ""} onPaste={event => paste(event, { row: rowIndex, column: columnIndex })} onKeyDown={event => navigate(event, { row: rowIndex, column: columnIndex })} onChange={event => { const rows = table.rows.map((cells, index) => index === rowIndex ? cells.map((value, cellIndex) => cellIndex === columnIndex ? event.target.value : value) : cells); change({ ...table, rows }); }} />)}
-              <button type="button" className="grid-delete-row" aria-label={`حذف ردیف ${countText(rowIndex + 1)}`} onClick={() => change({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}>×</button>
+              <span style={{ gridColumn: 1 }} className={`grid-row-number${activeCell?.row === rowIndex ? " grid-active" : ""}`}>{countText(rowIndex + 1)}</span>
+              {virtualColumns.map(columnIndex => { const column = table.columns[columnIndex]; return <input key={column.id} style={{ gridColumn: columnIndex + 2 }} data-cell={`${rowIndex}:${columnIndex}`} aria-label={`ردیف ${countText(rowIndex + 1)}، ${column.header}`} onFocus={() => setActiveCell({ row: rowIndex, column: columnIndex })} value={row[columnIndex] ?? ""} onPaste={event => paste(event, { row: rowIndex, column: columnIndex })} onKeyDown={event => navigate(event, { row: rowIndex, column: columnIndex })} onChange={event => { const rows = table.rows.map((cells, index) => index === rowIndex ? cells.map((value, cellIndex) => cellIndex === columnIndex ? event.target.value : value) : cells); change({ ...table, rows }); }} />; })}
+              <button style={{ gridColumn: table.columns.length + 2 }} type="button" className="grid-delete-row" aria-label={`حذف ردیف ${countText(rowIndex + 1)}`} onClick={() => change({ ...table, rows: table.rows.filter((_, index) => index !== rowIndex) })}>×</button>
             </div>;
           })}
         </div>

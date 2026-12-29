@@ -18,19 +18,41 @@ const { chromium } = require(path.resolve('backend/src/Docresa.Worker/bin/Releas
     await page.goto(`http://127.0.0.1:3000/workspace/datasets/${id}`);
     const cell = (r, c) => page.locator(`[data-cell="${r}:${c}"]`);
     async function aligned(c, r = 0) {
-      const header = page.locator('.grid-column-head').nth(c);
+      await page.locator('.dataset-grid-scroll').evaluate((element, column) => { element.scrollLeft = -column * 160; }, c);
+      const header = page.locator(`[data-column="${c}"]`);
+      await cell(r, c).waitFor();
       await cell(r, c).scrollIntoViewIfNeeded();
       await header.scrollIntoViewIfNeeded();
       const a = await header.boundingBox(), b = await cell(r, c).boundingBox();
       assert.ok(a && b && Math.abs(a.x - b.x) < 1 && Math.abs(a.width - b.width) < 1, `column ${c}: ${JSON.stringify([a,b])}`);
     }
     for (const c of [0, 49, 99]) { await aligned(c); await cell(0, c).fill(`edited-${c}`); }
+    await aligned(0); await cell(0, 0).focus();
+    for (let c = 0; c < 15; c++) {
+      await cell(0, c).evaluate(element => element.setSelectionRange(element.value.length, element.value.length));
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForFunction(n => document.activeElement.dataset.cell === `0:${n}`, c + 1);
+    }
+    await aligned(99);
     await cell(0, 99).focus();
     for (let i = 0; i < 32; i++) await page.keyboard.press('ArrowDown');
     assert.equal(await page.evaluate(() => document.activeElement.dataset.cell), '32:99');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => { document.documentElement.style.zoom = '125%'; });
     for (const c of [0, 49, 99]) await aligned(c, 32);
+    await cell(32, 99).focus();
+    await cell(32, 99).evaluate(element => {
+      const clipboardData = new DataTransfer(); clipboardData.setData('text/plain', '00125');
+      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+    });
+    // A single cell uses native paste; verify a rectangle through the grid handler.
+    await cell(32, 99).evaluate(element => {
+      const clipboardData = new DataTransfer(); clipboardData.setData('text/plain', '00125\n00126');
+      element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+    });
+    assert.equal(await cell(32, 99).inputValue(), '00125');
+    await page.keyboard.press('Control+z');
+    assert.equal(await cell(32, 99).inputValue(), '32:99');
     const save = page.getByRole('button', { name: 'ذخیرهٔ تغییرها' });
     if (await save.isVisible()) await save.click();
     await page.waitForFunction(() => document.querySelector('.save-indicator')?.textContent.includes('ذخیره شده'));
