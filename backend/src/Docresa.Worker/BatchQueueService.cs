@@ -220,7 +220,7 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
         }
     }
 
-    private static Dictionary<string, string> ResolveValues(JsonElement design, JsonElement dataset, int rowIndex, Binding[] bindings)
+    internal static Dictionary<string, string> ResolveValues(JsonElement design, JsonElement dataset, int rowIndex, Binding[] bindings)
     {
         var columns = dataset.GetProperty("columns").EnumerateArray().ToArray();
         var row = dataset.GetProperty("rows")[rowIndex];
@@ -234,7 +234,6 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
         {
             var id = variable.GetProperty("id").GetGuid();
             if (!referencedIds.Contains(id)) continue;
-            var key = variable.GetProperty("key").GetString()!;
             var required = variable.GetProperty("required").GetBoolean();
             var defaultValue = variable.GetProperty("defaultValue").ValueKind == JsonValueKind.Null
                 ? null : variable.GetProperty("defaultValue").GetString();
@@ -247,7 +246,8 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
                 else throw new InvalidDataException("invalid_binding");
             }
             if (required && string.IsNullOrWhiteSpace(value)) throw new InvalidDataException("missing_required_value");
-            if (value is not null) values[key] = value;
+            // The renderer resolves text segments by variable ID.
+            if (value is not null) values[variable.GetProperty("id").GetString()!] = value;
         }
         return values;
     }
@@ -277,5 +277,5 @@ public sealed class BatchQueueService(IServiceScopeFactory scopes, WorkerIdentit
         && message.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-') ? message : "invalid_render_input";
     private static int GetInt(JsonElement value, string name, int fallback) => value.TryGetProperty(name, out var found) && found.TryGetInt32(out var number) ? number : fallback;
     private static string? GetString(JsonElement value, string name) => value.TryGetProperty(name, out var found) && found.ValueKind == JsonValueKind.String ? found.GetString() : null;
-    private sealed record Binding(Guid VariableId, string Source, Guid? ColumnId);
+    internal sealed record Binding(Guid VariableId, string Source, Guid? ColumnId);
 }

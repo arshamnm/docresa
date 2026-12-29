@@ -4,6 +4,7 @@
     <RootNamespace>Docresa.Worker</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Docresa.RenderingTests" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Microsoft.Playwright" />
     <ProjectReference Include="../Docresa.Core/Docresa.Core.csproj" />

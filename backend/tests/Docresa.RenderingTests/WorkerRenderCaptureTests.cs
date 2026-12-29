@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text.Json;
 using System.Text;
 using System.Security.Cryptography;
+using Docresa.Worker;
 using Docresa.Worker.Rendering;
 using Microsoft.Playwright;
 using Xunit;
@@ -12,6 +13,73 @@ namespace Docresa.RenderingTests;
 
 public sealed class WorkerRenderCaptureTests
 {
+    private const string MappedDesign = """
+    {
+      "schemaVersion": 1,
+      "page": { "width": 500, "height": 100, "unit": "px", "background": { "kind": "color", "color": "#ffffff" } },
+      "elements": [{ "kind": "text", "id": "20000000-0000-4000-a000-000000000011", "name": "Greeting",
+        "visible": true, "locked": false, "opacity": 1, "width": 480, "height": 70, "transform": [1,0,0,1,10,10],
+        "segments": [{ "kind": "literal", "text": "Hello " }, { "kind": "variable", "variableId": "20000000-0000-4000-a000-000000000001" }, { "kind": "literal", "text": ". How are you?" }],
+        "fontId": "noto-sans", "fontSize": 22, "fontWeight": 400, "color": "#173c43", "alignment": "start",
+        "direction": "ltr", "lineHeight": 1.3, "wrap": "word", "overflow": "clip" }],
+      "variables": [{ "id": "20000000-0000-4000-a000-000000000001", "key": "field_1", "label": "Name", "required": true, "defaultValue": null }],
+      "guides": []
+    }
+    """;
+    private const string MappedDataset = """
+    { "columns": [{ "id": "30000000-0000-4000-a000-000000000001", "header": "field_1" }],
+      "rows": [["Alice"], ["Bob"]] }
+    """;
+    private static readonly BatchQueueService.Binding[] MappedBindings =
+    [
+        new(Guid.Parse("20000000-0000-4000-a000-000000000001"), "column", Guid.Parse("30000000-0000-4000-a000-000000000001"))
+    ];
+
+    [Fact]
+    public void ResolvesDatasetRowsByVariableIdRatherThanKey()
+    {
+        using var design = JsonDocument.Parse(MappedDesign);
+        using var dataset = JsonDocument.Parse(MappedDataset);
+        var first = BatchQueueService.ResolveValues(design.RootElement, dataset.RootElement, 0, MappedBindings);
+        var second = BatchQueueService.ResolveValues(design.RootElement, dataset.RootElement, 1, MappedBindings);
+        Assert.Equal("Alice", first["20000000-0000-4000-a000-000000000001"]);
+        Assert.Equal("Bob", second["20000000-0000-4000-a000-000000000001"]);
+        Assert.False(first.ContainsKey("field_1"));
+    }
+
+    [RendererBrowserFact]
+    public async Task RendersMappedDatasetValuesInEveryOutputFormat()
+    {
+        using var design = JsonDocument.Parse(MappedDesign);
+        using var dataset = JsonDocument.Parse(MappedDataset);
+        var values = BatchQueueService.ResolveValues(design.RootElement, dataset.RootElement, 0, MappedBindings);
+        var literalDesign = MappedDesign.Replace(
+            """{ "kind": "variable", "variableId": "20000000-0000-4000-a000-000000000001" }""",
+            """{ "kind": "literal", "text": "Alice" }""", StringComparison.Ordinal);
+        Assert.NotEqual(MappedDesign, literalDesign);
+        using var expected = JsonDocument.Parse(literalDesign);
+        var renderer = new WorkerRenderCapture();
+        foreach (var format in new[] { RenderOutputFormat.Pdf, RenderOutputFormat.Png, RenderOutputFormat.Jpeg })
+        {
+            var actual = await renderer.CaptureAsync(new RenderCaptureRequest(design.RootElement, values,
+                new Dictionary<string, OwnedRenderAsset>(), format, 96));
+            if (format == RenderOutputFormat.Pdf)
+                Assert.Contains("Hello Alice. How are you?", await ExtractPdfTextAsync(actual.Bytes), StringComparison.Ordinal);
+            else
+            {
+                var reference = await renderer.CaptureAsync(new RenderCaptureRequest(expected.RootElement,
+                    new Dictionary<string, string>(), new Dictionary<string, OwnedRenderAsset>(), format, 96));
+                if (format == RenderOutputFormat.Png)
+                {
+                    var actualImage = DecodeRgbaPng(actual.Bytes);
+                    var referenceImage = DecodeRgbaPng(reference.Bytes);
+                    Assert.Equal(referenceImage.Pixels, actualImage.Pixels);
+                }
+                else Assert.True(actual.Bytes.AsSpan().SequenceEqual(reference.Bytes), $"{format} differs from the literal-text reference.");
+            }
+        }
+    }
+
     [Fact]
     public void GenerationReadinessRequiresConfiguredChromiumAndSandboxAssets()
     {

@@ -1,5 +1,18 @@
 # Docresa issue register
 
+## ISS-0010 — Generated documents omit mapped dataset values
+
+- State: resolved
+- Severity: high
+- Blocks gate: yes
+- Milestone/task: 1H/H03, generation rendering
+- First observed: [S0037](sessions/S0037.md)
+- Symptom and reproduction: Map a dataset column to a document variable and generate any output format. The variable is omitted from the text.
+- Expected behavior: Each output includes the value from its selected dataset row.
+- Impact: Generated documents could complete successfully with missing personalized text.
+- Next action: Rebuild and restart the worker to deploy the correction. Regenerate affected batches.
+- Resolution: The worker now keys resolved values by variable ID, matching the renderer. PDF, PNG and JPEG regression checks passed in [S0037-C01](sessions/S0037.md#s0037-c01).
+
 ## ISS-0007 — Native Windows import isolation is unavailable
 
 - State: resolved

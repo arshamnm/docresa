@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0036](tracking/sessions/S0036.md)
+- Last session: [S0037](tracking/sessions/S0037.md)
 
 ## Current reality
+
+[S0037](tracking/sessions/S0037.md) corrects the worker’s variable-ID mapping. PDF, PNG and JPEG regression checks passed. The running local worker still needs a rebuild and restart.
 
 [S0036](tracking/sessions/S0036.md) adds the editor preview modal with default values and key fallback. Web checks and focused Chromium verification passed. H02 remains in progress.
 
