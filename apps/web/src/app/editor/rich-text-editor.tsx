@@ -145,9 +145,9 @@ export function RichTextEditor({ text, variables, onChange, label }: {
       {variables.map(variable => <button className="button" type="button" key={variable.id} onMouseDown={event => event.preventDefault()}
         onClick={() => insert(tokenNode({ kind: "variable", variableId: variable.id }))}>＋ {variable.label}</button>)}
     </div>}
-    {editingToken !== null && <dialog ref={dialog} className={styles.variableDialog} onCancel={event => { event.preventDefault(); closeStyle(); }}>
+    {editingToken !== null && <dialog ref={dialog} className={styles.variableDialog} aria-labelledby="variable-style-title" onCancel={event => { event.preventDefault(); closeStyle(); }}>
       <form onSubmit={event => { event.preventDefault(); saveStyle(false); }}>
-        <h2>سبک متغیر</h2>
+        <h2 id="variable-style-title">سبک متغیر</h2>
         <label className={styles.propertyField}>رنگ<input type="color" value={style.color ?? text.color} onChange={event => setStyle({ ...style, color: event.target.value })} /></label>
         <label className={styles.propertyField}>اندازهٔ قلم<input type="number" required min="1" max="1000" step="any" value={style.fontSize ?? text.fontSize} onChange={event => { const value = event.target.valueAsNumber; if (value >= 1 && value <= 1000) setStyle({ ...style, fontSize: value }); }} /></label>
         <label className={styles.propertyField}>وزن قلم<select value={style.fontWeight ?? text.fontWeight} onChange={event => setStyle({ ...style, fontWeight: Number(event.target.value) as 400 | 700 })}><option value="400">معمولی</option><option value="700">پررنگ</option></select></label>

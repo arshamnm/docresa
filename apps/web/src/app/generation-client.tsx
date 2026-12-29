@@ -147,7 +147,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
       <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(value => Math.max(0, value - 1))}>قبلی</button>
       <label>ردیف<select value={rowIndex} onChange={event => setPosition(Number(event.target.selectedOptions[0].dataset.position))}>{rowIndices.map((index, itemPosition) => <option key={index} value={index} data-position={itemPosition}>ردیف اصلی {index + 1}</option>)}</select></label>
       <button className="button secondary" type="button" disabled={position >= rowIndices.length - 1} onClick={() => setPosition(value => Math.min(rowIndices.length - 1, value + 1))}>بعدی</button>
-      <span>{position + 1} از {rowIndices.length} ردیف انتخاب‌شده</span>
+      <span>{new Intl.NumberFormat("fa-IR").format(position + 1)} از {new Intl.NumberFormat("fa-IR").format(rowIndices.length)} ردیف انتخاب‌شده</span>
     </div>
     <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${rowIndex + 1}`} />
     {status && <p aria-live="polite">{status}</p>}

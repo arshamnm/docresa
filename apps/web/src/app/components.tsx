@@ -40,7 +40,7 @@ export function WorkspaceFrame({ children, active = "documents" }: { children: R
 }
 
 export function Notice({ children, error = false, inline = false }: { children: React.ReactNode; error?: boolean; inline?: boolean }) {
-  if (inline) return <div className={`notice${error ? " error" : ""}`}>{children}</div>;
+  if (inline || error) return <div className={`notice${error ? " error" : ""}`} role={error ? "alert" : undefined}>{children}</div>;
   return <ToastNotice error={error}>{children}</ToastNotice>;
 }
 

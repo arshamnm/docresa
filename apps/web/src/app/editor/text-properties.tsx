@@ -26,8 +26,8 @@ export function TextProperties({ text, variables, update }: { text: Text; variab
       <IconButton icon="fit" label="بازکردن ویرایشگر بزرگ متن" onClick={() => setModalSegments(text.segments)} />
     </div>
     <RichTextEditor text={text} variables={variables} label="متن" onChange={updateSegments} />
-    {modalSegments && <dialog ref={modal} className={styles.textDialog} onCancel={event => { event.preventDefault(); close(); }}>
-      <h2>ویرایش متن</h2>
+    {modalSegments && <dialog ref={modal} className={styles.textDialog} aria-labelledby="text-dialog-title" onCancel={event => { event.preventDefault(); close(); }}>
+      <h2 id="text-dialog-title">ویرایش متن</h2>
       <RichTextEditor text={{ ...text, segments: modalSegments }} variables={variables} label="متن در پنجرهٔ ویرایش" onChange={setModalSegments} />
       <footer><button className="button" type="button" onClick={close}>انصراف</button><button className="button primary" type="button" onClick={() => { updateSegments(modalSegments); close(); }}>ذخیره</button></footer>
     </dialog>}

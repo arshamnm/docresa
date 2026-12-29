@@ -38,9 +38,9 @@ export function VariableEditor({ variables, referencedIds, sampleValues, sampleP
   }
   return <section className={styles.layers} aria-label="متغیرهای سند">
     <div className={styles.layerRow}><h2 className={styles.variableName}>متغیرها</h2>
-      <IconButton icon="plus" label="افزودن متغیر" disabled={variables.length >= 100} onClick={() => open({
+      <button className="button" type="button" disabled={variables.length >= 100} onClick={() => open({
         id: crypto.randomUUID(), key: nextVariableKey(variables), label: "", required: false, defaultValue: null,
-      })} />
+      })}><EditorIcon name="plus" /> افزودن متغیر</button>
     </div>
     {variables.length === 0 && <p className="muted">هنوز متغیری تعریف نشده است.</p>}
     {variables.map(variable => {
@@ -49,16 +49,16 @@ export function VariableEditor({ variables, referencedIds, sampleValues, sampleP
       return <div className={styles.variableRow} key={variable.id}>
         <span className={styles.variableStatus} data-used={used} title={status} role="img" tabIndex={0} aria-label={status}><EditorIcon name={used ? "link" : "unlink"} /></span>
         <span className={styles.variableName} title={variable.label}>{variable.label}</span>
-        <IconButton icon="textAdd" label={`افزودن متن با ${variable.label}`} onClick={() => insert(variable)} />
+        <button className={styles.variableInsert} type="button" aria-label={`افزودن متن با ${variable.label}`} onClick={() => insert(variable)}><EditorIcon name="textAdd" /> افزودن به متن</button>
         <IconButton icon="edit" label={`ویرایش ${variable.label}`} onClick={() => open(variable)} />
         <IconButton icon="trash" label={`حذف ${variable.label}`} onClick={() => remove(variable)} />
       </div>;
     })}
     <label><input type="checkbox" checked={samplePreview} onChange={event => setSamplePreview(event.currentTarget.checked)} /> نمایش مقدار آزمایشی در ویرایشگر</label>
     <p className="muted">مقدار آزمایشی فقط در ویرایشگر نمایش داده می‌شود. سرریز جای‌نگهدار لزوماً سرریز دادهٔ واقعی نیست.</p>
-    {draft && <dialog ref={dialog} className={styles.variableDialog} onCancel={event => { event.preventDefault(); close(); }}>
+    {draft && <dialog ref={dialog} className={styles.variableDialog} aria-labelledby="variable-dialog-title" onCancel={event => { event.preventDefault(); close(); }}>
       <form onSubmit={submit}>
-        <h2>{variables.some(item => item.id === draft.id) ? "ویرایش متغیر" : "متغیر تازه"}</h2>
+        <h2 id="variable-dialog-title">{variables.some(item => item.id === draft.id) ? "ویرایش متغیر" : "متغیر تازه"}</h2>
         <label className={styles.propertyField}>نام متغیر<input autoFocus placeholder="مثلاً نام گیرنده" value={draft.label} maxLength={120} required onChange={event => setDraft({ ...draft, label: event.target.value })} /></label>
         <details><summary>تنظیمات پیشرفته</summary><label className={styles.propertyField}>کلید پایدار<input dir="ltr" value={draft.key} maxLength={64} required onChange={event => setDraft({ ...draft, key: event.target.value })} /></label></details>
         <label className={styles.propertyField}>مقدار پیش‌فرض<input value={draft.defaultValue ?? ""} maxLength={1000} onChange={event => setDraft({ ...draft, defaultValue: event.target.value || null })} /></label>

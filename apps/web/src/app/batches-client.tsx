@@ -167,11 +167,11 @@ export function BatchHistoryPage() {
     {error && <Notice error>{error}</Notice>}
     {batches.length === 0 ? <section className="setup-card"><p>{Object.values(applied).some(Boolean) ? "اجرایی با این فیلترها پیدا نشد." : "هنوز تولید گروهی ثبت نشده است."}</p><Link className="button primary" href="/workspace/generation">تنظیم تولید</Link></section> : batches.map(batch => <section className="setup-card" key={batch.id}>
       <h2>{batch.documentTitle || "سند"} · <bdi>{batch.format?.toUpperCase() || "—"}</bdi></h2>
-      <p>{batch.datasetName || "مجموعه‌داده"} · {labels[batch.status] ?? batch.status}</p>
+      <p><bdi>{batch.datasetName || "مجموعه‌داده"}</bdi> · {labels[batch.status] ?? batch.status}</p>
       {batch.submittedAt && Number.isFinite(Date.parse(batch.submittedAt)) && <p><time dateTime={batch.submittedAt}>{new Intl.DateTimeFormat("fa-IR", { timeZone: "Asia/Tehran", dateStyle: "medium", timeStyle: "short" }).format(new Date(batch.submittedAt))}</time> به وقت تهران</p>}
       <progress aria-label="پیشرفت تولید" max={Math.max(1, batch.requestedCount)} value={batch.succeededCount + batch.failedCount + batch.canceledCount} />
       {selectedBatchId === batch.id && <p role="status">جزئیات تولید ثبت‌شده</p>}
-      <p>ردیف‌های موفق: {batch.succeededCount} · ناموفق: {batch.failedCount} · لغوشده: {batch.canceledCount} · از {batch.requestedCount}</p>
+      <p>ردیف‌های موفق: {new Intl.NumberFormat("fa-IR").format(batch.succeededCount)} · ناموفق: {new Intl.NumberFormat("fa-IR").format(batch.failedCount)} · لغوشده: {new Intl.NumberFormat("fa-IR").format(batch.canceledCount)} · از {new Intl.NumberFormat("fa-IR").format(batch.requestedCount)}</p>
       {batch.cancellationRequested && <p role="status">درخواست لغو ثبت شده؛ ردیف جاری در حال توقف است.</p>}
       {(() => { const deadline = artifactDeadline(batch.artifactExpiresAt); return deadline && !["queued", "running"].includes(batch.status) && <p>{deadline.expired ? `مهلت دریافت در ${deadline.date} پایان یافت.` : `مهلت دریافت تا ${deadline.date} به وقت تهران · حدود ${new Intl.NumberFormat("fa-IR").format(deadline.hours)} ساعت باقی مانده`}</p>; })()}
       <div className="actions">
@@ -180,7 +180,7 @@ export function BatchHistoryPage() {
         <button className="button" type="button" aria-expanded={expanded.has(batch.id)} onClick={() => setExpanded(current => { const next = new Set(current); if (next.has(batch.id)) next.delete(batch.id); else next.add(batch.id); return next; })}>{expanded.has(batch.id) ? "بستن ردیف‌ها" : "نمایش ردیف‌ها"}</button>
         <Link className="button" onClick={() => sessionStorage.setItem("docresa-batch-scroll", String(window.scrollY))} href={`/workspace/generation?rerunBatchId=${encodeURIComponent(batch.id)}`}>تنظیم اجرای تازه با همان نسخه‌ها</Link>
       </div>
-      {expanded.has(batch.id) && (items[batch.id] ? <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}>{item.outputName} — {labels[item.status] ?? item.status}{item.errorCode ? ` (${item.errorCode})` : ""}</li>)}</ul> : <p role="status">در حال بارگیری ردیف‌ها…</p>)}
+      {expanded.has(batch.id) && (items[batch.id] ? <ul>{items[batch.id].map(item => <li key={`${item.rowIndex}-${item.outputName}`}><bdi>{item.outputName}</bdi> — {labels[item.status] ?? item.status}{item.errorCode ? <> (<bdi>{item.errorCode}</bdi>)</> : ""}</li>)}</ul> : <p role="status">در حال بارگیری ردیف‌ها…</p>)}
       <details><summary>شناسهٔ اجرا</summary><bdi>{batch.id}</bdi></details>
     </section>)}
     {cursor && <button className="button" type="button" onClick={() => setPages(value => value + 1)}>نمایش اجراهای بیشتر</button>}

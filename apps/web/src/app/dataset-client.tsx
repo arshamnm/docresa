@@ -296,7 +296,10 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
           <label className="generation-confirm"><input type="checkbox" checked={pasteHeaders} onChange={event => setPasteHeaders(event.target.checked)} />ردیف نخست نام ستون‌هاست و جایگزین سرستون‌ها می‌شود</label>
           <button type="submit" className="button" disabled={!pasteText.trim()}>چسباندن در جدول</button>
         </form>}
-        <div className="dataset-grid-add-row"><button className="grid-add-button" type="button" aria-label="افزودن ردیف" title="افزودن ردیف" disabled={table.rows.length >= maxDatasetRows} onClick={() => change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] })}><EditorIcon name="plus" /></button></div>
+        <div className="dataset-grid-add-row"><button className="button" type="button" disabled={table.rows.length >= maxDatasetRows} onClick={() => {
+          pendingFocus.current = { row: table.rows.length, column: 0 };
+          change({ ...table, rows: [...table.rows, Array(table.columns.length).fill("")] });
+        }}><EditorIcon name="plus" /> افزودن ردیف</button></div>
         </div>
       </div>
     </div>
