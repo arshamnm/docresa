@@ -32,6 +32,16 @@ function readReport(value: string): ImportReport {
   } catch { return { entries: [] }; }
 }
 
+function importHelp(code: string | null) {
+  switch (code) {
+    case "svg_text_requires_outline": return "متن‌های فایل SVG را در نرم‌افزار طراحی به مسیر تبدیل کنید، سپس فایل را دوباره انتخاب کنید.";
+    case "invalid_psd": return "فایل PSD را در نرم‌افزار طراحی باز و دوباره ذخیره کنید. سپس فایل دیگری انتخاب کنید.";
+    case "invalid_ora": return "فایل ORA را دوباره به‌صورت OpenRaster صادر کنید و فایل تازه را انتخاب کنید.";
+    case "storage_quota_exceeded": return "فضای ذخیره‌سازی کافی نیست. حجم فایل را کاهش دهید و دوباره تلاش کنید.";
+    default: return "ساختار و اندازهٔ فایل را بررسی کنید. فایل را دوباره صادر کنید یا فایل دیگری انتخاب کنید.";
+  }
+}
+
 export function DesignImportPage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
@@ -133,11 +143,16 @@ export function DesignImportPage() {
   const warnings = report.entries?.filter(entry => entry.severity === "warning") ?? [];
   const hasFlattened = warnings.some(entry => entry.result === "flattened");
   const readyToCommit = session?.state === "needs_review" && !blockers && warnings.every(entry => acknowledged.includes(entry.id)) && (!hasFlattened || acknowledgeFlattened);
+  function chooseAnother() {
+    setSession(null); setFile(null); setError(""); setPreview(null); setPreviewError(false);
+    setAcknowledged([]); setAcknowledgeFlattened(false); setCommitId(null); setProgress(0);
+  }
 
   return <WorkspaceFrame><div className="workspace-heading"><Heading title="وارد کردن طرح" description="یک فایل را به سند تازه تبدیل کنید." /><Link className="button" href="/workspace">بازگشت به سندها</Link></div>
     {error && <Notice error>{error}</Notice>}
     {!session && <ValidatedForm className={styles.form} onSubmit={event => void submit(event)}>
       <label className={styles.field}>فایل طرح<input type="file" accept=".psd,.ora,.svg,.png,.jpg,.jpeg,image/svg+xml,image/png,image/jpeg" disabled={busy} onChange={event => { const next = event.currentTarget.files?.[0] ?? null; setFile(next); if (next && !title) setTitle(next.name.replace(/\.[^.]+$/, "")); }} /></label>
+      <p className="form-foot">فرمت‌های PSD، ORA، SVG، PNG و JPEG پشتیبانی می‌شوند. متن‌های SVG باید پیش از واردسازی به مسیر تبدیل شوند.</p>
       <label className={styles.field}>عنوان سند<input value={title} maxLength={200} onChange={event => setTitle(event.currentTarget.value)} required /></label>
       {busy && <div className={styles.progress} role="status"><span>بارگذاری فایل: {progress}٪</span><progress max={100} value={progress} /></div>}
       <div className="actions"><button className="button primary" type="submit" disabled={busy || !file}>{busy ? "در حال بارگذاری…" : "بارگذاری و ادامه"}</button></div>
@@ -145,10 +160,11 @@ export function DesignImportPage() {
     </ValidatedForm>}
     {session && <section className={styles.session} aria-live="polite">
       <h2>وضعیت واردسازی</h2>
-      <p>شناسه: <bdi>{session.id}</bdi></p>
       <p>وضعیت: {session.state === "queued" ? "در صف پردازش" : session.state === "running" ? "در حال پردازش" : session.state === "needs_review" ? "آمادهٔ بررسی" : session.state === "canceled" ? "لغوشده" : session.state === "failed" ? "ناموفق" : session.state}</p>
       {active && <p role="status" className="muted">گزارش پس از پایان پردازش بارگیری می‌شود.</p>}
-      {session.state === "failed" && <Notice error>پردازش فایل به پایان نرسید. کد وضعیت: {session.errorCode ?? "import_failed"}</Notice>}
+      {session.state === "failed" && <Notice error>{importHelp(session.errorCode)}</Notice>}
+      {(session.state === "failed" || blockers) && <div className="actions"><button className="button" type="button" disabled={busy} onClick={chooseAnother}>انتخاب فایل دیگر</button></div>}
+      <details><summary>جزئیات فنی</summary><p>شناسه: <bdi>{session.id}</bdi></p>{session.errorCode && <p><bdi>{session.errorCode}</bdi></p>}</details>
       {session.state === "needs_review" && <>
         <label className={styles.field}>عنوان سند<input value={title} maxLength={200} onChange={event => setTitle(event.currentTarget.value)} required /></label>
         <h3>پیش‌نمایش سند</h3>
@@ -158,7 +174,7 @@ export function DesignImportPage() {
         <h3>گزارش سازگاری</h3>
         {!report.entries?.length && <p>این واردسازی بدون هشدار گزارش شده است.</p>}
         {report.entries?.map(entry => <article className={styles.reportEntry} key={entry.id}>
-          <p><b>{entry.message}</b></p><p className="muted">{entry.code}{entry.sourcePath ? ` · ${entry.sourcePath}` : ""}{entry.affectedElementIds.length ? ` · ${entry.affectedElementIds.length} عنصر` : ""}</p>
+          <p><b>{entry.severity === "blocking" ? importHelp(entry.code) : entry.message}</b></p><details><summary>جزئیات</summary><p className="muted">{entry.code}{entry.sourcePath ? ` · ${entry.sourcePath}` : ""}{entry.affectedElementIds.length ? ` · ${entry.affectedElementIds.length} عنصر` : ""}</p></details>
           {entry.severity === "warning" && <label><input type="checkbox" checked={acknowledged.includes(entry.id)} onChange={event => { const checked = event.currentTarget.checked; setAcknowledged(current => checked ? [...current, entry.id] : current.filter(id => id !== entry.id)); }} /> این هشدار را می‌پذیرم</label>}
           {entry.severity === "blocking" && <p className={styles.blocking}>این محتوا جایگزین وفادار ندارد؛ ثبت سند غیرفعال است.</p>}
         </article>)}
