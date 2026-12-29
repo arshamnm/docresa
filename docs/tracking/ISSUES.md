@@ -2,7 +2,7 @@
 
 ## ISS-0011 — Immediate generation navigation loses the last dataset edit
 
-- State: open
+- State: resolved
 - Severity: high
 - Blocks gate: yes
 - Milestone/task: 1H/H02
@@ -11,7 +11,7 @@
 - Expected behavior: Preserve edits or warn before leaving.
 - Impact: Stale production inputs.
 - Next action: Review [QA report](../QA_REPORT.md) and retest the corresponding acceptance conditions after authorized changes.
-- Resolution: pending.
+- Resolution: Added save-before-navigation and recovery protection for tables and documents. Chromium checks passed in [S0040-C01](sessions/S0040.md#s0040-c01).
 
 ## ISS-0012 — Wide dataset headers and values scroll out of alignment
 

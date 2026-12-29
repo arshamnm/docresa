@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type MouseEventHandler } from "react";
 import { csrfFetch } from "../api/csrf";
 import { ToastNotice } from "./toasts";
+import { requestLeave } from "./leave-guard";
 
 export function Brand({ onClick }: { onClick?: MouseEventHandler<HTMLAnchorElement> }) {
   return <Link className="brand" href="/" onClick={onClick} aria-label="داک‌رسا، صفحهٔ آغاز"><Image src="/logo.svg" alt="" width={40} height={40} priority />داک‌رسا</Link>;
@@ -20,6 +21,7 @@ export function WorkspaceFrame({ children, active = "documents" }: { children: R
   const [busy, setBusy] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   async function logout() {
+    if (!await requestLeave()) return;
     setBusy(true);
     try {
       const response = await csrfFetch("/auth/logout", { method: "POST" });

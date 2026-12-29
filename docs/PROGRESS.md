@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0039](tracking/sessions/S0039.md)
+- Last session: [S0040](tracking/sessions/S0040.md)
 
 ## Current reality
+
+[S0040](tracking/sessions/S0040.md) is handling the authorized QA Feedback cards individually. H02 remains in progress.
 
 [S0039](tracking/sessions/S0039.md) records the [local QA report](QA_REPORT.md). Immediate navigation can lose dataset edits and wide grids misalign headings and values. See ISS-0011 through ISS-0013. No application or gate state changed.
 

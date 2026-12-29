@@ -9,6 +9,7 @@ import { createDataset, listDatasets, loadDataset, renameDataset, saveDataset, t
 import { Heading, Notice, WorkspaceFrame } from "./components";
 import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
 import { EditorIcon, type EditorIconName } from "./editor/editor-icon";
+import { useLeaveGuard } from "./leave-guard";
 
 const dateFormatter = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium" });
 
@@ -86,10 +87,11 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const pendingSave = useRef<{ id: string; data: DatasetTable } | null>(null);
   const etagRef = useRef("");
   const tableRef = useRef<DatasetTable | null>(null);
+  const savedTable = useRef<DatasetTable | null>(null);
   const virtualizer = useVirtualizer({ count: table?.rows.length ?? 0, getScrollElement: () => gridScroll.current, estimateSize: () => 44, overscan: 8 });
 
   const accept = useCallback((next: DatasetDocument) => {
-    setDataset(next); setTable(next.data); tableRef.current = next.data; etagRef.current = next.eTag;
+    setDataset(next); setTable(next.data); tableRef.current = next.data; savedTable.current = next.data; etagRef.current = next.eTag;
     setDirty(false); setConflict(false); setError(""); setNotice(""); history.current = []; future.current = []; setUndoReady(false); setRedoReady(false); pendingSave.current = null;
   }, []);
   const refresh = useCallback(async () => {
@@ -123,20 +125,34 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
 
   const persist = useCallback(async () => {
     const snapshot = tableRef.current;
-    if (!snapshot || !dirty || conflict || inFlight.current) return;
+    if (!snapshot || snapshot === savedTable.current || conflict || inFlight.current) return false;
     const work = pendingSave.current?.data === snapshot ? pendingSave.current : { id: crypto.randomUUID(), data: snapshot };
     pendingSave.current = work; inFlight.current = true; setSaving(true); setError("");
     try {
       const result = await saveDataset(datasetId, work.data, etagRef.current, work.id);
       etagRef.current = result.eTag;
+      savedTable.current = work.data;
       if (tableRef.current === work.data) { setDirty(false); setNotice("همهٔ تغییرها ذخیره شد."); }
       pendingSave.current = null;
+      return tableRef.current === work.data;
     } catch (reason) {
       const status = reason && typeof reason === "object" && "status" in reason ? Number(reason.status) : 0;
       if (status === 412) { setConflict(true); setError("نسخهٔ ذخیره‌شده در جای دیگری تغییر کرده است. نسخهٔ تازه را بارگیری کنید یا تغییرهای خود را کپی کنید."); }
       else setError(reason instanceof Error ? reason.message : "ذخیره انجام نشد. تغییرها در این صفحه نگه داشته شده‌اند.");
+      return false;
     } finally { inFlight.current = false; setSaving(false); }
-  }, [conflict, datasetId, dirty]);
+  }, [conflict, datasetId]);
+
+  const leaveGuard = useLeaveGuard(
+    () => tableRef.current !== savedTable.current,
+    async () => {
+      while (inFlight.current) await new Promise(resolve => window.setTimeout(resolve, 50));
+      while (tableRef.current !== savedTable.current) {
+        if (!await persist()) return false;
+      }
+      return true;
+    },
+  );
 
   useEffect(() => {
     if (!dirty || conflict) return;
@@ -194,6 +210,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   if (!table || !dataset) return <WorkspaceFrame active="datasets"><Notice error>{error || "مجموعه‌داده پیدا نشد."}</Notice><Link className="button" href="/workspace/datasets">بازگشت به فهرست</Link></WorkspaceFrame>;
 
   return <WorkspaceFrame active="datasets">
+    {leaveGuard}
     <div className="workspace-heading"><div><Link className="quiet-link" href="/workspace/datasets">← مجموعه‌داده‌ها</Link>
       <div className="page-heading"><div><div className="dataset-title">
         <DatasetIconButton icon="edit" label="تغییر نام" disabled={dirty || saving} onClick={() => void rename()} /><h1>{dataset.name}</h1>

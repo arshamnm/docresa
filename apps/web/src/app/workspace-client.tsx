@@ -23,6 +23,7 @@ import { alignSelection, distributeSiblings, rotateAroundCenter, snapTranslation
 import type { Element, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import editorStyles from "./editor/editor.module.css";
 import { Brand, Heading, Notice, PrimaryButton, WorkspaceFrame } from "./components";
+import { requestLeave, useLeaveGuard } from "./leave-guard";
 
 type DocumentSummary = { id: string; title: string; currentRevisionId: string; version: number; updatedAt: string; eTag: string };
 type DocumentList = { items: DocumentSummary[]; nextCursor: string | null };
@@ -201,6 +202,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [conflictDismissed, setConflictDismissed] = useState(false);
   const designRef = useRef<DocumentDesign | null>(null);
+  const savedDesignRef = useRef<DocumentDesign | null>(null);
   const etagRef = useRef("");
   const pendingSaveRef = useRef<{ clientSaveId: string; design: DocumentDesign; eTag: string } | null>(null);
   const saveInFlightRef = useRef(false);
@@ -219,6 +221,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
       setDocument({ title: current.title });
       etagRef.current = current.eTag;
       designRef.current = current.design;
+      savedDesignRef.current = current.design;
       setEditorState(reopenEditorState(current.design, { revisionId: current.currentRevisionId, eTag: current.eTag, saveState: "clean" }));
       pendingSaveRef.current = null;
       conflictRef.current = false;
@@ -256,6 +259,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     try {
       const result = await saveDocumentRevision(documentId, pending.design, pending.eTag, pending.clientSaveId);
       etagRef.current = result.eTag;
+      savedDesignRef.current = pending.design;
       pendingSaveRef.current = null;
       if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; }
       setSavedAt(result.savedAt);
@@ -294,6 +298,17 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
     }
   }, [documentId]);
 
+  const leaveGuard = useLeaveGuard(
+    () => designRef.current !== savedDesignRef.current || renameInFlightRef.current,
+    async () => {
+      while (saveInFlightRef.current || renameInFlightRef.current) await new Promise(resolve => window.setTimeout(resolve, 50));
+      while (designRef.current !== savedDesignRef.current) {
+        if (!await save()) return false;
+      }
+      return true;
+    },
+  );
+
   async function commitTitle() {
     if (!document || !editingTitle || renameInFlightRef.current || renaming) return;
     const title = titleDraft.trim();
@@ -326,8 +341,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   }
 
   async function openGeneration() {
-    if (!designRef.current || conflictRef.current || saveInFlightRef.current || renameInFlightRef.current) return;
-    if (saveState !== "clean" && !await save()) return;
+    if (!designRef.current || !await requestLeave()) return;
     router.push("/workspace/generation?documentId=" + encodeURIComponent(documentId));
   }
 
@@ -733,6 +747,7 @@ export function CreatedDocumentPage({ documentId }: { documentId: string }) {
   }
 
 return <main className={editorStyles.studio}>
+    {leaveGuard}
     <dialog ref={assetDialog} className={editorStyles.assetDialog} onCancel={event => event.preventDefault()} aria-label="بارگذاری تصویر">
       <div role="status" aria-live="polite"><span className={editorStyles.spinner} aria-hidden="true" /> در حال بارگذاری تصویر…</div>
     </dialog>
