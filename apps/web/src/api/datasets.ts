@@ -67,6 +67,15 @@ export async function renameDataset(id: string, name: string, eTag: string) {
   return await response.json() as DatasetSummary;
 }
 
+export async function deleteDataset(id: string, eTag: string) {
+  const response = await csrfFetch(`/api/v1/datasets/${encodeURIComponent(id)}`, {
+    method: "DELETE", headers: { "If-Match": eTag },
+  });
+  if (!response.ok) throw new DatasetApiError(response.status, response.status === 412
+    ? "مجموعه‌داده تغییر کرده است. نسخهٔ تازه را بارگیری و دوباره بررسی کنید."
+    : response.status === 404 ? "مجموعه‌داده دیگر در دسترس نیست." : "حذف مجموعه‌داده انجام نشد. دوباره تلاش کنید.");
+}
+
 export async function saveDataset(id: string, data: DatasetTable, eTag: string, clientSaveId: string) {
   const response = await csrfFetch(`/api/v1/datasets/${encodeURIComponent(id)}/revisions`, {
     method: "POST",

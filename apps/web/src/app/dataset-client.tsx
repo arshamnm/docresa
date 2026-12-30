@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { createDataset, listDatasets, loadDataset, renameDataset, saveDataset, type DatasetDocument, type DatasetSummary, type DatasetTable } from "../api/datasets";
+import { createDataset, deleteDataset, DatasetApiError, listDatasets, loadDataset, renameDataset, saveDataset, type DatasetDocument, type DatasetSummary, type DatasetTable } from "../api/datasets";
+import { DatasetDeleteDialog } from "./dataset-delete-dialog";
 import { Heading, Notice, WorkspaceFrame } from "./components";
 import { createColumn, headerIssues, maxDatasetColumns, maxDatasetRows, parseClipboardTable, pasteRectangle } from "./datasets/dataset-grid";
 import { EditorIcon, type EditorIconName } from "./editor/editor-icon";
@@ -23,6 +24,9 @@ export function DatasetListPage() {
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<DatasetSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const load = useCallback(async (query = "", next?: string, append = false) => {
     setLoading(true); setError("");
@@ -44,6 +48,19 @@ export function DatasetListPage() {
     finally { setCreating(false); }
   }
 
+  async function remove() {
+    if (!deleteTarget || deleting) return;
+    setDeleting(true); setDeleteError("");
+    try {
+      await deleteDataset(deleteTarget.id, deleteTarget.eTag);
+      setItems(current => current.filter(item => item.id !== deleteTarget.id)); setDeleteTarget(null);
+    } catch (reason) {
+      if (reason instanceof DatasetApiError && (reason.status === 412 || reason.status === 404)) {
+        setDeleteTarget(null); await load(appliedSearch); setError(reason.message);
+      } else setDeleteError(reason instanceof Error ? reason.message : "حذف مجموعه‌داده انجام نشد.");
+    } finally { setDeleting(false); }
+  }
+
   return <WorkspaceFrame active="datasets">
     <div className="workspace-heading"><Heading title="مجموعه‌داده‌های من" description="جدول‌های مستقل برای استفاده در چند طرح" /><div className="actions"><Link className="button" href="/workspace/datasets/new">وارد کردن داده و قالب‌ها</Link><Link className="button" href="/workspace">بازگشت به سندها</Link></div></div>
     {error && <Notice error>{error}</Notice>}
@@ -60,9 +77,11 @@ export function DatasetListPage() {
     {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▦</span><h2>{appliedSearch ? "مجموعه‌داده‌ای با این نام پیدا نشد." : "هنوز مجموعه‌داده‌ای ندارید."}</h2><p>یک جدول بسازید و آن را در چند طرح به کار ببرید.</p></div>}
     {items.length > 0 && <div className="dataset-list" aria-label="مجموعه‌داده‌ها">{items.map(dataset => <article className="dataset-card" key={dataset.id}>
       <span className="dataset-icon" aria-hidden="true">▦</span><div className="dataset-card-main"><Link href={`/workspace/datasets/${dataset.id}`}>{dataset.name}</Link><p>آخرین تغییر: <time dateTime={dataset.updatedAt}>{dateFormatter.format(new Date(dataset.updatedAt))}</time></p></div>
-      <span className="dataset-version">نسخهٔ {new Intl.NumberFormat("fa-IR").format(Number(dataset.version))}</span><Link className="button" href={`/workspace/datasets/${dataset.id}`}>ویرایش جدول</Link>
+      <span className="dataset-version">نسخهٔ {new Intl.NumberFormat("fa-IR").format(Number(dataset.version))}</span><button className="button danger-outline" type="button" aria-label={`حذف ${dataset.name}`} onClick={() => { setDeleteError(""); setDeleteTarget(dataset); }}>حذف</button>
     </article>)}</div>}
     {cursor && <div className="load-more"><button className="button" disabled={loading} onClick={() => void load(appliedSearch, cursor, true)}>بارگیری بیشتر</button></div>}
+    {deleteTarget && <DatasetDeleteDialog name={deleteTarget.name} busy={deleting} error={deleteError}
+      onCancel={() => setDeleteTarget(null)} onConfirm={() => void remove()} />}
   </WorkspaceFrame>;
 }
 
@@ -88,6 +107,11 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const [activeCell, setActiveCell] = useState<CellLocation | null>(null);
   const [pasteText, setPasteText] = useState("");
   const [pasteHeaders, setPasteHeaders] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteIntent = useRef(false);
+  const deleted = useRef(false);
   const pendingFocus = useRef<CellLocation | null>(null);
   const gridScroll = useRef<HTMLDivElement>(null);
   const history = useRef<DatasetTable[]>([]);
@@ -139,7 +163,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
 
   const persist = useCallback(async () => {
     const snapshot = tableRef.current;
-    if (!snapshot || snapshot === savedTable.current || conflict || inFlight.current) return false;
+    if (!snapshot || snapshot === savedTable.current || conflict || inFlight.current || deleteIntent.current) return false;
     const work = pendingSave.current?.data === snapshot ? pendingSave.current : { id: crypto.randomUUID(), data: snapshot };
     pendingSave.current = work; inFlight.current = true; setSaving(true); setError("");
     try {
@@ -158,7 +182,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   }, [conflict, datasetId]);
 
   const leaveGuard = useLeaveGuard(
-    () => tableRef.current !== savedTable.current,
+    () => !deleted.current && tableRef.current !== savedTable.current,
     async () => {
       while (inFlight.current) await new Promise(resolve => window.setTimeout(resolve, 50));
       while (tableRef.current !== savedTable.current) {
@@ -169,10 +193,23 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   );
 
   useEffect(() => {
-    if (!dirty || conflict) return;
+    if (!dirty || conflict || confirmDelete) return;
     const timeout = window.setTimeout(() => { void persist(); }, 1800);
     return () => window.clearTimeout(timeout);
-  }, [dirty, conflict, persist, table]);
+  }, [dirty, conflict, confirmDelete, persist, table]);
+
+  async function remove() {
+    if (!dataset || deleting) return;
+    setDeleting(true); setDeleteError("");
+    try {
+      while (inFlight.current) await new Promise(resolve => window.setTimeout(resolve, 50));
+      await deleteDataset(dataset.id, etagRef.current);
+      deleted.current = true; router.replace("/workspace/datasets");
+    } catch (reason) {
+      setDeleteError(reason instanceof Error ? reason.message : "حذف مجموعه‌داده انجام نشد.");
+      if (reason instanceof DatasetApiError && reason.status === 412) setConflict(true);
+    } finally { setDeleting(false); }
+  }
 
   function focusCell(row: number, column: number) {
     const safeRow = Math.max(0, Math.min((table?.rows.length ?? 1) - 1, row));
@@ -271,7 +308,10 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
     </div><div className="dataset-editor-actions">
       <DatasetIconButton icon="undo" label="واگرد" disabled={!undoReady} onClick={undo} /><DatasetIconButton icon="redo" label="ازنو" disabled={!redoReady} onClick={redo} />
       <button className="button primary" type="button" disabled={saving || !dirty || conflict} onClick={() => void persist()}>{saving ? "در حال ذخیره…" : dirty ? "ذخیرهٔ تغییرها" : "ذخیره شد"}</button>
+      <button className="button danger-outline" type="button" onClick={() => { deleteIntent.current = true; setDeleteError(""); setConfirmDelete(true); }}>حذف مجموعه‌داده</button>
     </div></div>
+    {confirmDelete && <DatasetDeleteDialog name={dataset.name} busy={deleting} error={deleteError} dirty={dirty}
+      onCancel={() => { deleteIntent.current = false; setConfirmDelete(false); }} onConfirm={() => void remove()} />}
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     {conflict && <div className="dataset-conflict"><p>نسخهٔ سرور تغییر کرده است. نسخهٔ تازه تغییرهای ذخیره‌نشده را جایگزین می‌کند؛ ابتدا نسخهٔ بازیابی را کپی کنید.</p><div className="dataset-editor-actions"><button className="button" type="button" onClick={() => void copyDraftForRecovery()}>کپی نسخهٔ بازیابی</button><button className="button" type="button" onClick={() => void refresh()}>بارگیری نسخهٔ تازه</button></div></div>}
     <section className="dataset-toolbar" aria-label="ابزارهای جدول">

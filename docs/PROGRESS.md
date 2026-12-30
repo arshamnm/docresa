@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0068](tracking/sessions/S0068.md)
+- Last session: [S0069](tracking/sessions/S0069.md)
 
 ## Current reality
+
+[S0069](tracking/sessions/S0069.md) adds confirmed dataset deletion to the list and editor, with autosave protection and version conflict handling. Focused web and Chromium checks passed. Continue the deferred H02 review.
 
 [S0068](tracking/sessions/S0068.md) standardizes template and recent-document card dimensions and contains previews without cropping. Web, mixed-size gallery, marketplace and compact-layout checks passed. Continue the deferred H02 review.
 

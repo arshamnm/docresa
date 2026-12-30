@@ -30,11 +30,11 @@ const { chromium } = require(path.resolve("backend/src/Docresa.Worker/bin/Releas
     await page.waitForURL("**/workspace/generation");
     assert.equal(saved.at(-1).rows[0][0], "علی QA");
     await page.goto("http://127.0.0.1:3000/workspace/datasets");
-    await page.getByRole("link", { name: "ویرایش جدول" }).click({ timeout: 8000 }).catch(async error => { console.error((await page.locator("body").innerText()).slice(0, 1200)); throw error; });
+    await page.getByRole("link", { name: dataset.name, exact: true }).click({ timeout: 8000 }).catch(async error => { console.error((await page.locator("body").innerText()).slice(0, 1200)); throw error; });
     await cell.fill("بازگشت");
     await page.evaluate(() => history.back());
     await page.waitForURL("**/workspace/datasets");
-    await page.getByRole("link", { name: "ویرایش جدول" }).waitFor();
+    await page.getByRole("link", { name: dataset.name, exact: true }).waitFor();
     assert.equal(saved.at(-1).rows[0][0], "بازگشت");
     await page.goto(`http://127.0.0.1:3000/workspace/datasets/${id}`);
     assert.equal(await cell.inputValue(), "بازگشت");
