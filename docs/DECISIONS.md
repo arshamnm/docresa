@@ -221,6 +221,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `config/document-templates.json`, `DocumentTemplateCatalog.cs`, `DocumentsController.cs`, `template-marketplace.tsx`.
 - Verification: [S0053-C01](tracking/sessions/S0053.md#s0053-c01) and [S0053-C02](tracking/sessions/S0053.md#s0053-c02).
 
+## DEC-0019 — Draw template artwork with editable shapes
+
+- Date: 2026-12-30
+- Status: active
+- Source: User request in [S0054](tracking/sessions/S0054.md).
+- Decision: Build ornamental artwork from existing document shapes and preserve shipped catalog IDs.
+- Reason: Users can edit the artwork in the existing editor and copy templates without external image assets.
+- Consequences: The generator produces larger designs. Rebuild the API after regenerating the embedded catalog.
+- Affected files: `scripts/generate-document-templates.cjs`, `config/document-templates.json`.
+- Verification: [S0054-C01](tracking/sessions/S0054.md#s0054-c01) and [S0054-C02](tracking/sessions/S0054.md#s0054-c02).
+
 Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

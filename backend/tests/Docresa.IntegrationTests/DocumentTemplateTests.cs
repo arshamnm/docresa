@@ -21,6 +21,13 @@ public sealed class DocumentTemplateTests
         Assert.Equal(all.Items.Length, all.Items.Select(item => item.Id).Distinct().Count());
         Assert.Single(DocumentTemplateCatalog.Search("گواهی حضور", 0, 12).Items);
         Assert.Empty(DocumentTemplateCatalog.Search("ناموجود", 0, 12).Items);
+        foreach (var title in new[] { "گواهی حضور", "گواهی پایان دوره", "تشویق نامه", "کارت دعوت", "بلیط رویداد", "بلیط کنسرت" })
+        {
+            var template = Assert.Single(all.Items, item => item.Title == title);
+            var elements = template.Design.GetProperty("elements").EnumerateArray().ToArray();
+            Assert.Contains(elements, element => element.GetProperty("kind").GetString() == "ellipse");
+            Assert.Contains(elements, element => element.GetProperty("kind").GetString() == "text");
+        }
         foreach (var template in all.Items)
         {
             var result = validator.Validate(template.Design.GetRawText(), fonts, new HashSet<Guid>());
