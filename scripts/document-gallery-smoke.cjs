@@ -23,8 +23,14 @@ const { chromium } = require(path.resolve('backend/src/Docresa.Worker/bin/Releas
         Math.abs(end.x - frame.right) < 2 && Math.abs(end.y - frame.bottom) < 2;
     });
     assert.ok(centered, 'Rendered page fills the card preview without gutters or cropping');
-    assert.equal(await page.locator('.template-tile').getAttribute('href'), '/workspace/documents/new');
+    assert.equal(await page.locator('a.template-tile').getAttribute('href'), '/workspace/documents/new');
     assert.equal(await page.locator('.template-tile').getByText('A4').count(), 1);
+    const ai = page.locator('.ai-template');
+    assert.equal(await ai.getByText('ساخت با هوش مصنوعی').count(), 1);
+    assert.equal(await ai.locator('a, button, [tabindex]').count(), 0);
+    const blankBox = await page.locator('a.template-tile').boundingBox();
+    const aiBox = await ai.boundingBox();
+    assert.ok(Math.abs(blankBox.y - aiBox.y) < 2 && aiBox.x < blankBox.x);
     assert.equal(await page.locator('.template-section').getByRole('link', { name: 'وارد کردن طرح' }).count(), 1);
     assert.ok((await page.locator('.template-section').boundingBox()).y < (await page.locator('.recent-section').boundingBox()).y);
     await page.locator('.gallery-menu summary').click();

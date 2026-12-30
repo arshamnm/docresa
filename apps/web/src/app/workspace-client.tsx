@@ -100,10 +100,16 @@ export function WorkspacePage() {
       <div className="gallery-heading"><div><h1 id="template-title">شروع یک سند جدید</h1><p>یک قالب انتخاب کنید یا طرح خود را وارد کنید.</p></div>
         <Link className="button" href="/workspace/imports/new">وارد کردن طرح</Link>
       </div>
-      <Link className="template-tile" href="/workspace/documents/new">
-        <span className="template-paper" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M18 7v22M7 18h22" /></svg></span>
-        <strong>سند خالی</strong><small dir="ltr">A4</small>
-      </Link>
+      <div className="template-tiles">
+        <Link className="template-tile" href="/workspace/documents/new">
+          <span className="template-paper" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M18 7v22M7 18h22" /></svg></span>
+          <strong>سند خالی</strong><small dir="ltr">A4</small>
+        </Link>
+        <div className="template-tile ai-template">
+          <span className="template-paper" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m16 5 3.3 9.7L29 18l-9.7 3.3L16 31l-3.3-9.7L3 18l9.7-3.3L16 5z M28 3l1.5 4.5L34 9l-4.5 1.5L28 15l-1.5-4.5L22 9l4.5-1.5L28 3z" /></svg></span>
+          <strong>ساخت با هوش مصنوعی</strong>
+        </div>
+      </div>
     </section>
     <section className={`recent-section${!loading && !error && items.length === 0 ? " is-empty" : ""}`} aria-labelledby="recent-title">
       <div className="gallery-heading recent-heading">

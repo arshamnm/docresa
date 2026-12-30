@@ -22,7 +22,7 @@ const { chromium } = require(path.resolve('backend/src/Docresa.Worker/bin/Releas
     assert.ok(centered, 'Empty message is centered in the available recent-documents area');
     assert.equal(await page.getByText('ساخت اولین گواهی', { exact: true }).count(), 0);
     assert.equal(await page.locator('a[href*="first-certificate"]').count(), 0);
-    assert.ok(await page.locator('.template-tile').isVisible());
+    assert.ok(await page.locator('a.template-tile').isVisible());
     assert.ok(await page.locator('.template-section a[href="/workspace/imports/new"]').isVisible());
     const response = await page.goto('http://127.0.0.1:3000/workspace/first-certificate');
     assert.equal(response.status(), 404);
