@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0063](tracking/sessions/S0063.md)
+- Last session: [S0064](tracking/sessions/S0064.md)
 
 ## Current reality
+
+[S0064](tracking/sessions/S0064.md) adds segmented output formats and an editable filename template with variable chips. Focused web, Chromium and PostgreSQL integration checks passed. H02 remains in progress. Restart the local API to load the new contract, then continue the deferred H02 review.
 
 [S0063](tracking/sessions/S0063.md) lightens the wizard canvas in light theme. Theme and workflow checks passed.
 

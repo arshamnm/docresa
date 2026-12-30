@@ -100,13 +100,32 @@ public sealed class GenerationValidationTests
         Assert.True(selectedValidation?.CanGenerate);
         Assert.Equal(1, selectedValidation?.ValidRows);
 
+        var filenameOutput = new
+        {
+            format = "pdf", dpi = (int?)null, jpegBackground = (string?)null, filenameColumnId = (string?)null,
+            filenameTemplate = new[] { new FilenameTemplatePartV1("گواهی ", null), new FilenameTemplatePartV1(null, variableId) }
+        };
+        using (var invalidTemplate = await SendAsync(client, "/api/v1/generation/validate", new
+        {
+            documentRevisionId = savedDocument.RevisionId, datasetRevisionId = savedDataset.RevisionId,
+            rowSelection = new { kind = "indices", indices = new[] { 0 } }, bindings = request.bindings,
+            output = new { format = "pdf", dpi = (int?)null, jpegBackground = (string?)null, filenameColumnId = (string?)null,
+                filenameTemplate = new[] { new FilenameTemplatePartV1(null, Guid.NewGuid()) } },
+            acknowledgedWarningCodes = Array.Empty<string>()
+        }, csrf))
+        {
+            var invalid = await invalidTemplate.Content.ReadFromJsonAsync<GenerationValidationResponse>();
+            Assert.False(invalid?.CanGenerate);
+            Assert.Contains(invalid!.Diagnostics, item => item.Code == "invalid_output_options");
+        }
+
         var batchRequest = new
         {
             documentRevisionId = savedDocument.RevisionId,
             datasetRevisionId = savedDataset.RevisionId,
             rowSelection = new { kind = "indices", indices = new[] { 0 } },
             bindings = request.bindings,
-            output = request.output,
+            output = filenameOutput,
             acknowledgedWarningCodes = new[] { "unused_column" }
         };
         using (var missingAcknowledgement = await SendBatchAsync(client, new
@@ -179,7 +198,7 @@ public sealed class GenerationValidationTests
         var usage = await database.UserStorageUsages.SingleAsync(row => row.OwnerId == createdBatch.OwnerId);
         Assert.Equal((long)options.Limits.MaxArtifactMiB * 1024 * 1024, usage.ReservedBytes);
         var batchItem = await database.BatchItems.SingleAsync(row => row.BatchId == createdBatch.Id);
-        Assert.Equal("row_0001.pdf", batchItem.OutputName);
+        Assert.Equal("گواهی_آناهیتا_0001.pdf", batchItem.OutputName);
         Assert.Contains(createdBatch.Status, new[] { "queued", "running" });
         Assert.Equal("integration-renderer", createdBatch.RendererReleaseId);
         Assert.Equal("docresa-fonts-1", createdBatch.FontReleaseId);
@@ -269,7 +288,7 @@ public sealed class GenerationValidationTests
             var archiveBytes = await download.Content.ReadAsByteArrayAsync();
             using var archiveStream = new MemoryStream(archiveBytes);
             using var archive = new ZipArchive(archiveStream, ZipArchiveMode.Read);
-            Assert.Contains(archive.Entries, entry => entry.FullName == "row_0001.pdf");
+            Assert.Contains(archive.Entries, entry => entry.FullName == "گواهی_آناهیتا_0001.pdf");
             var manifestEntry = Assert.Single(archive.Entries, entry => entry.FullName == "_docresa_manifest.json");
             using var manifestStream = manifestEntry.Open();
             using var manifest = await JsonDocument.ParseAsync(manifestStream);
@@ -296,6 +315,7 @@ public sealed class GenerationValidationTests
             Assert.Equal(createdBatch.DatasetRevisionId, setup?.DatasetRevisionId);
             Assert.Equal(new[] { 0 }, setup?.SelectedRows);
             Assert.Equal("pdf", setup?.Output.Format);
+            Assert.Equal(filenameOutput.filenameTemplate, setup?.Output.FilenameTemplate);
         }
         artifact.ExpiresAt = DateTimeOffset.UtcNow.AddSeconds(-1);
         await database.SaveChangesAsync();

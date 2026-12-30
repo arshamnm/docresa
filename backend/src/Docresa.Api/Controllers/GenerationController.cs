@@ -121,6 +121,12 @@ public sealed class GenerationController(
         }
 
         ValidateOutput(request.Output, designRoot, columns, Add);
+        if (request.Output.FilenameTemplate is { } parts && (request.Output.FilenameColumnId is not null
+            || parts.Length is < 1 or > 32 || parts.Any(part => part is null
+                || (part.Text is null) == (part.VariableId is null)
+                || part.Text is { Length: > 120 } || part.VariableId is { } variableId && !referencedIds.Contains(variableId))
+            || parts.Sum(part => part?.Text?.Length ?? 0) > 120))
+            Add("invalid_output_options");
         var readyAssets = await database.Assets.AsNoTracking().Where(asset => asset.OwnerId == ownerId && asset.State == "ready")
             .Select(asset => asset.Id).ToHashSetAsync(HttpContext.RequestAborted);
         var semantic = documentValidator.Validate(documentRevision.DesignJson,
@@ -242,6 +248,7 @@ public sealed class GenerationController(
                     Dpi = request.Output.Dpi ?? options.Output.DefaultDpi,
                     JpegBackground = request.Output.JpegBackground ?? options.Output.JpegBackground,
                     request.Output.FilenameColumnId,
+                    request.Output.FilenameTemplate,
                     options.Output.JpegQuality
                 }),
                 FontReleaseId = FontReleaseId, RendererReleaseId = RendererReleaseId,
@@ -314,10 +321,28 @@ public sealed class GenerationController(
         var columnIndex = request.Output.FilenameColumnId is { } columnId
             ? table.Columns.Select((column, index) => (column.Id, index)).Single(pair => pair.Id == columnId).index
             : -1;
+        Dictionary<Guid, string?> defaults = [];
+        if (request.Output.FilenameTemplate is not null)
+        {
+            var designJson = await database.DocumentRevisions.AsNoTracking().Where(row => row.OwnerId == ownerId
+                && row.Id == request.DocumentRevisionId).Select(row => row.DesignJson).SingleAsync(cancellationToken);
+            using var design = JsonDocument.Parse(designJson);
+            defaults = design.RootElement.GetProperty("variables").EnumerateArray().ToDictionary(
+                variable => variable.GetProperty("id").GetGuid(), variable => variable.GetProperty("defaultValue").GetString());
+        }
+        var bindings = request.Bindings.ToDictionary(binding => binding.VariableId);
+        var columnIndices = table.Columns.Select((column, index) => (column.Id, index)).ToDictionary(pair => pair.Id, pair => pair.index);
         var extension = request.Output.Format switch { "pdf" => ".pdf", "png" => ".png", _ => ".jpg" };
         return selectedRows.Select(rowIndex =>
         {
-            var source = columnIndex >= 0 ? table.Rows[rowIndex][columnIndex] : string.Empty;
+            var source = request.Output.FilenameTemplate is { } parts
+                ? string.Concat(parts.Select(part => part.VariableId is { } id
+                    ? bindings.TryGetValue(id, out var binding) && binding.Source == "column" && binding.ColumnId is { } boundColumn
+                        ? table.Rows[rowIndex][columnIndices[boundColumn]] : defaults.GetValueOrDefault(id)
+                    : part.Text))
+                : columnIndex >= 0 ? table.Rows[rowIndex][columnIndex] : string.Empty;
+            if (request.Output.FilenameTemplate is not null)
+                source = System.Text.RegularExpressions.Regex.Replace(source.Normalize(NormalizationForm.FormC).Trim(), @"\s+", "_");
             var stem = new string(source.Normalize(NormalizationForm.FormKC).Trim()
                 .Where(character => char.IsLetterOrDigit(character) || character is '-' or '_').Take(80).ToArray()).Trim('-','_');
             if (string.IsNullOrWhiteSpace(stem)) stem = "row";
@@ -464,7 +489,10 @@ public sealed record RowSelectionV1(string Kind, int[]? Indices = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GenerationBindingV1(Guid VariableId, string Source, Guid? ColumnId = null);
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record GenerationOutputV1(string Format, int? Dpi, string? JpegBackground, Guid? FilenameColumnId);
+public sealed record GenerationOutputV1(string Format, int? Dpi, string? JpegBackground, Guid? FilenameColumnId,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] FilenameTemplatePartV1[]? FilenameTemplate = null);
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record FilenameTemplatePartV1(string? Text, Guid? VariableId);
 public sealed record GenerationDiagnostic(string Code, int? RowIndex, Guid? VariableId, Guid? ColumnId);
 public sealed record DiagnosticCount(string Code, int Count);
 public sealed record GenerationValidationResponse(bool CanGenerate, int SelectedRows, int ValidRows, int ErrorCount,

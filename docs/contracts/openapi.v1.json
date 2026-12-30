@@ -4420,6 +4420,29 @@
           }
         }
       },
+      "FilenameTemplatePartV1": {
+        "required": [
+          "text",
+          "variableId"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "variableId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
       "FontCapability": {
         "required": [
           "id",
@@ -4543,6 +4566,15 @@
               "string"
             ],
             "format": "uuid"
+          },
+          "filenameTemplate": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FilenameTemplatePartV1"
+            }
           }
         },
         "additionalProperties": false

@@ -15,6 +15,7 @@ import { Heading, Notice } from "./components";
 import { unusedColumnMessage } from "./generation-diagnostics";
 import { findElement } from "./editor/layer-tree";
 import { WizardDocumentPreview, WizardFrame } from "./generation-wizard";
+import { FilenameTemplateEditor, type FilenamePart } from "./filename-template-editor";
 
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
 
@@ -159,6 +160,8 @@ export function GenerationSetupPage() {
   const [dpi, setDpi] = useState(150);
   const [jpegBackground, setJpegBackground] = useState("#FFFFFF");
   const [filenameColumnId, setFilenameColumnId] = useState("");
+  const [filenameTemplate, setFilenameTemplate] = useState<FilenamePart[] | null>(null);
+  const filenameTooLong = filenameTemplate !== null && (filenameTemplate.length > 32 || filenameTemplate.reduce((sum, part) => sum + (part.text?.length ?? 0), 0) > 120);
   const [validation, setValidation] = useState<GenerationValidation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -204,7 +207,7 @@ export function GenerationSetupPage() {
   }
   const [rerunSetup, setRerunSetup] = useState<{
     batchId: string; documentId: string; documentRevisionId: string; datasetId: string; datasetRevisionId: string;
-    selectedRows: number[]; bindings: GenerationBinding[]; output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null };
+    selectedRows: number[]; bindings: GenerationBinding[]; output: { format: "pdf" | "png" | "jpeg"; dpi: number | null; jpegBackground: string | null; filenameColumnId: string | null; filenameTemplate?: FilenamePart[] | null };
   } | null>(null);
   const [revisionMode, setRevisionMode] = useState<"original" | "latest">("original");
   const [revisionConfirmed, setRevisionConfirmed] = useState(false);
@@ -240,6 +243,7 @@ export function GenerationSetupPage() {
         setAllRows(false); setSelectedRows(new Set(setup.selectedRows)); setFormat(setup.output.format);
         setDpi(setup.output.dpi ?? 150); setJpegBackground(setup.output.jpegBackground ?? "#FFFFFF");
         setFilenameColumnId(setup.output.filenameColumnId ?? "");
+        setFilenameTemplate(setup.output.filenameTemplate ?? null);
       }).catch(reason => { if (current) setError(reason instanceof Error ? reason.message : "تنظیم اجرای تازه بارگیری نشد."); });
     return () => { current = false; };
   }, []);
@@ -329,7 +333,8 @@ export function GenerationSetupPage() {
     return {
       documentRevisionId: document.currentRevisionId, datasetRevisionId: dataset.currentRevisionId,
       rowSelection: allRows ? { kind: "all" } : { kind: "indices", indices: [...selectedRows].sort((a, b) => a - b) },
-      bindings, output: { format, dpi: format === "pdf" ? null : dpi, jpegBackground: format === "jpeg" ? jpegBackground : null, filenameColumnId: filenameColumnId || null },
+      bindings, output: { format, dpi: format === "pdf" ? null : dpi, jpegBackground: format === "jpeg" ? jpegBackground : null, filenameColumnId: filenameColumnId || null,
+        filenameTemplate: filenameColumnId ? null : filenameTemplate?.length === 0 ? null : filenameTemplate ?? [{ text: document.title.slice(0, 120), variableId: null }] },
       acknowledgedWarningCodes: [],
     };
   }
@@ -395,7 +400,7 @@ export function GenerationSetupPage() {
   </div> : step === 2 ? <div className="wizard-actions">
     <button className="button primary" type="button"
       disabled={busy || (!uncertain && (!document || !dataset || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) ||
-        variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0) ||
+        variables.some(variable => !mappings[variable.id]?.confirmed) || filenameTooLong || (!allRows && selectedRows.size === 0) ||
         (Boolean(validation?.canGenerate && validation.warningCodes.length) && !acknowledged)))}
       onClick={() => { if (uncertain || validation?.canGenerate) void submitBatch(); else void validate(); }}>
       {busy ? "در حال بررسی…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : validation?.canGenerate ? "ادامه و شروع تولید" : "ادامه به پردازش"}
@@ -421,7 +426,7 @@ export function GenerationSetupPage() {
         </>}
       </section>}
       {step === 0 && <section className="generation-section"><h2>سندهای ذخیره‌شده</h2>
-        <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <label>سند<select value={documentId} onChange={event => { setDocumentId(event.target.value); setFilenameTemplate(null); setFilenameColumnId(""); }}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <button className="button primary" type="button" disabled={!document} onClick={() => setStep(1)}>ادامه</button>
       </section>}
       {step === 1 && <>
@@ -449,10 +454,19 @@ export function GenerationSetupPage() {
           {!allRows && <div className="generation-rows">{dataset.data.rows.map((row, index) => <label key={index}><input type="checkbox" checked={selectedRows.has(index)} onChange={event => toggleRow(index, event.target.checked)} /><span>ردیف {index + 1} · {row.find(value => value.trim())?.slice(0, 48) || "خالی"}</span></label>)}</div>}
         </section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">
-          <label>قالب<select aria-label="قالب" value={format} onChange={event => { setFormat(event.target.value as typeof format); setValidation(null); }}><option value="pdf">PDF</option><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+          <div className="generation-format"><span id="output-format-label">نوع فایل</span>
+            <div className="generation-format-options" role="group" aria-labelledby="output-format-label">
+              {(["pdf", "png", "jpeg"] as const).map(value => <button key={value} type="button" aria-pressed={format === value}
+                onClick={() => { setFormat(value); setValidation(null); }}>{value.toUpperCase()}</button>)}
+            </div>
+          </div>
           {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => { setDpi(Number(event.target.value)); setValidation(null); }}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
           {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} /></label>}
-          <label>ستون نام فایل (اختیاری)<select value={filenameColumnId} onChange={event => { setFilenameColumnId(event.target.value); setValidation(null); }}><option value="">نام پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}</select></label>
+          <div><span className="filename-label">قالب نام فایل‌ها</span>
+            <FilenameTemplateEditor parts={filenameTemplate ?? [{ text: (filenameColumnId ? dataset.data.columns.find(column => column.id === filenameColumnId)?.header ?? document.title : document.title).slice(0, 120), variableId: null }]}
+              variables={variables} onChange={parts => { setFilenameTemplate(parts); setFilenameColumnId(""); setValidation(null); }} />
+            {filenameTooLong && <p role="alert">قالب نام فایل می‌تواند حداکثر ۱۲۰ نویسه و ۳۲ بخش داشته باشد.</p>}
+          </div>
         </div></section>
         {variables.filter(variable => !mappings[variable.id]?.confirmed).map(variable => <p key={variable.id}><a href={`#mapping-${variable.id}`}>برای ادامه، اتصال {variable.label} را تأیید کنید.</a></p>)}
         {!allRows && selectedRows.size === 0 && <p>برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}

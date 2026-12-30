@@ -119,7 +119,9 @@ public sealed class BatchArtifactsController(DocresaDbContext database, IPrivate
         var outputJson = outputSnapshot.RootElement;
         var output = new GenerationOutputV1(outputJson.GetProperty("Format").GetString()!, outputJson.GetProperty("Dpi").GetInt32(),
             outputJson.GetProperty("JpegBackground").ValueKind == JsonValueKind.Null ? null : outputJson.GetProperty("JpegBackground").GetString(),
-            outputJson.GetProperty("FilenameColumnId").ValueKind == JsonValueKind.Null ? null : outputJson.GetProperty("FilenameColumnId").GetGuid());
+            outputJson.GetProperty("FilenameColumnId").ValueKind == JsonValueKind.Null ? null : outputJson.GetProperty("FilenameColumnId").GetGuid(),
+            outputJson.TryGetProperty("FilenameTemplate", out var template) && template.ValueKind == JsonValueKind.Array
+                ? template.Deserialize<FilenameTemplatePartV1[]>() : null);
         return new BatchRerunSetupResponse(batch.Id, documentId.Value, batch.DocumentRevisionId, datasetId.Value,
             batch.DatasetRevisionId, JsonSerializer.Deserialize<int[]>(batch.SelectedRowsJson) ?? [],
             JsonSerializer.Deserialize<GenerationBindingV1[]>(batch.BindingsJson) ?? [], output, batch.RetainUntil);

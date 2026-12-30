@@ -3110,6 +3110,11 @@ export interface components {
         EmailRequest: {
             email: string;
         };
+        FilenameTemplatePartV1: {
+            text: null | string;
+            /** Format: uuid */
+            variableId: null | string;
+        };
         FontCapability: {
             id: string;
             family: string;
@@ -3139,6 +3144,7 @@ export interface components {
             jpegBackground: null | string;
             /** Format: uuid */
             filenameColumnId: null | string;
+            filenameTemplate?: null | components["schemas"]["FilenameTemplatePartV1"][];
         };
         GenerationRequestV1: {
             /** Format: uuid */

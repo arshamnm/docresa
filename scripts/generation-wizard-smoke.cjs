@@ -13,7 +13,7 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
-    let submitted = 0, polls = 0;
+    let submitted = 0, polls = 0, validatedBody;
     await page.route('**/auth/csrf', r => r.fulfill({ json: { requestToken: 'test' } }));
     await page.route('**/api/v1/**', r => {
       const url = new URL(r.request().url()), p = url.pathname;
@@ -21,7 +21,7 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
       if (p === '/api/v1/documents/' + id) return r.fulfill({ json: doc });
       if (p === '/api/v1/datasets') return r.fulfill({ json: { items: [dataset] } });
       if (p === '/api/v1/datasets/' + datasetId) return r.fulfill({ json: dataset });
-      if (p === '/api/v1/generation/validate') return r.fulfill({ json: { canGenerate: true, selectedRows: 1, validRows: 1, errorCount: 0, warningCodes: [], diagnostics: [], aggregateCounts: [] } });
+      if (p === '/api/v1/generation/validate') { validatedBody = r.request().postDataJSON(); return r.fulfill({ json: { canGenerate: true, selectedRows: 1, validRows: 1, errorCount: 0, warningCodes: [], diagnostics: [], aggregateCounts: [] } }); }
       if (p === '/api/v1/batches' && r.request().method() === 'POST') { submitted++; return r.fulfill({ status: 201, json: { id: batchId } }); }
       if (p === '/api/v1/batches/' + batchId) {
         polls++;
@@ -89,6 +89,25 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     assert.equal(submitted, 1);
     assert.ok(polls >= 2);
     assert.equal(await page.locator('.wizard-job-icon.succeeded').count(), 1);
+    const variableId = '10000000-0000-4000-a000-000000000004';
+    doc.design = structuredClone(design);
+    doc.design.variables = [{ id: variableId, key: 'name', label: 'نام', required: false, defaultValue: 'مریم' }];
+    doc.design.elements.find(element => element.kind === 'text').segments = [{ kind: 'variable', variableId }];
+    await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
+    await panel.locator('select').selectOption(datasetId);
+    await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
+    await page.getByLabel('تأیید اتصال').check();
+    await page.getByRole('button', { name: 'PNG' }).click();
+    assert.equal(await page.getByRole('button', { name: 'PNG' }).getAttribute('aria-pressed'), 'true');
+    const filename = page.getByRole('textbox', { name: 'قالب نام فایل‌ها' });
+    await filename.fill('دعوتنامه-');
+    await page.getByRole('button', { name: '＋ نام' }).click();
+    assert.equal(await filename.locator('.filename-variable').textContent(), 'نام');
+    const validationResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/generation/validate'));
+    await page.getByRole('button', { name: 'ادامه به پردازش' }).click();
+    await validationResponse;
+    assert.equal(validatedBody.output.format, 'png');
+    assert.deepEqual(validatedBody.output.filenameTemplate, [{ text: 'دعوتنامه-', variableId: null }, { text: null, variableId }]);
     doc.design = require('../config/document-templates.json')[4].design;
     await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
     await page.locator('.wizard-paper svg').waitFor();

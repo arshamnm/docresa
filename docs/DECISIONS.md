@@ -1,5 +1,14 @@
 # Docresa decision log
 
+## DEC-0014 — Structured filename templates
+
+- Date: 2026-12-30
+- Status: active
+- Source: [S0064](tracking/sessions/S0064.md)
+- Decision: Store filename templates as literal text and document variable IDs in the batch output snapshot. Resolve variables through the same bindings used for rendering. Continue accepting the older filename column option for existing batches.
+- Reason: Stable IDs preserve variable references across labels and allow reruns to reproduce the chosen filenames.
+- Consequences: The API validates template length and referenced IDs. Output names retain the row suffix for uniqueness.
+
 ## DEC-0013 — Use existing WSL for Windows development imports
 
 - Date: 2026-12-27
