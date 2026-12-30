@@ -111,12 +111,12 @@ export function WorkspacePage() {
     {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
     {!loading && !error && items.length === 0 && <p className="gallery-empty">{emptyMessage}</p>}
     {!!items.length && <div className="document-gallery">{items.map(doc => <article className="gallery-card" key={doc.id}>
-      <Link className="gallery-open" href={`/workspace/documents/${doc.id}/edit`} aria-label={`باز کردن ${doc.title}`}><DocumentThumbnail id={doc.id} /></Link>
+      <Link className="gallery-open" href={`/workspace/generation?documentId=${encodeURIComponent(doc.id)}`} aria-label={`باز کردن ${doc.title}`}><DocumentThumbnail id={doc.id} /></Link>
       <div className="gallery-card-info">
-        <Link className="gallery-card-title" href={`/workspace/documents/${doc.id}/edit`}>{doc.title}</Link>
+      <Link className="gallery-card-title" href={`/workspace/generation?documentId=${encodeURIComponent(doc.id)}`}>{doc.title}</Link>
         <div className="gallery-card-bottom"><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time>
           <details className="gallery-menu"><summary aria-label={`عملیات ${doc.title}`} title="عملیات سند">⋮</summary>
-            <div className="gallery-menu-items"><Link href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link>
+            <div className="gallery-menu-items"><Link href={`/workspace/generation?documentId=${encodeURIComponent(doc.id)}`}>بازکردن</Link>
               <button type="button" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void duplicate(doc); }}>تکثیر</button>
               <button type="button" className="danger-text" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setConfirmDelete(doc); }}>حذف</button>
             </div>
@@ -821,7 +821,7 @@ return <main className={editorStyles.studio}>
         <IconButton icon="redo" label="بازانجام" disabled={!editorState?.history.redo.length} onClick={redoEdit} />
         <IconButton icon="eye" label="پیش نمایش" disabled={!design} onClick={() => setPreviewOpen(true)} />
         <IconButton icon="save" label="ذخیرهٔ تغییرها" disabled={renaming || !design || saveState === "loading" || saveState === "saving" || saveState === "clean" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => { automaticRetriesRef.current = 0; if (retryTimerRef.current !== null) { window.clearTimeout(retryTimerRef.current); retryTimerRef.current = null; } void save(); }} />
-        <button className={`button primary ${editorStyles.generateAction}`} type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>تنظیم تولید</button>
+        <button className={`button primary ${editorStyles.generateAction}`} type="button" disabled={renaming || !design || saveState === "saving" || saveState === "conflict" || saveState === "reauthentication_required"} onClick={() => void openGeneration()}>پایان ویرایش و تنظیم تولید</button>
         <Link className="button" href="/workspace" onClick={leaveWorkspace}>بازگشت به سندها</Link>
       </div>
     </header>

@@ -97,7 +97,7 @@ export function TemplateMarketplace() {
     try {
       const id = await createDocumentFromTemplate(selected.id);
       previewDialog.current?.close(); marketDialog.current?.close();
-      router.push(`/workspace/documents/${id}/edit`);
+      router.push(`/workspace/generation?documentId=${encodeURIComponent(id)}`);
     } catch (error) { setCreateError(error instanceof Error ? error.message : "ساخت سند انجام نشد."); }
     finally { setCreating(false); }
   }

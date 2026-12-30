@@ -418,3 +418,47 @@ a.template-tile:hover .template-paper, .gallery-open:hover .gallery-preview { bo
   .narrow-only { display: block; }
   .wide-only { display: none; }
 }
+
+body:has(.wizard) > .site-notices { display: none; }
+.wizard { min-height: 100dvh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); }
+.wizard-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.wizard-steps ol { display: flex; align-items: center; gap: 0; padding: 0; margin: 0; list-style: none; }
+.wizard-steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.wizard-steps li + li::before { content: ""; width: clamp(14px, 3vw, 52px); height: 1px; background: var(--line); margin-inline: 10px; }
+.wizard-dot { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; }
+.wizard-steps [data-state="done"] .wizard-dot { background: var(--soft); color: var(--accent-dark); border-color: var(--accent); }
+.wizard-steps [data-state="current"] { color: var(--ink); font-weight: 700; }
+.wizard-steps [data-state="current"] .wizard-dot { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.wizard-body { width: min(1200px, 100%); box-sizing: border-box; margin: 0 auto; padding: 32px clamp(16px, 4vw, 52px) 48px; }
+.wizard-columns { display: grid; direction: ltr; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.wizard-preview, .wizard-data .generation-section { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 20px; }
+.wizard-preview { display: grid; justify-items: center; gap: 16px; }
+.wizard-preview h2 { justify-self: stretch; margin: 0; font-size: 19px; }
+.wizard-paper { display: grid; place-items: center; width: 100%; min-height: 120px; padding: 18px; box-sizing: border-box; background: var(--paper); border-radius: 6px; }
+.wizard-paper svg { display: block; width: 100%; max-width: 380px; height: auto; box-shadow: 0 2px 9px #0002; }
+.wizard-data { display: grid; gap: 14px; }
+.wizard-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; align-items: center; }
+.wizard-progress { max-width: 760px; margin: 0 auto; }
+.wizard-progress-meter { display: flex; align-items: baseline; justify-content: space-between; margin: 28px 0 8px; color: var(--muted); }
+.wizard-progress-meter strong { font-size: 30px; color: var(--accent-dark); }
+.wizard-progress progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.wizard-job-list { list-style: none; padding: 0; margin: 24px 0; max-height: 48vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.wizard-job-list li { display: flex; align-items: center; gap: 14px; padding: 12px 18px; }
+.wizard-job-list li + li { border-top: 1px solid var(--line); }
+.wizard-job-list small { display: block; color: var(--muted); margin-top: 3px; }
+.wizard-job-icon { flex: 0 0 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.wizard-job-icon.succeeded { color: #27834d; border-color: #27834d; font-weight: bold; }
+.wizard-job-icon.failed { color: var(--danger); border-color: var(--danger); }
+.wizard-job-icon.running { border: 3px solid var(--line); border-top-color: var(--accent); animation: wizard-spin .8s linear infinite; }
+@keyframes wizard-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wizard-job-icon.running { animation: none; border-color: var(--accent); } }
+@media (max-width: 760px) {
+  .wizard-header { position: static; flex-wrap: wrap; padding: 12px 16px; gap: 12px; }
+  .wizard-steps { order: 3; width: 100%; overflow-x: auto; }
+  .wizard-steps li { flex-direction: column; font-size: 11px; gap: 4px; }
+  .wizard-steps li + li::before { display: none; }
+  .wizard-steps ol { justify-content: space-between; gap: 8px; }
+  .wizard-columns { grid-template-columns: 1fr; }
+  .wizard-preview { order: -1; }
+  .wizard-body { padding-top: 20px; }
+}

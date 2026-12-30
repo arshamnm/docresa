@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0054](tracking/sessions/S0054.md)
+- Last session: [S0055](tracking/sessions/S0055.md)
 
 ## Current reality
+
+[S0055](tracking/sessions/S0055.md) adds the fullscreen generation wizard and live batch progress view. Typecheck, lint and mocked Chromium workflow checks passed. Next, verify a real batch with the API and worker.
 
 [S0054](tracking/sessions/S0054.md) adds illustrated, editable certificates, awards, invitations and tickets to the 29-design catalog. Focused schema and Chromium checks passed. Rebuild the API to load the updated catalog.
 

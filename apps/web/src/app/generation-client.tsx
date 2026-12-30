@@ -14,6 +14,7 @@ import { validateGeneration, GenerationBinding, GenerationValidation, Generation
 import { Heading, Notice } from "./components";
 import { unusedColumnMessage } from "./generation-diagnostics";
 import { findElement } from "./editor/layer-tree";
+import { WizardDocumentPreview, WizardFrame } from "./generation-wizard";
 
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
 
@@ -158,6 +159,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
 
 export function GenerationSetupPage() {
   const router = useRouter();
+  const [step, setStep] = useState(0);
   const submission = useRef<{ key: string; body: GenerationValidationRequest } | null>(null);
   const sending = useRef(false);
   const [uncertain, setUncertain] = useState(false);
@@ -243,7 +245,9 @@ export function GenerationSetupPage() {
     if (!batchId) {
       setDocumentId(query.get("documentId") ?? "");
       setDatasetId(query.get("datasetId") ?? "");
+      if (query.get("documentId")) setStep(1);
     }
+    if (batchId) setStep(1);
     if (!batchId) return;
     let current = true;
     void fetch(`/api/v1/batches/${encodeURIComponent(batchId)}/rerun-setup`, { credentials: "include", cache: "no-store" })
@@ -383,7 +387,7 @@ export function GenerationSetupPage() {
         throw new Error("پاسخ قطعی از سرویس دریافت نشد.");
       }
       const result = await response.json() as { id: string };
-      router.push("/workspace/batches?batchId=" + encodeURIComponent(result.id));
+      router.push("/workspace/generation/progress?batchId=" + encodeURIComponent(result.id));
     } catch {
       setUncertain(true);
       setError("نتیجهٔ ارسال مشخص نیست. برای جلوگیری از تولید تکراری، همین درخواست را دوباره بررسی کنید.");
@@ -394,12 +398,12 @@ export function GenerationSetupPage() {
     setSelectedRows(current => { const next = new Set(current); if (checked) next.add(index); else next.delete(index); return next; }); setValidation(null);
   }
 
-  return <>
-    <Heading title="تنظیم تولید" description={rerunSetup ? "تنظیم‌ها از نسخه‌های تغییرناپذیر اجرای پیشین بارگیری شدند؛ پیش از ارسال، ردیف‌ها و خروجی را بررسی کنید." : "نسخه‌های ذخیره‌شده را انتخاب کنید، اتصال ستون‌ها را تأیید کنید و همهٔ ردیف‌ها را در سرور اعتبارسنجی کنید."} />
+  return <WizardFrame step={step}>
+    <Heading title={step === 0 ? "انتخاب سند" : step === 1 ? "سند و مجموعه‌داده" : "تنظیم پردازش"} description={step === 1 ? "طرح سند را بررسی و داده‌های تولید را انتخاب کنید." : step === 2 ? "اتصال متغیرها و تنظیمات خروجی را بررسی کنید." : "یک سند ذخیره‌شده برای تولید انتخاب کنید."} />
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
       <fieldset className="generation-fields" disabled={busy || uncertain}>
-      {rerunSetup && <section className="generation-section"><h2>نسخه‌های اجرای تازه</h2>
+      {step > 0 && rerunSetup && <section className="generation-section"><h2>نسخه‌های اجرای تازه</h2>
         <label><input type="radio" name="revisionMode" checked={revisionMode === "original"} onChange={() => { setRevisionMode("original"); setRevisionConfirmed(false); }} /> اجرای دوباره با داده‌های قبلی</label>
         <label><input type="radio" name="revisionMode" checked={revisionMode === "latest"} onChange={() => { setRevisionMode("latest"); setRevisionConfirmed(false); }} /> استفاده از آخرین داده‌ها</label>
         {revisionDates && <p>تاریخ نسخهٔ سند: {formatRevisionDate(revisionDates.document)} · تاریخ نسخهٔ داده: {formatRevisionDate(revisionDates.dataset)}</p>}
@@ -412,15 +416,25 @@ export function GenerationSetupPage() {
           <label className="generation-confirm"><input type="checkbox" checked={revisionConfirmed} onChange={event => { setRevisionConfirmed(event.target.checked); setValidation(null); }} /> نسخه‌ها و ردیف‌های تازه را بررسی کردم</label>
         </>}
       </section>}
-      <section className="generation-section"><h2>سند و مجموعه‌داده</h2><div className="generation-selects">
+      {step === 0 && <section className="generation-section"><h2>سندهای ذخیره‌شده</h2>
         <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <button className="button primary" type="button" disabled={!document} onClick={() => setStep(1)}>ادامه</button>
+      </section>}
+      {step === 1 && <div className="wizard-columns">
+      <section className="wizard-preview" dir="rtl"><h2>پیش‌نمایش سند</h2>
+        {document ? <><WizardDocumentPreview design={document.design} /><Link className="button" href={`/workspace/documents/${encodeURIComponent(document.id)}/edit`}>ویرایش سند</Link></> : <p role="status">در حال بارگیری سند…</p>}
+      </section>
+      <div className="wizard-data" dir="rtl">
+      <section className="generation-section"><h2>مجموعه‌داده</h2><div className="generation-selects">
         <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div></section>
-      {!datasetId && <section className="generation-section"><p>برای تولید، داده‌های دریافت‌کنندگان را در یک مجموعه‌داده قرار دهید. سند انتخاب‌شده حفظ می‌شود.</p>
+      <section className="generation-section"><p>{dataset ? `${dataset.data.rows.length} ردیف · ${dataset.data.columns.length} ستون` : "داده‌های دریافت‌کنندگان را انتخاب یا ایجاد کنید."}</p>
         <div className="actions"><button type="button" className="button" onClick={() => openRecipient("create")}>ساخت مجموعه‌داده</button>
           <button type="button" className="button" onClick={() => openRecipient("paste")}>چسباندن داده‌ها</button>
-          <Link className="button" href={`/workspace/datasets/new${documentId ? `?documentId=${encodeURIComponent(documentId)}` : ""}`}>وارد کردن فایل</Link></div></section>}
-      {document && dataset && <>
+          <Link className="button" href={`/workspace/datasets/new?documentId=${encodeURIComponent(documentId)}`}>وارد کردن فایل</Link>
+          {dataset && <Link className="button" href={`/workspace/datasets/${encodeURIComponent(dataset.id)}?documentId=${encodeURIComponent(documentId)}`}>ویرایش داده‌ها</Link>}</div></section>
+      </div></div>}
+      {step === 2 && document && dataset && <>
         <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
           const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
           return <div className="generation-map-row" id={`mapping-${variable.id}`} key={variable.id}>
@@ -455,11 +469,14 @@ export function GenerationSetupPage() {
           rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
       </>}
       </fieldset>
-      {(uncertain || validation?.canGenerate) && <section className="generation-section">
+      {step === 2 && (uncertain || validation?.canGenerate) && <section className="generation-section">
         <p>{uncertain ? "درخواست قبلی با همان کلید ارسال خواهد شد." : "با تأیید، فایل‌های جداگانه ساخته می‌شوند و در یک فایل ZIP برای دریافت قرار می‌گیرند."}</p>
         <button className="button primary" type="button" disabled={busy || (!uncertain && Boolean(validation?.warningCodes.length) && !acknowledged)}
-          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : `ساخت ${new Intl.NumberFormat("fa-IR").format(allRows ? dataset?.data.rows.length ?? 0 : selectedRows.size)} فایل ${format.toUpperCase()}`}</button>
+          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : "ادامه و شروع تولید"}</button>
       </section>}
+      {step === 1 && <div className="wizard-actions"><button className="button primary" type="button" disabled={!document || !dataset || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
+        <button className="button" type="button" onClick={() => setStep(0)}>بازگشت</button></div>}
+      {step === 2 && !uncertain && <div className="wizard-actions"><button className="button" type="button" disabled={busy} onClick={() => setStep(1)}>بازگشت به سند و داده</button></div>}
       {recipientMode && <dialog ref={recipientDialog} className="confirm-dialog" onCancel={() => { if (!recipientBusy) setRecipientMode(null); }}>
         <form className="stack-form" onSubmit={event => void createRecipient(event)}><h2>{recipientMode === "paste" ? "چسباندن داده‌ها" : "ساخت مجموعه‌داده"}</h2>
           <label>نام مجموعه‌داده<input required maxLength={200} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>
@@ -469,5 +486,5 @@ export function GenerationSetupPage() {
           <div className="actions"><button className="button primary" disabled={recipientBusy}>ساخت و انتخاب</button><button type="button" className="button" disabled={recipientBusy} onClick={() => setRecipientMode(null)}>لغو</button></div>
         </form></dialog>}
     </div>
-  </>;
+  </WizardFrame>;
 }

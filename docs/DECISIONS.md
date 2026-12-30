@@ -232,6 +232,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `scripts/generate-document-templates.cjs`, `config/document-templates.json`.
 - Verification: [S0054-C01](tracking/sessions/S0054.md#s0054-c01) and [S0054-C02](tracking/sessions/S0054.md#s0054-c02).
 
+## DEC-0020 — Use a fullscreen generation wizard
+
+- Date: 2026-12-30
+- Status: active
+- Source: User request in [S0055](tracking/sessions/S0055.md).
+- Decision: Present document review, configuration and batch progress in a fullscreen flow. Reuse existing validation, revision and batch APIs.
+- Reason: Keep the user's attention on the active generation steps while preserving server-side validation and idempotent submission.
+- Consequences: Document selection opens the wizard. Editing remains available from the preview. Progress is refreshed by polling.
+- Affected files: `generation-client.tsx`, `generation-wizard.tsx`, `generation-progress.tsx`.
+- Verification: [S0055-C01](tracking/sessions/S0055.md#s0055-c01) and [S0055-C02](tracking/sessions/S0055.md#s0055-c02).
+
 Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

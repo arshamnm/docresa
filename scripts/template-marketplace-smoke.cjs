@@ -40,7 +40,7 @@ const catalog = require('../config/document-templates.json');
     await market.getByRole('button', { name: catalog[2].title, exact: true }).click();
     preview = page.getByRole('dialog', { name: catalog[2].title });
     await preview.getByRole('button', { name: 'انتخاب' }).click();
-    await page.waitForURL(`**/workspace/documents/${id}/edit`);
+    await page.waitForURL(`**/workspace/generation?documentId=${id}`);
     assert.equal(copied, catalog[2].id);
     console.log('PASS: featured preview, marketplace lazy loading, search, selection and editor navigation');
   } finally { await browser.close(); }
