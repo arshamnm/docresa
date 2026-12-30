@@ -54,7 +54,7 @@ export function FilenameTemplateEditor({ parts, variables, onChange }: {
     root.focus(); const current = window.getSelection(); current?.removeAllRanges(); current?.addRange(range); emit();
   }
   return <div className="filename-template">
-    <div ref={editor} className="filename-editor" role="textbox" aria-label="قالب نام فایل‌ها" dir="rtl" contentEditable suppressContentEditableWarning
+    <div ref={editor} className="filename-editor" role="textbox" aria-label="قالب نام فایل‌ها" data-placeholder="نام فایل را بنویسید یا متغیر اضافه کنید" dir="rtl" contentEditable suppressContentEditableWarning
       onInput={() => { if (!composing.current) emit(); }} onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; emit(); }} onMouseUp={remember} onKeyUp={remember} onBlur={remember}
       onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}

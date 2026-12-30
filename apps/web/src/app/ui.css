@@ -10,6 +10,9 @@
   --line: #dbe4e8;
   --accent: #17657a;
   --accent-dark: #104c60;
+  --primary-bg: #17657a;
+  --primary-ink: #fff;
+  --primary-border: #17657a;
   --soft: #e5f1f4;
   --danger: #a64630;
   font-family: Vazirmatn, Tahoma, sans-serif;
@@ -49,7 +52,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .brand img { width: 40px; height: 40px; }
 .button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 15px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); background: var(--surface); text-decoration: none; font-size: 14px; font-weight: 600; cursor: pointer; }
 .button:hover { border-color: #9bb8c1; background: #f8fbfc; }
-.button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+.button.primary { color: var(--primary-ink); background: var(--primary-bg); border-color: var(--primary-border); }
 .button.primary:hover { background: var(--accent-dark); }
 .button.danger { color: #fff; background: var(--danger); border-color: var(--danger); }
 .danger-outline { color: var(--danger); border-color: #d9aca1; }
@@ -396,6 +399,8 @@ a.template-tile:hover .template-paper, .gallery-open:hover .gallery-preview { bo
   --line: #41484f;
   --accent: #65c6ba;
   --accent-dark: #91ded4;
+  --primary-bg: #23796f;
+  --primary-border: #359387;
   --soft: #244742;
   --danger: #f29d89;
 }
@@ -404,7 +409,6 @@ a.template-tile:hover .template-paper, .gallery-open:hover .gallery-preview { bo
 :root[data-theme="dark"] :is(.stack-form input, .stack-form select) { background: var(--paper); border-color: var(--line); }
 :root[data-theme="dark"] .stack-form label { color: var(--ink); }
 :root[data-theme="dark"] :is(.button:hover, .account-chip:hover) { background: var(--paper); border-color: var(--line); }
-:root[data-theme="dark"] .button.primary { color: #fff; background: #23796f; border-color: #359387; }
 :root[data-theme="dark"] .button.primary:hover { background: #296a63; }
 :root[data-theme="dark"] .button.danger { color: #fff; background: #963e2c; border-color: #963e2c; }
 :root[data-theme="dark"] :is(.side-nav, .dataset-grid-head, .dataset-grid-row, .dataset-grid-row > input, .generation-map-row, .generation-rows) { border-color: var(--line); }
@@ -476,18 +480,28 @@ body:has(.wizard) > .site-notices { display: none; }
 .wizard-panel-content :is(.generation-selects, .generation-output) label { display: grid; gap: 6px; }
 .wizard-panel-content :is(.generation-selects, .generation-output) select { width: 100%; }
 .generation-format, .filename-template { display: grid; gap: 8px; }
-.generation-format-options { display: flex; direction: rtl; max-width: 400px; }
-.generation-format-options button { flex: 1; padding: 9px 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
-.generation-format-options button + button { border-right: 0; }
-.generation-format-options button:first-child { border-radius: 0 8px 8px 0; }
-.generation-format-options button:last-child { border-radius: 8px 0 0 8px; }
-.generation-format-options button[aria-pressed="true"] { background: #176c77; color: white; border-color: #176c77; }
+.generation-format { justify-items: center; gap: 6px; }
+.generation-format-options { display: flex; width: max-content; max-width: 100%; }
+.generation-format-options button { min-width: 54px; padding: 5px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.generation-format-options button + button { border-inline-start: 0; }
+.generation-format-options button:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
+.generation-format-options button:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
+.generation-format-options button:hover:not([aria-pressed="true"]) { background: var(--soft); }
+.generation-format-options button[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-border); }
+.wizard-panel-content .generation-color-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.generation-color-field span { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.generation-color-field input[type="color"] { width: 32px; height: 28px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; }
+.generation-color-field bdi { color: var(--muted); font-size: 12px; }
 .filename-label { display: block; margin-bottom: 8px; font-weight: 600; }
-.filename-editor { min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--ink); overflow-wrap: anywhere; }
+.filename-editor { min-height: 44px; max-height: 120px; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); line-height: 1.8; overflow-wrap: anywhere; }
+.filename-editor:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+.filename-editor:focus { border-color: var(--accent); }
 .filename-editor:focus-visible, .generation-format-options button:focus-visible, .filename-variables button:focus-visible { outline: 2px solid var(--accent, #177482); outline-offset: 2px; }
 .filename-variables { display: flex; flex-wrap: wrap; gap: 6px; }
-.filename-variable { display: inline-block; padding: 2px 7px; border: 1px solid #687278; border-radius: 3px; background: #d6dade; color: #20282c; font-size: .85em; line-height: 1.5; }
-button.filename-variable { cursor: pointer; }
+.filename-variable { display: inline-block; padding: 2px 7px; margin-inline: 2px; border: 1px solid #a7b4bc; border-radius: 4px; background: #e5e9ec; color: var(--ink); font-size: 13px; font-weight: 600; line-height: 1.5; vertical-align: baseline; unicode-bidi: isolate; }
+:root[data-theme="dark"] .filename-editor .filename-variable { background: #39434a; border-color: #63717a; }
+button.filename-variable { margin: 0; padding: 5px 9px; background: var(--surface); color: var(--accent-dark); cursor: pointer; }
+button.filename-variable:hover { background: var(--soft); border-color: var(--accent); }
 .wizard-panel-footer { flex: none; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .wizard-panel-footer .wizard-actions { margin: 0; }
 .wizard-editable-preview { position: relative; display: grid; place-items: center; max-width: 100%; max-height: 100%; }

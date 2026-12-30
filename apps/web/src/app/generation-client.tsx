@@ -460,8 +460,16 @@ export function GenerationSetupPage() {
                 onClick={() => { setFormat(value); setValidation(null); }}>{value.toUpperCase()}</button>)}
             </div>
           </div>
-          {format !== "pdf" && <label>وضوح<select value={dpi} onChange={event => { setDpi(Number(event.target.value)); setValidation(null); }}>{[72, 96, 150, 300].map(value => <option key={value} value={value}>{value} DPI</option>)}</select></label>}
-          {format === "jpeg" && <label>پس‌زمینهٔ JPEG<input value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} /></label>}
+          {format !== "pdf" && <div className="generation-format"><span id="output-dpi-label">وضوح</span>
+            <div className="generation-format-options" role="group" aria-labelledby="output-dpi-label" dir="ltr">
+              {[72, 96, 150, 300].map(value => <button key={value} type="button" aria-pressed={dpi === value}
+                onClick={() => { setDpi(value); setValidation(null); }}>{value}</button>)}
+            </div>
+          </div>}
+          {format === "jpeg" && <label className="generation-color-field">پس‌زمینهٔ JPEG
+            <span><input type="color" value={jpegBackground} onChange={event => { setJpegBackground(event.target.value); setValidation(null); }} />
+              <bdi>{jpegBackground.toUpperCase()}</bdi></span>
+          </label>}
           <div><span className="filename-label">قالب نام فایل‌ها</span>
             <FilenameTemplateEditor parts={filenameTemplate ?? [{ text: (filenameColumnId ? dataset.data.columns.find(column => column.id === filenameColumnId)?.header ?? document.title : document.title).slice(0, 120), variableId: null }]}
               variables={variables} onChange={parts => { setFilenameTemplate(parts); setFilenameColumnId(""); setValidation(null); }} />

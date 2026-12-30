@@ -99,6 +99,24 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.getByLabel('تأیید اتصال').check();
     await page.getByRole('button', { name: 'PNG' }).click();
     assert.equal(await page.getByRole('button', { name: 'PNG' }).getAttribute('aria-pressed'), 'true');
+    const formats = page.getByRole('group', { name: 'نوع فایل' });
+    const formatBox = await formats.boundingBox(), parentBox = await formats.locator('..').boundingBox();
+    assert.ok(formatBox && parentBox && Math.abs(formatBox.x + formatBox.width / 2 - parentBox.x - parentBox.width / 2) < 2);
+    assert.ok(formatBox.width < 300);
+    const dpiGroup = page.getByRole('group', { name: 'وضوح' });
+    await dpiGroup.getByRole('button', { name: '300' }).click();
+    assert.equal(await dpiGroup.getByRole('button', { name: '300' }).getAttribute('aria-pressed'), 'true');
+    await page.getByRole('button', { name: 'JPEG' }).click();
+    const color = page.getByLabel('پس‌زمینهٔ JPEG');
+    assert.equal(await color.getAttribute('type'), 'color');
+    await color.fill('#123456');
+    for (const theme of ['light', 'dark']) {
+      await page.locator('html').evaluate((el, value) => { el.dataset.theme = value; }, theme);
+      const selected = await page.getByRole('button', { name: 'JPEG' }).evaluate(el => getComputedStyle(el).backgroundColor);
+      const primary = await panel.locator('.button.primary').first().evaluate(el => getComputedStyle(el).backgroundColor);
+      assert.equal(selected, primary);
+    }
+    await page.locator('html').evaluate((el, value) => { if (value) el.dataset.theme = value; else delete el.dataset.theme; }, theme);
     const filename = page.getByRole('textbox', { name: 'قالب نام فایل‌ها' });
     await filename.fill('دعوتنامه-');
     await page.getByRole('button', { name: '＋ نام' }).click();
@@ -106,7 +124,9 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     const validationResponse = page.waitForResponse(response => response.url().endsWith('/api/v1/generation/validate'));
     await page.getByRole('button', { name: 'ادامه به پردازش' }).click();
     await validationResponse;
-    assert.equal(validatedBody.output.format, 'png');
+    assert.equal(validatedBody.output.format, 'jpeg');
+    assert.equal(validatedBody.output.dpi, 300);
+    assert.equal(validatedBody.output.jpegBackground, '#123456');
     assert.deepEqual(validatedBody.output.filenameTemplate, [{ text: 'دعوتنامه-', variableId: null }, { text: null, variableId }]);
     doc.design = require('../config/document-templates.json')[4].design;
     await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
