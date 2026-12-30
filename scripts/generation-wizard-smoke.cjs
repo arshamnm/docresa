@@ -100,15 +100,27 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.getByRole('button', { name: 'PNG' }).click();
     assert.equal(await page.getByRole('button', { name: 'PNG' }).getAttribute('aria-pressed'), 'true');
     const formats = page.getByRole('group', { name: 'نوع فایل' });
-    const formatBox = await formats.boundingBox(), parentBox = await formats.locator('..').boundingBox();
-    assert.ok(formatBox && parentBox && Math.abs(formatBox.x + formatBox.width / 2 - parentBox.x - parentBox.width / 2) < 2);
+    const formatBox = await formats.boundingBox(), formatTitle = await page.locator('#output-format-label').boundingBox();
+    assert.ok(formatBox && formatTitle && formatBox.x + formatBox.width <= formatTitle.x && Math.abs(formatBox.y + formatBox.height / 2 - formatTitle.y - formatTitle.height / 2) < 2);
     assert.ok(formatBox.width < 300);
     const dpiGroup = page.getByRole('group', { name: 'وضوح' });
+    const dpiBox = await dpiGroup.boundingBox(), dpiTitle = await page.locator('#output-dpi-label').boundingBox();
+    assert.ok(dpiBox && dpiTitle && dpiBox.x + dpiBox.width <= dpiTitle.x && Math.abs(dpiBox.y + dpiBox.height / 2 - dpiTitle.y - dpiTitle.height / 2) < 2);
     await dpiGroup.getByRole('button', { name: '300' }).click();
     assert.equal(await dpiGroup.getByRole('button', { name: '300' }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('button', { name: 'JPEG' }).click();
     const color = page.getByLabel('پس‌زمینهٔ JPEG');
     assert.equal(await color.getAttribute('type'), 'color');
+    assert.ok(await page.locator('.generation-color-field').evaluate(label => {
+      const range = document.createRange(); range.selectNodeContents(label.firstChild);
+      const title = range.getBoundingClientRect(), picker = label.querySelector('span').getBoundingClientRect();
+      return picker.right <= title.left && Math.abs(picker.y + picker.height / 2 - title.y - title.height / 2) < 2;
+    }));
+    await page.setViewportSize({ width: 320, height: 700 });
+    await dpiGroup.scrollIntoViewIfNeeded();
+    const narrowDpi = await dpiGroup.boundingBox(), narrowTitle = await page.locator('#output-dpi-label').boundingBox();
+    assert.ok(narrowDpi && narrowTitle && narrowDpi.x + narrowDpi.width <= narrowTitle.x && Math.abs(narrowDpi.y + narrowDpi.height / 2 - narrowTitle.y - narrowTitle.height / 2) < 2);
+    await page.setViewportSize({ width: 1366, height: 768 });
     await color.fill('#123456');
     for (const theme of ['light', 'dark']) {
       await page.locator('html').evaluate((el, value) => { el.dataset.theme = value; }, theme);

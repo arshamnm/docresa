@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0065](tracking/sessions/S0065.md)
+- Last session: [S0066](tracking/sessions/S0066.md)
 
 ## Current reality
+
+[S0066](tracking/sessions/S0066.md) aligns output titles on the right with their controls on the left. Web and Chromium checks passed, including the narrow DPI row. Continue the deferred H02 review.
 
 [S0065](tracking/sessions/S0065.md) refines output controls with compact centered theme-colored groups, styled filename variables and a native JPEG color picker. Focused web and Chromium checks passed. Continue the deferred H02 review.
 

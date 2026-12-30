@@ -479,16 +479,16 @@ body:has(.wizard) > .site-notices { display: none; }
 .wizard-panel-content :is(input, select, textarea) { min-width: 0; max-width: 100%; }
 .wizard-panel-content :is(.generation-selects, .generation-output) label { display: grid; gap: 6px; }
 .wizard-panel-content :is(.generation-selects, .generation-output) select { width: 100%; }
-.generation-format, .filename-template { display: grid; gap: 8px; }
-.generation-format { justify-items: center; gap: 6px; }
+.filename-template { display: grid; gap: 8px; }
+.generation-format { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .generation-format-options { display: flex; width: max-content; max-width: 100%; }
-.generation-format-options button { min-width: 54px; padding: 5px 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
+.generation-format-options button { min-width: 46px; padding: 5px 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; }
 .generation-format-options button + button { border-inline-start: 0; }
 .generation-format-options button:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; }
 .generation-format-options button:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; }
 .generation-format-options button:hover:not([aria-pressed="true"]) { background: var(--soft); }
 .generation-format-options button[aria-pressed="true"] { background: var(--primary-bg); color: var(--primary-ink); border-color: var(--primary-border); }
-.wizard-panel-content .generation-color-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wizard-panel-content label.generation-color-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .generation-color-field span { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 .generation-color-field input[type="color"] { width: 32px; height: 28px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; }
 .generation-color-field bdi { color: var(--muted); font-size: 12px; }
