@@ -132,6 +132,11 @@ body:has(.app-frame) > .site-notices { flex: none; }
 .workspace-layout > .side-nav { grid-column: 1; grid-row: 1; }
 .workspace-layout > .workspace-main { grid-column: 2; grid-row: 1; }
 .workspace-main:has(.template-section) { padding: 0; }
+.workspace-main:has(.template-section) { display: flex; flex-direction: column; }
+.template-section { flex: none; }
+.recent-section { flex: 1; }
+.recent-section.is-empty { display: flex; flex-direction: column; }
+.recent-section.is-empty .gallery-empty { flex: 1; display: grid; place-items: center; text-align: center; margin: 0; }
 .template-section, .recent-section { padding: clamp(14px, 1.6vw, 24px); }
 .template-section { background: var(--paper); border-bottom: 1px solid var(--line); }
 .gallery-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }

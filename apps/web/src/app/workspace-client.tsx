@@ -93,7 +93,7 @@ export function WorkspacePage() {
     catch (reason) { setError(reason instanceof Error ? reason.message : "حذف سند انجام نشد."); }
     finally { setPending(null); }
   }
-  const emptyMessage = useMemo(() => appliedSearch ? "سندی با این عنوان پیدا نشد." : "هنوز سندی ندارید. با ساخت یک سند خالی شروع کنید.", [appliedSearch]);
+  const emptyMessage = appliedSearch ? "سندی با این عنوان پیدا نشد." : "هنوز سندی ندارید.";
 
   return <WorkspaceFrame>
     <section className="template-section" aria-labelledby="template-title">
@@ -105,7 +105,7 @@ export function WorkspacePage() {
         <strong>سند خالی</strong><small dir="ltr">A4</small>
       </Link>
     </section>
-    <section className="recent-section" aria-labelledby="recent-title">
+    <section className={`recent-section${!loading && !error && items.length === 0 ? " is-empty" : ""}`} aria-labelledby="recent-title">
       <div className="gallery-heading recent-heading">
         <h2 id="recent-title">سندهای اخیر</h2>
         <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}>

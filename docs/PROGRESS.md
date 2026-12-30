@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0050](tracking/sessions/S0050.md)
+- Last session: [S0051](tracking/sessions/S0051.md)
 
 ## Current reality
+
+[S0051](tracking/sessions/S0051.md) shortens and centers the empty documents message. Chromium and web checks passed.
 
 [S0050](tracking/sessions/S0050.md) removes guided certificate creation and its workspace section. Browser and web checks passed.
 
