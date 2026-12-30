@@ -117,7 +117,6 @@ export function WorkspacePage() {
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
     {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
     {!loading && !error && items.length === 0 && <p className="gallery-empty">{emptyMessage}</p>}
-    {!loading && !error && items.length === 0 && !appliedSearch && <div className="setup-card"><h2>ساخت اولین گواهی</h2><p>با راهنمای گام‌به‌گام، برای هر نام یک گواهی بسازید.</p><Link className="button" href="/workspace/first-certificate">شروع راهنما</Link></div>}
     {!!items.length && <div className="document-gallery">{items.map(doc => <article className="gallery-card" key={doc.id}>
       <Link className="gallery-open" href={`/workspace/documents/${doc.id}/edit`} aria-label={`باز کردن ${doc.title}`}><DocumentThumbnail id={doc.id} /></Link>
       <div className="gallery-card-info">

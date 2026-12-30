@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0049](tracking/sessions/S0049.md)
+- Last session: [S0050](tracking/sessions/S0050.md)
 
 ## Current reality
+
+[S0050](tracking/sessions/S0050.md) removes guided certificate creation and its workspace section. Browser and web checks passed.
 
 [S0049](tracking/sessions/S0049.md) records the dashboard checkpoint and the instruction to commit each future requested change separately.
 
@@ -103,6 +105,8 @@ Task and gate statuses are authoritative in those records. This file is the curr
 - Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). Use the [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) as implementation references.
 
 ## Exact next action
+
+Continue the next authorized dashboard change. H02 remains in progress.
 
 Review the smaller previews in the next authorized UI iteration.
 

@@ -199,6 +199,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `apps/web/src/app/workspace-client.tsx`, `document-thumbnail.tsx`, `ui.css`.
 - Verification: [S0043-C02](tracking/sessions/S0043.md#s0043-c02).
 
+## DEC-0017 — Remove guided certificate creation
+
+- Date: 2026-12-30
+- Status: active
+- Source: Explicit user request in [S0050](tracking/sessions/S0050.md).
+- Decision: Remove the first-certificate guide and its entry points. Keep the regular document editor and generation flows.
+- Reason: The user wants the workspace free of the guided creation section and flow.
+- Consequences: The former guide route returns 404. Imports continue to the editor or generation setup.
+- Affected files: `workspace-client.tsx`, `design-import-page.tsx`, `dataset-import-page.tsx`, the removed guide route and component.
+- Verification: [S0050-C01](tracking/sessions/S0050.md#s0050-c01) and [S0050-C02](tracking/sessions/S0050.md#s0050-c02).
+
 Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.
