@@ -37,6 +37,12 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     assert.equal(await page.locator('.side-nav').count(), 0);
     const panel = page.locator('.wizard-panel');
     const stage = page.locator('.wizard-stage');
+    const theme = await page.locator('html').getAttribute('data-theme');
+    await page.locator('html').evaluate(el => { el.dataset.theme = 'light'; });
+    assert.equal(await stage.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(229, 234, 237)');
+    await page.locator('html').evaluate(el => { el.dataset.theme = 'dark'; });
+    assert.equal(await stage.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(34, 39, 43)');
+    await page.locator('html').evaluate((el, value) => { if (value) el.dataset.theme = value; else delete el.dataset.theme; }, theme);
     async function assertPreviewFits(selector) {
       const canvas = await stage.boundingBox(), settings = await panel.boundingBox();
       const paper = await page.locator(selector).boundingBox();

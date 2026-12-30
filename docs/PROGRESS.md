@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0062](tracking/sessions/S0062.md)
+- Last session: [S0063](tracking/sessions/S0063.md)
 
 ## Current reality
+
+[S0063](tracking/sessions/S0063.md) lightens the wizard canvas in light theme. Theme and workflow checks passed.
 
 [S0062](tracking/sessions/S0062.md) fits rotated previews inside the visible canvas with space around them. Portrait and landscape bounds passed Chromium checks.
 
