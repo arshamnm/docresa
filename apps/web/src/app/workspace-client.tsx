@@ -73,8 +73,29 @@ export function WorkspacePage() {
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<DocumentSummary | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!openMenuId) return;
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setOpenMenuId(null);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault(); menuTriggerRef.current?.focus(); setOpenMenuId(null);
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    document.addEventListener("focusin", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside, true);
+      document.removeEventListener("focusin", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [openMenuId]);
   async function load(query = appliedSearch, next?: string, append = false) {
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setOpenMenuId(null);
     try { const page = await getDocuments(query, next); setItems(current => append ? [...current, ...page.items] : page.items); setCursor(page.nextCursor); }
     catch (reason) { if (!(reason instanceof Error && reason.message === "redirecting")) setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد."); }
     finally { setLoading(false); }
@@ -115,12 +136,17 @@ export function WorkspacePage() {
       <div className="gallery-card-info">
       <Link className="gallery-card-title" href={`/workspace/generation?documentId=${encodeURIComponent(doc.id)}`}>{doc.title}</Link>
         <div className="gallery-card-bottom"><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time>
-          <details className="gallery-menu"><summary aria-label={`عملیات ${doc.title}`} title="عملیات سند">⋮</summary>
-            <div className="gallery-menu-items"><Link href={`/workspace/generation?documentId=${encodeURIComponent(doc.id)}`}>بازکردن</Link>
-              <button type="button" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void duplicate(doc); }}>تکثیر</button>
-              <button type="button" className="danger-text" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setConfirmDelete(doc); }}>حذف</button>
-            </div>
-          </details>
+          <div className="gallery-menu" ref={openMenuId === doc.id ? menuRef : undefined}>
+            <button className="gallery-menu-trigger" type="button" ref={openMenuId === doc.id ? menuTriggerRef : undefined}
+              aria-label={`عملیات ${doc.title}`} title="عملیات سند" aria-expanded={openMenuId === doc.id}
+              aria-controls={openMenuId === doc.id ? `document-menu-${doc.id}` : undefined}
+              onClick={() => setOpenMenuId(current => current === doc.id ? null : doc.id)}>⋮</button>
+            {openMenuId === doc.id && <div className="gallery-menu-items" id={`document-menu-${doc.id}`}>
+              <Link href={`/workspace/documents/${encodeURIComponent(doc.id)}/edit`} onClick={() => setOpenMenuId(null)}>ویرایش</Link>
+              <button type="button" disabled={pending === doc.id} onClick={() => { setOpenMenuId(null); void duplicate(doc); }}>تکثیر</button>
+              <button type="button" className="danger-text" disabled={pending === doc.id} onClick={() => { setOpenMenuId(null); setConfirmDelete(doc); }}>حذف</button>
+            </div>}
+          </div>
         </div>
       </div>
     </article>)}</div>}

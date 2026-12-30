@@ -189,9 +189,8 @@ a.template-tile:hover .template-paper, .gallery-open:hover .gallery-preview { bo
 .gallery-card-title:hover { color: var(--accent); }
 .gallery-card-bottom { display: flex; justify-content: space-between; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
 .gallery-menu { position: relative; }
-.gallery-menu summary { cursor: pointer; list-style: none; font-size: 22px; line-height: 1; padding: 3px 7px; border-radius: 5px; }
-.gallery-menu summary::-webkit-details-marker { display: none; }
-.gallery-menu summary:hover { background: var(--soft); }
+.gallery-menu-trigger { cursor: pointer; font-size: 22px; line-height: 1; padding: 3px 7px; border: 0; border-radius: 5px; color: var(--ink); background: transparent; }
+.gallery-menu-trigger:hover, .gallery-menu-trigger[aria-expanded="true"] { background: var(--soft); }
 .gallery-menu-items { position: absolute; inset-inline-end: 0; top: 100%; z-index: 3; display: grid; min-width: 110px; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 4px 12px #182b3526; }
 .gallery-menu-items :is(a, button) { padding: 7px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
 .gallery-menu-items :is(a, button):hover { background: var(--soft); }

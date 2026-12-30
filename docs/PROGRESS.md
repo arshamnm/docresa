@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0066](tracking/sessions/S0066.md)
+- Last session: [S0067](tracking/sessions/S0067.md)
 
 ## Current reality
+
+[S0067](tracking/sessions/S0067.md) changes the recent-document menu to «ویرایش» and closes it on outside clicks, focus departure or Escape. Focused web and Chromium checks passed. Continue the deferred H02 review.
 
 [S0066](tracking/sessions/S0066.md) aligns output titles on the right with their controls on the left. Web and Chromium checks passed, including the narrow DPI row. Continue the deferred H02 review.
 
