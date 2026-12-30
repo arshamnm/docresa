@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0061](tracking/sessions/S0061.md)
+- Last session: [S0062](tracking/sessions/S0062.md)
 
 ## Current reality
+
+[S0062](tracking/sessions/S0062.md) fits rotated previews inside the visible canvas with space around them. Portrait and landscape bounds passed Chromium checks.
 
 [S0061](tracking/sessions/S0061.md) widens the wizard panel, rotates previews and removes normal step 3 captions. Focused checks passed.
 

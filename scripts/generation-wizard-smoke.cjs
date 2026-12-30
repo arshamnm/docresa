@@ -37,6 +37,17 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     assert.equal(await page.locator('.side-nav').count(), 0);
     const panel = page.locator('.wizard-panel');
     const stage = page.locator('.wizard-stage');
+    async function assertPreviewFits(selector) {
+      const canvas = await stage.boundingBox(), settings = await panel.boundingBox();
+      const paper = await page.locator(selector).boundingBox();
+      assert.ok(canvas && settings && paper);
+      const right = settings.y <= canvas.y + 1 ? settings.x : canvas.x + canvas.width;
+      assert.ok(paper.x >= canvas.x + 12 && paper.x + paper.width <= right - 12 &&
+        paper.y >= canvas.y + 12 && paper.y + paper.height <= canvas.y + canvas.height - 12,
+        `Preview outside visible canvas: ${JSON.stringify({ canvas, settings, paper })}`);
+    }
+    await page.locator('.wizard-paper svg').waitFor();
+    await assertPreviewFits('.wizard-paper svg');
     await panel.locator('select').selectOption(datasetId);
     const panelBox = await panel.boundingBox(), stageBox = await stage.boundingBox();
     assert.ok(panelBox && stageBox && panelBox.x > stageBox.x && panelBox.y === stageBox.y);
@@ -48,14 +59,19 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await edit.elementHandle());
     if (process.env.WIZARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.WIZARD_SCREENSHOT_DIR, 'step2.png') });
     await page.setViewportSize({ width: 390, height: 780 });
+    await assertPreviewFits('.wizard-paper svg');
     const mobilePanel = await panel.boundingBox(), mobileStage = await stage.boundingBox();
     assert.ok(mobilePanel && mobileStage && mobilePanel.y > mobileStage.y);
     const mobileFooter = await page.locator('.wizard-panel-footer').boundingBox();
     assert.ok(mobileFooter && mobileFooter.y + mobileFooter.height <= 781);
     await page.setViewportSize({ width: 1366, height: 768 });
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await assertPreviewFits('.wizard-paper svg');
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
     await page.getByRole('img', { name: 'پیش‌نمایش ردیف 2' }).waitFor();
     await page.locator('.generation-preview svg').waitFor();
+    await assertPreviewFits('.generation-preview svg');
     assert.equal(await page.locator('.wizard-preview-caption').count(), 0);
     assert.ok(await panel.getByRole('button', { name: 'ادامه به پردازش' }).isVisible());
     if (process.env.WIZARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.WIZARD_SCREENSHOT_DIR, 'step3.png') });
@@ -67,6 +83,13 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     assert.equal(submitted, 1);
     assert.ok(polls >= 2);
     assert.equal(await page.locator('.wizard-job-icon.succeeded').count(), 1);
+    doc.design = require('../config/document-templates.json')[4].design;
+    await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
+    await page.locator('.wizard-paper svg').waitFor();
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 1024, height: 600 }, { width: 390, height: 780 }]) {
+      await page.setViewportSize(viewport);
+      await assertPreviewFits('.wizard-paper svg');
+    }
     console.log('PASS: fullscreen preview, dataset, validation, submission, polling and ZIP availability');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
