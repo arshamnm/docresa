@@ -855,6 +855,11 @@ export interface paths {
             parameters: {
                 query?: {
                     limit?: number | string;
+                    paged?: boolean;
+                    document?: string;
+                    dataset?: string;
+                    format?: string;
+                    cursor?: string;
                 };
                 header?: never;
                 path?: never;
@@ -868,7 +873,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["BatchStatusResponse"][];
+                        "application/json": unknown;
                     };
                 };
             };
@@ -2145,6 +2150,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                    offset?: number | string;
+                    limit?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentTemplatePage"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/from-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFromTemplateRequest"];
+                    "text/json": components["schemas"]["CreateFromTemplateRequest"];
+                    "application/*+json": components["schemas"]["CreateFromTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentResponse"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["DocresaProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{id}": {
         parameters: {
             query?: never;
@@ -2667,6 +2762,11 @@ export interface components {
             retainUntil: string;
             /** Format: date-time */
             artifactExpiresAt?: null | string;
+            documentTitle?: null | string;
+            datasetName?: null | string;
+            /** Format: date-time */
+            submittedAt?: null | string;
+            format?: null | string;
         };
         BatchSubmissionResponse: {
             /** Format: uuid */
@@ -2776,6 +2876,9 @@ export interface components {
             heightMm: number | string;
             /** @default #FFFFFF */
             backgroundColor: string;
+        };
+        CreateFromTemplateRequest: {
+            templateId: string;
         };
         CsrfBootstrapResponse: {
             requestToken: string;
@@ -2988,6 +3091,16 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             eTag: string;
+        };
+        DocumentTemplate: {
+            id: string;
+            title: string;
+            design: components["schemas"]["JsonElement"];
+        };
+        DocumentTemplatePage: {
+            items: components["schemas"]["DocumentTemplate"][];
+            /** Format: int32 */
+            nextOffset: null | number | string;
         };
         DuplicateDocumentRequest: {
             /** Format: uuid */

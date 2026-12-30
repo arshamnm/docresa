@@ -62,6 +62,33 @@ public sealed class DocumentsController(
         if (request.WidthMm is < 10 or > 2000 || request.HeightMm is < 10 or > 2000)
             throw new DocresaApiException(StatusCodes.Status422UnprocessableEntity, "invalid_page_dimensions", "ابعاد صفحه باید بین ۱۰ تا ۲۰۰۰ میلی‌متر باشد.");
         var designJson = CreateBlankDesign(request.WidthMm, request.HeightMm, request.BackgroundColor);
+        return await CreateFromDesignAsync(ownerId, title, designJson);
+    }
+
+    [HttpGet("/api/v1/document-templates")]
+    [ProducesResponseType<DocumentTemplatePage>(StatusCodes.Status200OK)]
+    public ActionResult<DocumentTemplatePage> Templates([FromQuery] string? search = null, [FromQuery] int offset = 0, [FromQuery] int limit = 12)
+    {
+        if (offset < 0 || limit is < 1 or > 50 || search?.Length > 100)
+            throw new DocresaApiException(StatusCodes.Status400BadRequest, "invalid_template_query", "جست‌وجوی قالب معتبر نیست.");
+        return Ok(DocumentTemplateCatalog.Search(search, offset, limit));
+    }
+
+    [HttpPost("from-template")]
+    [ProducesResponseType<DocumentResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<DocresaProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public async Task<ActionResult<DocumentResponse>> CreateFromTemplate(CreateFromTemplateRequest request)
+    {
+        var ownerId = CurrentOwnerId();
+        var template = DocumentTemplateCatalog.Find(request.TemplateId);
+        if (template is null) return NotFound();
+        var json = template.Design.GetRawText();
+        await ValidateDesignAsync(json, ownerId);
+        return await CreateFromDesignAsync(ownerId, NormalizeTitle(template.Title), json);
+    }
+
+    private async Task<ActionResult<DocumentResponse>> CreateFromDesignAsync(Guid ownerId, string title, string designJson)
+    {
         var now = DateTimeOffset.UtcNow;
         var document = new Document
         {
@@ -376,6 +403,7 @@ public sealed record CreateDocumentRequest([param: System.ComponentModel.DataAnn
     [param: System.ComponentModel.DataAnnotations.Range(10, 2000)] double WidthMm,
     [param: System.ComponentModel.DataAnnotations.Range(10, 2000)] double HeightMm,
     [param: System.ComponentModel.DataAnnotations.RegularExpression("^#[0-9A-Fa-f]{6}$")] string BackgroundColor = "#FFFFFF");
+public sealed record CreateFromTemplateRequest([param: System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(80, MinimumLength = 1)] string TemplateId);
 public sealed record SaveDocumentRevisionRequest([param: System.ComponentModel.DataAnnotations.Required] Guid ClientSaveId, JsonElement Design);
 public sealed record RenameDocumentRequest([param: System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)] string Title);
 public sealed record DuplicateDocumentRequest([param: System.ComponentModel.DataAnnotations.Required] Guid SourceRevisionId,

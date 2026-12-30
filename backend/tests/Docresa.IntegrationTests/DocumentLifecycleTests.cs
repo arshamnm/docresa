@@ -16,6 +16,39 @@ namespace Docresa.IntegrationTests;
 public sealed class DocumentLifecycleTests
 {
     [Fact]
+    public async Task Template_selection_creates_an_independent_owned_document()
+    {
+        using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+        var csrf = await BootstrapAsync(client);
+        var email = $"templates-{Guid.NewGuid():N}@example.test";
+        using var registration = await SendAsync(client, "/auth/register", new RegisterRequest(email, "InitialPassword123", "آزمایش", "/workspace"), csrf);
+        Assert.Contains(registration.StatusCode, new[] { HttpStatusCode.OK, HttpStatusCode.Created, HttpStatusCode.Accepted });
+        csrf = await BootstrapAsync(client);
+        using var login = await SendAsync(client, "/auth/login", new LoginRequest(email, "InitialPassword123", "/workspace"), csrf);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        csrf = await BootstrapAsync(client);
+        using var catalog = await client.GetAsync("/api/v1/document-templates?limit=1");
+        Assert.Equal(HttpStatusCode.OK, catalog.StatusCode);
+        var page = await catalog.Content.ReadFromJsonAsync<Docresa.Api.Services.DocumentTemplatePage>();
+        var template = Assert.Single(page!.Items);
+        using var missing = await SendAsync(client, "/api/v1/documents/from-template", new CreateFromTemplateRequest("missing"), csrf);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        using var create = await SendAsync(client, "/api/v1/documents/from-template", new CreateFromTemplateRequest(template.Id), csrf);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var document = await create.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.NotNull(document);
+        Assert.Equal(template.Title, document.Title);
+        Assert.Equal(template.Design.GetRawText(), document.Design.GetRawText());
+        using var second = await SendAsync(client, "/api/v1/documents/from-template", new CreateFromTemplateRequest(template.Id), csrf);
+        var copy = await second.Content.ReadFromJsonAsync<DocumentResponse>();
+        Assert.NotNull(copy);
+        Assert.NotEqual(document.Id, copy.Id);
+        using var reopen = await client.GetAsync($"/api/v1/documents/{document.Id}");
+        Assert.Equal(HttpStatusCode.OK, reopen.StatusCode);
+    }
+
+    [Fact]
     public async Task Owner_can_create_save_retry_reopen_rename_duplicate_and_delete_with_etags()
     {
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>

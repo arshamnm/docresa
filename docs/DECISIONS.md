@@ -210,6 +210,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `workspace-client.tsx`, `design-import-page.tsx`, `dataset-import-page.tsx`, the removed guide route and component.
 - Verification: [S0050-C01](tracking/sessions/S0050.md#s0050-c01) and [S0050-C02](tracking/sessions/S0050.md#s0050-c02).
 
+## DEC-0018 — Bundle the editable template catalog
+
+- Date: 2026-12-30
+- Status: active
+- Source: User request in [S0053](tracking/sessions/S0053.md).
+- Decision: Bundle original document designs from `config/document-templates.json` into the API. Search and page the catalog on the server. Create a validated, independently owned document from the selected catalog ID in one transaction.
+- Reason: The catalog stays separate from user documents and uses the existing revision, validation and quota rules.
+- Consequences: Catalog changes require regenerating the JSON and rebuilding the API. The AI tile remains a static placeholder.
+- Affected files: `config/document-templates.json`, `DocumentTemplateCatalog.cs`, `DocumentsController.cs`, `template-marketplace.tsx`.
+- Verification: [S0053-C01](tracking/sessions/S0053.md#s0053-c01) and [S0053-C02](tracking/sessions/S0053.md#s0053-c02).
+
 Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="../../../config/docresa.example.json" Link="config/docresa.example.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../../config/document-templates.json" LogicalName="Docresa.DocumentTemplates.json" />
   </ItemGroup>
 </Project>

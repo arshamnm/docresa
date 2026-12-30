@@ -5,7 +5,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const assembly = resolve(root, "backend/src/Docresa.Api/bin/Release/net10.0/Docresa.Api.dll");
+const assembly = resolve(root, process.env.DOCRESA_API_ASSEMBLY ?? "backend/src/Docresa.Api/bin/Release/net10.0/Docresa.Api.dll");
 const output = resolve(root, "docs/contracts/openapi.v1.json");
 const server = createServer();
 server.listen(0, "127.0.0.1");
