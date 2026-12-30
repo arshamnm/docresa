@@ -12,6 +12,7 @@ These instructions apply throughout this repository. Use the document-based trac
 8. Record consequential choices in `docs/DECISIONS.md` and unresolved defects/blockers in `docs/tracking/ISSUES.md`; never hide them in chat alone.
 9. Complete the milestone gate report using `docs/tracking/templates/GATE.md`. Passing checks mean `awaiting_review`; only an explicit user acceptance makes a gate `accepted`. Starting its successor requires explicit authorization as well.
 10. Run `node scripts/check-tracking.mjs` before handoff. It checks document consistency, not whether product tests actually ran or whether human approval is authentic.
+11. Commit each requested change after its checks pass, including the associated tracking records. Keep unrelated work out of the commit. Report the commit hash at handoff.
 
 Product constraints: Farsi UI; Farsi/English document content; config-file operations without an admin panel; manual-only CI; visual design from approved HTML and the frontend brief. Phase 2/3 scaffolding is out of scope.
 

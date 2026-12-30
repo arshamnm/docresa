@@ -13,6 +13,7 @@ import { TextProperties } from "./editor/text-properties";
 import { VariableEditor } from "./editor/variable-editor";
 import { EditorIcon, IconButton } from "./editor/editor-icon";
 import { DocumentPreview } from "./editor/document-preview";
+import { DocumentThumbnail } from "./document-thumbnail";
 import { ColorField } from "./editor/color-field";
 import { SliderField } from "./editor/slider-field";
 import { referencedVariableIds, replaceVariableInElements, resolveVariablePreview, validateVariableKey } from "./editor/variable-editing";
@@ -94,15 +95,46 @@ export function WorkspacePage() {
   }
   const emptyMessage = useMemo(() => appliedSearch ? "سندی با این عنوان پیدا نشد." : "هنوز سندی ندارید. با ساخت یک سند خالی شروع کنید.", [appliedSearch]);
 
-  return <WorkspaceFrame><div className="workspace-heading"><Heading title="سندهای من" description="طرح‌های ذخیره‌شده در فضای شخصی شما" /><div className="actions"><Link className="button" href="/workspace/imports/new">وارد کردن طرح</Link><Link className="button primary" href="/workspace/documents/new">＋ سند جدید</Link></div></div>
+  return <WorkspaceFrame>
+    <section className="template-section" aria-labelledby="template-title">
+      <div className="gallery-heading"><div><h1 id="template-title">شروع یک سند جدید</h1><p>یک قالب انتخاب کنید یا طرح خود را وارد کنید.</p></div>
+        <Link className="button" href="/workspace/imports/new">وارد کردن طرح</Link>
+      </div>
+      <Link className="template-tile" href="/workspace/documents/new">
+        <span className="template-paper" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M18 7v22M7 18h22" /></svg></span>
+        <strong>سند خالی</strong><small dir="ltr">A4</small>
+      </Link>
+    </section>
+    <section className="recent-section" aria-labelledby="recent-title">
+      <div className="gallery-heading recent-heading">
+        <h2 id="recent-title">سندهای اخیر</h2>
+        <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}>
+          <label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی عنوان سند" placeholder="جست‌وجوی عنوان سند" value={search} onChange={event => setSearch(event.target.value)} /></label>
+          <button className="button" type="submit">جست‌وجو</button>
+          {appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}
+        </ValidatedForm>
+      </div>
     {error && <Notice error>{error}</Notice>}{notice && <Notice>{notice}</Notice>}
-    <ValidatedForm className="search-row" onSubmit={event => { event.preventDefault(); setAppliedSearch(search); void load(search); }}><label className="search-box"><span aria-hidden="true">⌕</span><input aria-label="جست‌وجوی عنوان سند" placeholder="جست‌وجوی عنوان سند" value={search} onChange={event => setSearch(event.target.value)} /></label><button className="button" type="submit">جست‌وجو</button>{appliedSearch && <button className="text-button" type="button" onClick={() => { setSearch(""); setAppliedSearch(""); void load(""); }}>پاک‌کردن</button>}</ValidatedForm>
     {loading && <p className="muted" role="status">در حال بارگیری سندها…</p>}
-    {!loading && !error && items.length === 0 && <div className="empty-state"><span className="empty-icon" aria-hidden="true">▤</span><h2>{emptyMessage}</h2>{!appliedSearch && <Link className="button primary" href="/workspace/documents/new">ساخت سند</Link>}</div>}
+    {!loading && !error && items.length === 0 && <p className="gallery-empty">{emptyMessage}</p>}
     {!loading && !error && items.length === 0 && !appliedSearch && <div className="setup-card"><h2>ساخت اولین گواهی</h2><p>با راهنمای گام‌به‌گام، برای هر نام یک گواهی بسازید.</p><Link className="button" href="/workspace/first-certificate">شروع راهنما</Link></div>}
-    {!!items.length && <div className="document-table"><div className="document-row table-head"><span>عنوان سند</span><span>آخرین تغییر</span><span>عملیات</span></div>{items.map(doc => <article className="document-row" key={doc.id}><Link className="document-title" href={`/workspace/documents/${doc.id}/edit`}><span className="document-icon" aria-hidden="true">▤</span>{doc.title}</Link><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time><div className="row-actions"><Link className="text-button" href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link><button className="text-button" type="button" disabled={pending === doc.id} onClick={() => void duplicate(doc)}>تکثیر</button><button className="text-button danger-text" type="button" disabled={pending === doc.id} onClick={() => setConfirmDelete(doc)}>حذف</button></div></article>)}</div>}
+    {!!items.length && <div className="document-gallery">{items.map(doc => <article className="gallery-card" key={doc.id}>
+      <Link className="gallery-open" href={`/workspace/documents/${doc.id}/edit`} aria-label={`باز کردن ${doc.title}`}><DocumentThumbnail id={doc.id} /></Link>
+      <div className="gallery-card-info">
+        <Link className="gallery-card-title" href={`/workspace/documents/${doc.id}/edit`}>{doc.title}</Link>
+        <div className="gallery-card-bottom"><time dateTime={doc.updatedAt}>{dateFormatter.format(new Date(doc.updatedAt))}</time>
+          <details className="gallery-menu"><summary aria-label={`عملیات ${doc.title}`} title="عملیات سند">⋮</summary>
+            <div className="gallery-menu-items"><Link href={`/workspace/documents/${doc.id}/edit`}>بازکردن</Link>
+              <button type="button" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void duplicate(doc); }}>تکثیر</button>
+              <button type="button" className="danger-text" disabled={pending === doc.id} onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setConfirmDelete(doc); }}>حذف</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </article>)}</div>}
     {cursor && <div className="load-more"><PrimaryButton type="button" disabled={loading} onClick={() => void load(appliedSearch, cursor, true)}>نمایش سندهای بیشتر</PrimaryButton></div>}
     {confirmDelete && <div className="dialog-backdrop" role="presentation"><section className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-title"><h2 id="delete-title">حذف سند؟</h2><p>«{confirmDelete.title}» از فضای کار شما برداشته می‌شود. نسخه‌ای که پردازش‌های قبلی استفاده کرده‌اند ممکن است در تاریخچه باقی بماند.</p><div className="actions"><button className="button" type="button" onClick={() => setConfirmDelete(null)}>انصراف</button><button className="button danger" type="button" disabled={pending === confirmDelete.id} onClick={() => void remove()}>{pending === confirmDelete.id ? "در حال حذف…" : "حذف سند"}</button></div></section></div>}
+    </section>
   </WorkspaceFrame>;
 }
 

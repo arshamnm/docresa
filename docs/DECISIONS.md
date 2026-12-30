@@ -176,6 +176,29 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `apps/web/src/app/layout.tsx`, `theme-toggle.tsx`, `ui.css` and `editor/editor.module.css`.
 - Verification: [S0035-C02](tracking/sessions/S0035.md#s0035-c02--shared-theme).
 
-Append `## DEC-0002 — Title` using the next unused ID. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
+## DEC-0015 — Use a full-width workspace dashboard
+
+- Date: 2026-12-30
+- Status: active
+- Source: User request in [S0042](tracking/sessions/S0042.md).
+- Problem: The centered workspace frame limits the space available for document and dataset work.
+- Decision: Use the full viewport width with a collapsible right navigation rail. Save the rail preference and default to icons on small screens.
+- Reason: The workspace gains horizontal room while navigation remains available.
+- Consequences: The shared workspace shell changes across workspace routes. The editor retains its separate layout.
+- Affected files: `apps/web/src/app/components.tsx`, `apps/web/src/app/ui.css`.
+- Verification: [S0042-C01](tracking/sessions/S0042.md#s0042-c01) and [S0042-C02](tracking/sessions/S0042.md#s0042-c02).
+
+## DEC-0016 — Use a document gallery
+
+- Date: 2026-12-30
+- Status: active
+- Source: User reference and request in [S0043](tracking/sessions/S0043.md).
+- Decision: Show a blank A4 template tile and import action above a responsive gallery of saved documents. Render previews with the existing shared renderer.
+- Reason: Visual previews help identify designs and leave room for a future template collection.
+- Consequences: Visible previews request document details lazily. Existing search, pagination and document actions remain available.
+- Affected files: `apps/web/src/app/workspace-client.tsx`, `document-thumbnail.tsx`, `ui.css`.
+- Verification: [S0043-C02](tracking/sessions/S0043.md#s0043-c02).
+
+Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.

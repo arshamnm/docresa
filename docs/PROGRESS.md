@@ -3,9 +3,25 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0041](tracking/sessions/S0041.md)
+- Last session: [S0049](tracking/sessions/S0049.md)
 
 ## Current reality
+
+[S0049](tracking/sessions/S0049.md) records the dashboard checkpoint and the instruction to commit each future requested change separately.
+
+[S0048](tracking/sessions/S0048.md) reduces recent preview sizes. Chromium confirmed seven cards fit one row at 1366 × 768 without scrolling.
+
+[S0047](tracking/sessions/S0047.md) removes preview gutters by matching each card preview to its document proportions. Chromium verified the rendered page edges.
+
+[S0046](tracking/sessions/S0046.md) enlarges the blank template tile and centers the larger recent-document previews. Focused Chromium and web checks passed.
+
+[S0045](tracking/sessions/S0045.md) compacts the documents gallery and moves search into the recent-documents heading row. Chromium confirmed one row fits at 1366 × 768.
+
+[S0044](tracking/sessions/S0044.md) confines dashboard content scrolling to its pane. Chromium confirmed that the header, right navigation and footer stay in place on desktop and mobile.
+
+[S0043](tracking/sessions/S0043.md) adds the blank A4 template tile and recent-document gallery with rendered previews. Focused Chromium and web checks passed. H02 remains in progress.
+
+[S0042](tracking/sessions/S0042.md) makes the workspace full width and adds a collapsible right navigation rail. Focused Chromium, TypeScript and lint checks passed. H02 remains in progress.
 
 [S0041](tracking/sessions/S0041.md) updates the editor toolbar to use preview and save icons and gives generation the wider primary treatment. Web checks passed. H02 remains in progress.
 
@@ -87,6 +103,20 @@ Task and gate statuses are authoritative in those records. This file is the curr
 - Direction A (مسیر الف) is locked as the approved Phase 1 frontend visual design in [S0005](tracking/sessions/S0005.md). Use the [selected gallery](ui_design/selected.html), [editor](ui_design/editor.html) and [design handoff](ui_design/README.md) as implementation references.
 
 ## Exact next action
+
+Review the smaller previews in the next authorized UI iteration.
+
+Review the document preview edges in the next authorized UI iteration.
+
+Review the document cards in the next authorized UI iteration.
+
+Review the compact documents layout in the next authorized UI iteration.
+
+Review the fixed dashboard shell and independent content scrolling in the next authorized UI iteration.
+
+Review the document gallery and template tile in the next authorized UI iteration.
+
+Review the full-width workspace and right navigation rail during the next authorized UI flow iteration. Continue the outstanding H02 review described below.
 
 Review [QA findings 01–02](QA_REPORT.md#1-issues) first. For an authorized fix, reproduce immediate navigation in `apps/web/src/app/dataset-client.tsx` and wide-table scrolling in `apps/web/src/app/ui.css`, then retest against the report’s pass conditions.
 
