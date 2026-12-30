@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0058](tracking/sessions/S0058.md)
+- Last session: [S0059](tracking/sessions/S0059.md)
 
 ## Current reality
+
+[S0059](tracking/sessions/S0059.md) previews the longest selected row automatically. The four App Modifications changes have focused browser and web checks.
 
 [S0058](tracking/sessions/S0058.md) adds a persistent configuration continuation action with validation.
 

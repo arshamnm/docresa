@@ -83,25 +83,17 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
   rowIndices: number[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState(0);
   const [status, setStatus] = useState("");
   const [overflowIds, setOverflowIds] = useState<string[]>([]);
-  const longestPosition = useMemo(() => {
-    const indexes = new Map(dataset.data.columns.map((column, index) => [column.id, index]));
-    let longest = 0, size = -1;
-    rowIndices.forEach((rowIndex, position) => {
+  const rowIndex = useMemo(() => {
+    let longest: number | undefined, size = -1;
+    rowIndices.forEach(rowIndex => {
       const row = dataset.data.rows[rowIndex] ?? [];
-      const length = variables.reduce((max, variable) => {
-        const mapping = mappings[variable.id];
-        const value = mapping?.source === "column" && mapping.columnId ? row[indexes.get(mapping.columnId) ?? -1] : variable.defaultValue;
-        return Math.max(max, value?.length ?? 0);
-      }, 0);
-      if (length > size) { size = length; longest = position; }
+      const length = row.reduce((total, value) => total + [...value].length, 0);
+      if (length > size) { size = length; longest = rowIndex; }
     });
     return longest;
-  }, [dataset, variables, mappings, rowIndices]);
-  useEffect(() => { setPosition(0); }, [rowIndices.join(","), document.currentRevisionId, dataset.currentRevisionId]);
-  const rowIndex = rowIndices[Math.min(position, Math.max(rowIndices.length - 1, 0))];
+  }, [dataset.data.rows, rowIndices]);
 
   useEffect(() => {
     let current = true;
@@ -140,20 +132,13 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
   }, [dataset, document, mappings, rowIndex, variables]);
 
   if (rowIndices.length === 0) return null;
-  return <section className="generation-section"><h2>پیش‌نمایش ردیف انتخاب‌شده</h2>
+  return <section className="generation-section"><h2>پیش‌نمایش طولانی‌ترین ردیف</h2>
     <p>منبع پیش‌نمایش دادهٔ واقعی مجموعه‌داده است. نسخهٔ سند <bdi>{document.currentRevisionId}</bdi> · نسخهٔ داده <bdi>{dataset.currentRevisionId}</bdi></p>
-    <div className="generation-preview-controls">
-      <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(0)}>نخستین</button>
-      <button className="button secondary" type="button" disabled={position === longestPosition} onClick={() => setPosition(longestPosition)}>طولانی‌ترین نام</button>
-      <button className="button secondary" type="button" disabled={position === 0} onClick={() => setPosition(value => Math.max(0, value - 1))}>قبلی</button>
-      <label>ردیف<select value={rowIndex} onChange={event => setPosition(Number(event.target.selectedOptions[0].dataset.position))}>{rowIndices.map((index, itemPosition) => <option key={index} value={index} data-position={itemPosition}>ردیف اصلی {index + 1}</option>)}</select></label>
-      <button className="button secondary" type="button" disabled={position >= rowIndices.length - 1} onClick={() => setPosition(value => Math.min(rowIndices.length - 1, value + 1))}>بعدی</button>
-      <span>{new Intl.NumberFormat("fa-IR").format(position + 1)} از {new Intl.NumberFormat("fa-IR").format(rowIndices.length)} ردیف انتخاب‌شده</span>
-    </div>
-    <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${rowIndex + 1}`} />
+    <p>ردیف {new Intl.NumberFormat("fa-IR").format((rowIndex ?? 0) + 1)} از داده‌های انتخاب‌شده، بر اساس مجموع طول خانه‌ها</p>
+    <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${(rowIndex ?? 0) + 1}`} />
     {status && <p aria-live="polite">{status}</p>}
-    <p>این پیش‌نمایش یک ردیف را نشان می‌دهد. برای بررسی چیدمان، نخستین و طولانی‌ترین نام را ببینید.</p>
-    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {rowIndex + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
+    <p>این پیش‌نمایش برای بررسی چیدمان است. اعتبارسنجی همهٔ ردیف‌های انتخاب‌شده انجام می‌شود.</p>
+    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {(rowIndex ?? 0) + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
   </section>;
 }
 

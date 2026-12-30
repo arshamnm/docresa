@@ -7,7 +7,7 @@ const datasetId = '10000000-0000-4000-a000-000000000002';
 const batchId = '10000000-0000-4000-a000-000000000003';
 const doc = { id, title: 'گواهی', design, currentRevisionId: id };
 const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevisionId: datasetId,
-  data: { schemaVersion: 1, columns: [{ id: 'name', header: 'نام' }], rows: [['مریم']] } };
+  data: { schemaVersion: 1, columns: [{ id: 'name', header: 'نام' }], rows: [['مریم'], ['محمدرضا احمدی']] } };
 
 (async () => {
   const browser = await chromium.launch();
@@ -37,6 +37,8 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     assert.equal(await page.locator('.side-nav').count(), 0);
     await page.locator('.wizard-data select').selectOption(datasetId);
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
+    await page.getByRole('img', { name: 'پیش‌نمایش ردیف 2' }).waitFor();
+    assert.equal(await page.locator('.generation-preview-controls').count(), 0);
     // This fixture has no document variables.
     await page.getByRole('button', { name: 'ادامه به پردازش' }).click();
     await page.getByRole('button', { name: 'ادامه و شروع تولید' }).click();
