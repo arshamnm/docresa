@@ -122,7 +122,7 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
       const overflowing = [...result.svg.querySelectorAll<HTMLElement>("[data-overflow-policy]")]
         .filter(element => element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
       setOverflowIds([...new Set(overflowing.map(element => element.closest("[data-element-id]")?.getAttribute("data-element-id")).filter((id): id is string => Boolean(id)))]);
-      setStatus(overflowing.length > 0 ? `ردیف ${rowIndex + 1}: متن از محدودهٔ طراحی بیرون می‌زند.` : `پیش‌نمایش ردیف ${rowIndex + 1} آماده است.`);
+      setStatus(overflowing.length > 0 ? `ردیف ${rowIndex + 1}: متن از محدودهٔ طراحی بیرون می‌زند.` : "");
     }).catch(reason => {
       if (current) setStatus(reason instanceof Error ? `پیش‌نمایش آماده نشد: ${reason.message}` : "پیش‌نمایش آماده نشد.");
     });
@@ -132,9 +132,10 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
   if (rowIndices.length === 0) return <p dir="rtl" role="status">برای پیش‌نمایش دست‌کم یک ردیف انتخاب کنید.</p>;
   return <section className="wizard-rendered-preview"><h2 className="wizard-sr-only">پیش‌نمایش طولانی‌ترین ردیف</h2>
     <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${(rowIndex ?? 0) + 1}`} />
-    <div className="wizard-preview-caption" dir="rtl"><p>پیش‌نمایش طولانی‌ترین ردیف · {new Intl.NumberFormat("fa-IR").format((rowIndex ?? 0) + 1)}</p>
-    {status && <p aria-live="polite">{status}</p>}
-    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {(rowIndex ?? 0) + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}</div>
+    {(status || overflowIds.length > 0) && <div className="wizard-preview-caption" dir="rtl">
+      {status && <p aria-live="polite">{status}</p>}
+      {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {(rowIndex ?? 0) + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
+    </div>}
   </section>;
 }
 

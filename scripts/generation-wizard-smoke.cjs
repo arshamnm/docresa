@@ -40,6 +40,9 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await panel.locator('select').selectOption(datasetId);
     const panelBox = await panel.boundingBox(), stageBox = await stage.boundingBox();
     assert.ok(panelBox && stageBox && panelBox.x > stageBox.x && panelBox.y === stageBox.y);
+    assert.ok(Math.abs(panelBox.width - 683) < 2);
+    const rotation = await page.locator('.wizard-editable-preview').evaluate(el => getComputedStyle(el).transform);
+    assert.ok(rotation.startsWith('matrix(0.996'));
     const edit = page.getByRole('link', { name: 'ویرایش سند' });
     await page.locator('.wizard-editable-preview').hover();
     await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await edit.elementHandle());
@@ -52,6 +55,8 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
     await page.getByRole('img', { name: 'پیش‌نمایش ردیف 2' }).waitFor();
+    await page.locator('.generation-preview svg').waitFor();
+    assert.equal(await page.locator('.wizard-preview-caption').count(), 0);
     assert.ok(await panel.getByRole('button', { name: 'ادامه به پردازش' }).isVisible());
     if (process.env.WIZARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.WIZARD_SCREENSHOT_DIR, 'step3.png') });
     assert.equal(await page.locator('.generation-preview-controls').count(), 0);

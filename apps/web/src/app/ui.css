@@ -456,7 +456,7 @@ body:has(.wizard) > .site-notices { display: none; }
 
 .wizard:has(.wizard-workspace) { height: 100dvh; min-height: 0; overflow: hidden; }
 .wizard:has(.wizard-workspace) .wizard-header { flex: none; position: relative; }
-.wizard-workspace { --panel-width: clamp(320px, 34vw, 480px); position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.wizard-workspace { --panel-width: min(50vw, 720px); position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .wizard-stage {
   position: absolute; inset: 0; direction: ltr; display: flex; align-items: center; justify-content: center;
   padding: 24px calc(var(--panel-width) - 36px) 24px 24px; box-sizing: border-box;
@@ -477,6 +477,8 @@ body:has(.wizard) > .site-notices { display: none; }
 .wizard-panel-footer { flex: none; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--surface); }
 .wizard-panel-footer .wizard-actions { margin: 0; }
 .wizard-editable-preview { position: relative; display: grid; place-items: center; max-width: 100%; max-height: 100%; }
+.wizard-editable-preview, .wizard-rendered-preview .generation-preview { transform: rotate(-5deg); }
+.wizard-edit-overlay .button { transform: rotate(5deg); }
 .wizard-stage .wizard-paper { width: auto; min-height: 0; padding: 0; border-radius: 0; background: transparent; }
 .wizard-stage :is(.wizard-paper, .generation-preview) svg {
   display: block; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 155px);

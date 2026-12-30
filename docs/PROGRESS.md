@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0060](tracking/sessions/S0060.md)
+- Last session: [S0061](tracking/sessions/S0061.md)
 
 ## Current reality
+
+[S0061](tracking/sessions/S0061.md) widens the wizard panel, rotates previews and removes normal step 3 captions. Focused checks passed.
 
 [S0060](tracking/sessions/S0060.md) places the wizard previews beside a full-height settings panel with bottom navigation. Desktop and narrow-screen Chromium checks passed.
 
