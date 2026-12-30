@@ -4,7 +4,9 @@ import Link from "next/link";
 
 const steps = ["انتخاب سند", "تنظیم داده‌ها", "تنظیم پردازش", "پردازش"];
 
-export function WizardFrame({ step, children }: { step: number; children: React.ReactNode }) {
+export function WizardFrame({ step, children, preview, footer }: {
+  step: number; children: React.ReactNode; preview?: React.ReactNode; footer?: React.ReactNode;
+}) {
   return <main className="wizard" dir="rtl">
     <header className="wizard-header">
       <Link className="button" href="/workspace">بازگشت به فضای کار</Link>
@@ -15,7 +17,13 @@ export function WizardFrame({ step, children }: { step: number; children: React.
       </ol></nav>
       <strong>تولید گروهی</strong>
     </header>
-    <div className="wizard-body">{children}</div>
+    {preview !== undefined ? <div className="wizard-workspace">
+      <div className="wizard-stage" dir="ltr">{preview}</div>
+      <aside className="wizard-panel" dir="rtl">
+        <div className="wizard-panel-content">{children}</div>
+        {footer && <div className="wizard-panel-footer">{footer}</div>}
+      </aside>
+    </div> : <div className="wizard-body">{children}</div>}
   </main>;
 }
 

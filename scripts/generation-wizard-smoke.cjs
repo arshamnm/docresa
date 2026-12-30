@@ -35,9 +35,25 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.getByRole('navigation', { name: 'مراحل تولید' }).getByText('پردازش', { exact: true }).waitFor();
     await page.locator('.wizard-paper svg').waitFor();
     assert.equal(await page.locator('.side-nav').count(), 0);
-    await page.locator('.wizard-data select').selectOption(datasetId);
+    const panel = page.locator('.wizard-panel');
+    const stage = page.locator('.wizard-stage');
+    await panel.locator('select').selectOption(datasetId);
+    const panelBox = await panel.boundingBox(), stageBox = await stage.boundingBox();
+    assert.ok(panelBox && stageBox && panelBox.x > stageBox.x && panelBox.y === stageBox.y);
+    const edit = page.getByRole('link', { name: 'ویرایش سند' });
+    await page.locator('.wizard-editable-preview').hover();
+    await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await edit.elementHandle());
+    if (process.env.WIZARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.WIZARD_SCREENSHOT_DIR, 'step2.png') });
+    await page.setViewportSize({ width: 390, height: 780 });
+    const mobilePanel = await panel.boundingBox(), mobileStage = await stage.boundingBox();
+    assert.ok(mobilePanel && mobileStage && mobilePanel.y > mobileStage.y);
+    const mobileFooter = await page.locator('.wizard-panel-footer').boundingBox();
+    assert.ok(mobileFooter && mobileFooter.y + mobileFooter.height <= 781);
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
     await page.getByRole('img', { name: 'پیش‌نمایش ردیف 2' }).waitFor();
+    assert.ok(await panel.getByRole('button', { name: 'ادامه به پردازش' }).isVisible());
+    if (process.env.WIZARD_SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.WIZARD_SCREENSHOT_DIR, 'step3.png') });
     assert.equal(await page.locator('.generation-preview-controls').count(), 0);
     // This fixture has no document variables.
     await page.getByRole('button', { name: 'ادامه به پردازش' }).click();

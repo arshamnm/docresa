@@ -116,8 +116,6 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     }).then(async result => {
       if (!current) return;
       host.replaceChildren(result.svg);
-      result.svg.style.width = "100%";
-      result.svg.style.height = "auto";
       await globalThis.document.fonts.ready;
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (!current) return;
@@ -131,14 +129,12 @@ function GenerationPreview({ document, dataset, variables, mappings, rowIndices 
     return () => { current = false; };
   }, [dataset, document, mappings, rowIndex, variables]);
 
-  if (rowIndices.length === 0) return null;
-  return <section className="generation-section"><h2>پیش‌نمایش طولانی‌ترین ردیف</h2>
-    <p>منبع پیش‌نمایش دادهٔ واقعی مجموعه‌داده است. نسخهٔ سند <bdi>{document.currentRevisionId}</bdi> · نسخهٔ داده <bdi>{dataset.currentRevisionId}</bdi></p>
-    <p>ردیف {new Intl.NumberFormat("fa-IR").format((rowIndex ?? 0) + 1)} از داده‌های انتخاب‌شده، بر اساس مجموع طول خانه‌ها</p>
+  if (rowIndices.length === 0) return <p dir="rtl" role="status">برای پیش‌نمایش دست‌کم یک ردیف انتخاب کنید.</p>;
+  return <section className="wizard-rendered-preview"><h2 className="wizard-sr-only">پیش‌نمایش طولانی‌ترین ردیف</h2>
     <div className="generation-preview" ref={hostRef} role="img" aria-label={`پیش‌نمایش ردیف ${(rowIndex ?? 0) + 1}`} />
+    <div className="wizard-preview-caption" dir="rtl"><p>پیش‌نمایش طولانی‌ترین ردیف · {new Intl.NumberFormat("fa-IR").format((rowIndex ?? 0) + 1)}</p>
     {status && <p aria-live="polite">{status}</p>}
-    <p>این پیش‌نمایش برای بررسی چیدمان است. اعتبارسنجی همهٔ ردیف‌های انتخاب‌شده انجام می‌شود.</p>
-    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {(rowIndex ?? 0) + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}
+    {overflowIds.length > 0 && <ul>{overflowIds.map(id => <li key={id}>سرریز متن در ردیف {(rowIndex ?? 0) + 1} · <Link href={`/workspace/documents/${document.id}/edit?elementId=${encodeURIComponent(id)}`}>ویرایش {findElement(document.design.elements, id)?.name ?? "کادر متن"}</Link></li>)}</ul>}</div>
   </section>;
 }
 
@@ -383,7 +379,29 @@ export function GenerationSetupPage() {
     setSelectedRows(current => { const next = new Set(current); if (checked) next.add(index); else next.delete(index); return next; }); setValidation(null);
   }
 
-  return <WizardFrame step={step}>
+  const preview = step === 1
+    ? document ? <div className="wizard-editable-preview">
+      <WizardDocumentPreview design={document.design} />
+      <Link className="wizard-edit-overlay" href={`/workspace/documents/${encodeURIComponent(document.id)}/edit`}><span className="button primary">ویرایش سند</span></Link>
+    </div> : <p role="status">در حال بارگیری سند…</p>
+    : step === 2 && document && dataset
+      ? <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
+          rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
+      : undefined;
+  const footer = step === 1 ? <div className="wizard-actions">
+    <button className="button primary" type="button" disabled={!document || !dataset || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
+    <button className="button" type="button" onClick={() => setStep(0)}>بازگشت</button>
+  </div> : step === 2 ? <div className="wizard-actions">
+    <button className="button primary" type="button"
+      disabled={busy || (!uncertain && (!document || !dataset || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) ||
+        variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0) ||
+        (Boolean(validation?.canGenerate && validation.warningCodes.length) && !acknowledged)))}
+      onClick={() => { if (uncertain || validation?.canGenerate) void submitBatch(); else void validate(); }}>
+      {busy ? "در حال بررسی…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : validation?.canGenerate ? "ادامه و شروع تولید" : "ادامه به پردازش"}
+    </button>
+    {!uncertain && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}>بازگشت به تنظیم داده‌ها</button>}
+  </div> : undefined;
+  return <WizardFrame step={step} preview={step === 1 || step === 2 ? preview ?? <p role="status">در حال آماده‌سازی پیش‌نمایش…</p> : undefined} footer={footer}>
     <Heading title={step === 0 ? "انتخاب سند" : step === 1 ? "تنظیم داده‌ها" : "تنظیم پردازش"} description={step === 1 ? "طرح سند را بررسی و داده‌های تولید را انتخاب کنید." : step === 2 ? "اتصال متغیرها و تنظیمات خروجی را بررسی کنید." : "یک سند ذخیره‌شده برای تولید انتخاب کنید."} />
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
@@ -405,11 +423,7 @@ export function GenerationSetupPage() {
         <label>سند<select value={documentId} onChange={event => setDocumentId(event.target.value)}><option value="">انتخاب سند</option>{documents.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
         <button className="button primary" type="button" disabled={!document} onClick={() => setStep(1)}>ادامه</button>
       </section>}
-      {step === 1 && <div className="wizard-columns">
-      <section className="wizard-preview" dir="rtl"><h2>پیش‌نمایش سند</h2>
-        {document ? <><WizardDocumentPreview design={document.design} /><Link className="button" href={`/workspace/documents/${encodeURIComponent(document.id)}/edit`}>ویرایش سند</Link></> : <p role="status">در حال بارگیری سند…</p>}
-      </section>
-      <div className="wizard-data" dir="rtl">
+      {step === 1 && <>
       <section className="generation-section"><h2>مجموعه‌داده</h2><div className="generation-selects">
         <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       </div></section>
@@ -418,7 +432,7 @@ export function GenerationSetupPage() {
           <button type="button" className="button" onClick={() => openRecipient("paste")}>چسباندن داده‌ها</button>
           <Link className="button" href={`/workspace/datasets/new?documentId=${encodeURIComponent(documentId)}`}>وارد کردن فایل</Link>
           {dataset && <Link className="button" href={`/workspace/datasets/${encodeURIComponent(dataset.id)}?documentId=${encodeURIComponent(documentId)}`}>ویرایش داده‌ها</Link>}</div></section>
-      </div></div>}
+      </>}
       {step === 2 && document && dataset && <>
         <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
           const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
@@ -449,22 +463,8 @@ export function GenerationSetupPage() {
           {validation.warningCodes.length > 0 && <label className="generation-confirm"><input type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />هشدارها را بررسی کردم</label>}
           {validation.canGenerate && <Notice inline>این بررسی همهٔ مقادیر را پوشش می‌دهد. چیدمان هر پیش‌نمایش در مرورگر سنجیده می‌شود؛ ردیف‌های پیش‌نمایش‌نشده هنوز از نظر چیدمان تأیید نشده‌اند.</Notice>}
         </section>}
-        <GenerationPreview document={document} dataset={dataset} variables={variables} mappings={mappings}
-          rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
       </>}
       </fieldset>
-      {step === 1 && <div className="wizard-actions"><button className="button primary" type="button" disabled={!document || !dataset || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
-        <button className="button" type="button" onClick={() => setStep(0)}>بازگشت</button></div>}
-      {step === 2 && <div className="wizard-actions wizard-config-actions">
-        <button className="button primary" type="button"
-          disabled={busy || (!uncertain && (!document || !dataset || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) ||
-            variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0) ||
-            (Boolean(validation?.canGenerate && validation.warningCodes.length) && !acknowledged)))}
-          onClick={() => { if (uncertain || validation?.canGenerate) void submitBatch(); else void validate(); }}>
-          {busy ? "در حال بررسی…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : validation?.canGenerate ? "ادامه و شروع تولید" : "ادامه به پردازش"}
-        </button>
-        {!uncertain && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}>بازگشت به تنظیم داده‌ها</button>}
-      </div>}
       {recipientMode && <dialog ref={recipientDialog} className="confirm-dialog" onCancel={() => { if (!recipientBusy) setRecipientMode(null); }}>
         <form className="stack-form" onSubmit={event => void createRecipient(event)}><h2>{recipientMode === "paste" ? "چسباندن داده‌ها" : "ساخت مجموعه‌داده"}</h2>
           <label>نام مجموعه‌داده<input required maxLength={200} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>

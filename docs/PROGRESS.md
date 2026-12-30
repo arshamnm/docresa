@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0059](tracking/sessions/S0059.md)
+- Last session: [S0060](tracking/sessions/S0060.md)
 
 ## Current reality
+
+[S0060](tracking/sessions/S0060.md) places the wizard previews beside a full-height settings panel with bottom navigation. Desktop and narrow-screen Chromium checks passed.
 
 [S0059](tracking/sessions/S0059.md) previews the longest selected row automatically. The four App Modifications changes have focused browser and web checks.
 

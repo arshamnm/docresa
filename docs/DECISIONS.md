@@ -243,6 +243,17 @@ Read fixed product/technical choices in the [implementation specification](plans
 - Affected files: `generation-client.tsx`, `generation-wizard.tsx`, `generation-progress.tsx`.
 - Verification: [S0055-C01](tracking/sessions/S0055.md#s0055-c01) and [S0055-C02](tracking/sessions/S0055.md#s0055-c02).
 
+## DEC-0021 — Separate the wizard canvas and settings panel
+
+- Date: 2026-12-30
+- Status: active
+- Source: User request in [S0060](tracking/sessions/S0060.md).
+- Decision: Use a shared full-height preview workspace and independently scrolling settings panel for steps 2 and 3. Stack them on narrow screens.
+- Reason: Keep the document visible while adjusting settings and keep navigation within reach.
+- Consequences: The panel can overlap the preview area at constrained desktop widths. Touch devices expose the edit action without hover.
+- Affected files: `generation-wizard.tsx`, `generation-client.tsx`, `ui.css`.
+- Verification: [S0060-C01](tracking/sessions/S0060.md#s0060-c01).
+
 Append the next unused decision ID for subsequent decisions. Include date, active/superseded status, originating task/session, problem, considered options when material, decision, reason, consequences, affected contracts/files, verification and approval evidence when required. Reference existing plan decisions rather than duplicating them. Supersede with a new entry and cross-link; do not erase history.
 
 An agent can record a small reversible implementation choice within authorized scope. Material scope changes, paid dependencies, destructive actions and failed feasibility gates follow the source plan's approval rules. A self-authored decision entry does not supply that approval.
