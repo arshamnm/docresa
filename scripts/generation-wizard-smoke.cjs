@@ -38,7 +38,7 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.locator('.wizard-data select').selectOption(datasetId);
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
     // This fixture has no document variables.
-    await page.getByRole('button', { name: 'اعتبارسنجی تنظیمات' }).click();
+    await page.getByRole('button', { name: 'ادامه به پردازش' }).click();
     await page.getByRole('button', { name: 'ادامه و شروع تولید' }).click();
     await page.getByRole('button', { name: 'دانلود ZIP' }).waitFor();
     assert.equal(submitted, 1);

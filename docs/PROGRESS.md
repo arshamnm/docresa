@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0057](tracking/sessions/S0057.md)
+- Last session: [S0058](tracking/sessions/S0058.md)
 
 ## Current reality
+
+[S0058](tracking/sessions/S0058.md) adds a persistent configuration continuation action with validation.
 
 [S0057](tracking/sessions/S0057.md) renames the final wizard step to «پردازش».
 

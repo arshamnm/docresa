@@ -438,6 +438,7 @@ body:has(.wizard) > .site-notices { display: none; }
 .wizard-paper svg { display: block; width: 100%; max-width: 380px; height: auto; box-shadow: 0 2px 9px #0002; }
 .wizard-data { display: grid; gap: 14px; }
 .wizard-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; align-items: center; }
+.wizard-config-actions { position: sticky; bottom: 0; z-index: 3; padding: 14px 0; background: var(--bg); border-top: 1px solid var(--line); }
 .wizard-progress { max-width: 760px; margin: 0 auto; }
 .wizard-progress-meter { display: flex; align-items: baseline; justify-content: space-between; margin: 28px 0 8px; color: var(--muted); }
 .wizard-progress-meter strong { font-size: 30px; color: var(--accent-dark); }

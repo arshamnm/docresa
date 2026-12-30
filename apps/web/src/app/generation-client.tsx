@@ -456,7 +456,6 @@ export function GenerationSetupPage() {
         </div></section>
         {variables.filter(variable => !mappings[variable.id]?.confirmed).map(variable => <p key={variable.id}><a href={`#mapping-${variable.id}`}>برای ادامه، اتصال {variable.label} را تأیید کنید.</a></p>)}
         {!allRows && selectedRows.size === 0 && <p>برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
-        <button className="button primary" type="button" disabled={busy || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) || variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0)} onClick={() => void validate()}>{busy ? "در حال بررسی همهٔ ردیف‌ها…" : "اعتبارسنجی تنظیمات"}</button>
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
           <ul className="generation-diagnostics">{[...new Map(validation.diagnostics.map(item => [`${item.code}:${item.variableId ?? ""}:${item.columnId ?? ""}:${item.code === "default_substitution" ? "" : item.rowIndex ?? ""}`, item])).values()].map((item, index) => <li key={`${item.code}-${index}`}>{item.code === "unused_column" ? unusedColumnMessage(item.columnId, dataset?.data.columns ?? []) : messages[item.code] ?? item.code}{item.variableId && <> · <a href={`#mapping-${item.variableId}`}>اتصال {variables.find(variable => variable.id === item.variableId)?.label ?? "متغیر"}</a></>}{item.rowIndex !== null && item.code !== "default_substitution" ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>
@@ -469,14 +468,18 @@ export function GenerationSetupPage() {
           rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
       </>}
       </fieldset>
-      {step === 2 && (uncertain || validation?.canGenerate) && <section className="generation-section">
-        <p>{uncertain ? "درخواست قبلی با همان کلید ارسال خواهد شد." : "با تأیید، فایل‌های جداگانه ساخته می‌شوند و در یک فایل ZIP برای دریافت قرار می‌گیرند."}</p>
-        <button className="button primary" type="button" disabled={busy || (!uncertain && Boolean(validation?.warningCodes.length) && !acknowledged)}
-          onClick={() => void submitBatch()}>{busy ? "در حال ارسال…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : "ادامه و شروع تولید"}</button>
-      </section>}
       {step === 1 && <div className="wizard-actions"><button className="button primary" type="button" disabled={!document || !dataset || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
         <button className="button" type="button" onClick={() => setStep(0)}>بازگشت</button></div>}
-      {step === 2 && !uncertain && <div className="wizard-actions"><button className="button" type="button" disabled={busy} onClick={() => setStep(1)}>بازگشت به سند و داده</button></div>}
+      {step === 2 && <div className="wizard-actions wizard-config-actions">
+        <button className="button primary" type="button"
+          disabled={busy || (!uncertain && (!document || !dataset || (Boolean(rerunSetup) && revisionMode === "latest" && !revisionConfirmed) ||
+            variables.some(variable => !mappings[variable.id]?.confirmed) || (!allRows && selectedRows.size === 0) ||
+            (Boolean(validation?.canGenerate && validation.warningCodes.length) && !acknowledged)))}
+          onClick={() => { if (uncertain || validation?.canGenerate) void submitBatch(); else void validate(); }}>
+          {busy ? "در حال بررسی…" : uncertain ? "بررسی دوبارهٔ همان درخواست" : validation?.canGenerate ? "ادامه و شروع تولید" : "ادامه به پردازش"}
+        </button>
+        {!uncertain && <button className="button" type="button" disabled={busy} onClick={() => setStep(1)}>بازگشت به تنظیم داده‌ها</button>}
+      </div>}
       {recipientMode && <dialog ref={recipientDialog} className="confirm-dialog" onCancel={() => { if (!recipientBusy) setRecipientMode(null); }}>
         <form className="stack-form" onSubmit={event => void createRecipient(event)}><h2>{recipientMode === "paste" ? "چسباندن داده‌ها" : "ساخت مجموعه‌داده"}</h2>
           <label>نام مجموعه‌داده<input required maxLength={200} value={recipientName} onChange={event => setRecipientName(event.target.value)} /></label>
