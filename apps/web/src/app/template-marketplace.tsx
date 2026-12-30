@@ -7,7 +7,7 @@ import { renderDocument } from "../../../../packages/renderer/src/index";
 import { createDocumentFromTemplate, searchDocumentTemplates, type DocumentTemplate } from "../api/document-templates";
 import { renderOptions, resolveOwnedAsset } from "./editor/document-rendering";
 
-function TemplateImage({ template }: { template: DocumentTemplate }) {
+function TemplateImage({ template, expanded = false }: { template: DocumentTemplate; expanded?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -15,16 +15,16 @@ function TemplateImage({ template }: { template: DocumentTemplate }) {
     const target = host.current;
     if (!target) return;
     void renderDocument(template.design, {}, { ...renderOptions, assets: { resolve: resolveOwnedAsset } })
-      .then(({ svg }) => { if (active) { svg.setAttribute("aria-hidden", "true"); target.replaceChildren(svg); } })
+      .then(({ svg }) => { if (active) { svg.setAttribute("aria-hidden", "true"); svg.setAttribute("preserveAspectRatio", "xMidYMid meet"); target.replaceChildren(svg); } })
       .catch(() => { if (active) setFailed(true); });
     return () => { active = false; target.replaceChildren(); };
   }, [template]);
-  return <div className="template-image" style={{ aspectRatio: `${template.design.page.width} / ${template.design.page.height}` }} aria-hidden="true"><div ref={host} />{failed && <span>پیش‌نمایش در دسترس نیست</span>}</div>;
+  return <div className="template-image" style={expanded ? { aspectRatio: `${template.design.page.width} / ${template.design.page.height}` } : undefined} aria-hidden="true"><div ref={host} />{failed && <span>پیش‌نمایش در دسترس نیست</span>}</div>;
 }
 
 function TemplateCard({ template, select }: { template: DocumentTemplate; select: (template: DocumentTemplate) => void }) {
   return <button className="template-tile template-choice" type="button" onClick={() => select(template)}>
-    <TemplateImage template={template} /><strong>{template.title}</strong>
+    <TemplateImage template={template} /><span className="template-caption"><strong>{template.title}</strong></span>
   </button>;
 }
 
@@ -108,13 +108,13 @@ export function TemplateMarketplace() {
     <div className="template-tiles">
       <Link className="template-tile" href="/workspace/documents/new">
         <span className="template-paper" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M18 7v22M7 18h22" /></svg></span>
-        <strong>سند خالی</strong><small dir="ltr">A4</small>
+        <span className="template-caption"><strong>سند خالی</strong><small dir="ltr">A4</small></span>
       </Link>
-      <div className="template-tile ai-template"><span className="template-paper" aria-hidden="true"><Sparkles /></span><strong>ساخت با هوش مصنوعی</strong></div>
+      <div className="template-tile ai-template"><span className="template-paper" aria-hidden="true"><Sparkles /></span><span className="template-caption"><strong>ساخت با هوش مصنوعی</strong></span></div>
       {featured.map(template => <TemplateCard key={template.id} template={template} select={select} />)}
       {featuredError && <p role="alert">{featuredError}</p>}
       <button className="template-tile more-template" type="button" onClick={() => { setSearch(""); setQuery(""); setMarketOpen(true); }}>
-        <span className="template-paper" aria-hidden="true">…</span><strong>بیشتر</strong>
+        <span className="template-paper" aria-hidden="true">…</span><span className="template-caption"><strong>بیشتر</strong></span>
       </button>
     </div>
     <dialog ref={marketDialog} className="market-dialog" aria-labelledby="market-title" onClose={() => setMarketOpen(false)}>
@@ -132,7 +132,7 @@ export function TemplateMarketplace() {
     <dialog ref={previewDialog} className="template-preview-dialog" aria-labelledby="template-preview-title" onClose={() => setSelected(null)} onCancel={event => { if (creating) event.preventDefault(); }}>
       {selected && <>
         <header className="market-header"><h2 id="template-preview-title">{selected.title}</h2><button className="button" type="button" disabled={creating} onClick={() => previewDialog.current?.close()}>بستن</button></header>
-        <div className="template-preview-stage"><TemplateImage template={selected} /></div>
+        <div className="template-preview-stage"><TemplateImage template={selected} expanded /></div>
         <footer className="market-footer">{createError && <p role="alert">{createError}</p>}<button className="button primary" type="button" disabled={creating} onClick={() => void create()}>{creating ? "در حال ساخت…" : "انتخاب"}</button></footer>
       </>}
     </dialog>

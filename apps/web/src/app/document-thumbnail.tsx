@@ -9,7 +9,6 @@ import { resolveDefaultPreview } from "./editor/variable-editing";
 export function DocumentThumbnail({ id }: { id: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const [ratio, setRatio] = useState("210 / 297");
   useEffect(() => {
     const target = host.current;
     if (!target) return;
@@ -20,10 +19,10 @@ export function DocumentThumbnail({ id }: { id: string }) {
       started = true;
       try {
         const { design } = await loadDocument(id);
-        const { svg, widthPx, heightPx } = await renderDocument(design, resolveDefaultPreview(design.variables), { ...renderOptions, assets: { resolve: resolveOwnedAsset } });
+        const { svg } = await renderDocument(design, resolveDefaultPreview(design.variables), { ...renderOptions, assets: { resolve: resolveOwnedAsset } });
         if (current) {
-          setRatio(`${widthPx} / ${heightPx}`);
           svg.setAttribute("aria-hidden", "true");
+          svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
           target?.replaceChildren(svg);
         }
       } catch { if (current) setFailed(true); }
@@ -34,5 +33,5 @@ export function DocumentThumbnail({ id }: { id: string }) {
     observer.observe(target);
     return () => { current = false; observer.disconnect(); target.replaceChildren(); };
   }, [id]);
-  return <div className="gallery-preview" style={{ aspectRatio: ratio }} aria-hidden="true"><div className="gallery-paper" ref={host} />{failed && <span className="preview-unavailable">پیش‌نمایش در دسترس نیست</span>}</div>;
+  return <div className="gallery-preview" aria-hidden="true"><div className="gallery-paper" ref={host} />{failed && <span className="preview-unavailable">پیش‌نمایش در دسترس نیست</span>}</div>;
 }

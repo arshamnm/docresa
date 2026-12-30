@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0067](tracking/sessions/S0067.md)
+- Last session: [S0068](tracking/sessions/S0068.md)
 
 ## Current reality
+
+[S0068](tracking/sessions/S0068.md) standardizes template and recent-document card dimensions and contains previews without cropping. Web, mixed-size gallery, marketplace and compact-layout checks passed. Continue the deferred H02 review.
 
 [S0067](tracking/sessions/S0067.md) changes the recent-document menu to «ویرایش» and closes it on outside clicks, focus departure or Escape. Focused web and Chromium checks passed. Continue the deferred H02 review.
 
