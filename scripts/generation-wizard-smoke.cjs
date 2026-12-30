@@ -31,7 +31,7 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
       return r.fulfill({ status: 404 });
     });
     await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
-    await page.getByRole('heading', { name: 'سند و مجموعه‌داده' }).waitFor();
+    await page.getByRole('heading', { name: 'تنظیم داده‌ها' }).waitFor();
     await page.locator('.wizard-paper svg').waitFor();
     assert.equal(await page.locator('.side-nav').count(), 0);
     await page.locator('.wizard-data select').selectOption(datasetId);

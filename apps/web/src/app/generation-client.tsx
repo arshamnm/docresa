@@ -399,7 +399,7 @@ export function GenerationSetupPage() {
   }
 
   return <WizardFrame step={step}>
-    <Heading title={step === 0 ? "انتخاب سند" : step === 1 ? "سند و مجموعه‌داده" : "تنظیم پردازش"} description={step === 1 ? "طرح سند را بررسی و داده‌های تولید را انتخاب کنید." : step === 2 ? "اتصال متغیرها و تنظیمات خروجی را بررسی کنید." : "یک سند ذخیره‌شده برای تولید انتخاب کنید."} />
+    <Heading title={step === 0 ? "انتخاب سند" : step === 1 ? "تنظیم داده‌ها" : "تنظیم پردازش"} description={step === 1 ? "طرح سند را بررسی و داده‌های تولید را انتخاب کنید." : step === 2 ? "اتصال متغیرها و تنظیمات خروجی را بررسی کنید." : "یک سند ذخیره‌شده برای تولید انتخاب کنید."} />
     <div className="generation-form">
       {error && <Notice error>{error}</Notice>}
       <fieldset className="generation-fields" disabled={busy || uncertain}>

@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0055](tracking/sessions/S0055.md)
+- Last session: [S0056](tracking/sessions/S0056.md)
 
 ## Current reality
+
+[S0056](tracking/sessions/S0056.md) updates the generation wizard's data step label.
 
 [S0055](tracking/sessions/S0055.md) adds the fullscreen generation wizard and live batch progress view. Typecheck, lint and mocked Chromium workflow checks passed. Next, verify a real batch with the API and worker.
 
