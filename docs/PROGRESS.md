@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0056](tracking/sessions/S0056.md)
+- Last session: [S0057](tracking/sessions/S0057.md)
 
 ## Current reality
+
+[S0057](tracking/sessions/S0057.md) renames the final wizard step to «پردازش».
 
 [S0056](tracking/sessions/S0056.md) updates the generation wizard's data step label.
 

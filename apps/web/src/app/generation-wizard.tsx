@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-const steps = ["انتخاب سند", "تنظیم داده‌ها", "تنظیم پردازش", "تولید فایل‌ها"];
+const steps = ["انتخاب سند", "تنظیم داده‌ها", "تنظیم پردازش", "پردازش"];
 
 export function WizardFrame({ step, children }: { step: number; children: React.ReactNode }) {
   return <main className="wizard" dir="rtl">
