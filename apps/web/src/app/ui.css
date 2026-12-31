@@ -324,7 +324,9 @@ a.template-tile:hover .template-paper, .gallery-open:hover .gallery-preview { bo
 .generation-map-row .muted { font-size: 12px; }
 .generation-confirm { font-size: 13px; cursor: pointer; }
 .generation-confirm input { accent-color: var(--accent); flex: none; }
-.generation-confirm[data-confirmed="true"] { color: var(--accent); font-weight: 600; }
+.generation-confirm-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; }
+.generation-confirm-toggle:hover { border-color: var(--accent); }
+.generation-confirm-toggle[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent-dark); }
 @container (max-width: 410px) {
   .generation-map-heading { display: none; }
   .generation-map-row { grid-template-columns: minmax(0, 1fr); padding: 5px; }

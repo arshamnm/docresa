@@ -470,7 +470,9 @@ export function GenerationSetupPage() {
             <div role="cell" data-label="متغیر مجموعه‌داده"><select aria-label={`اتصال ${variable.label}`} value={mapping.source === "column" ? mapping.columnId ?? "" : "default"} onChange={event => updateMapping(variable.id, event.target.value === "default" ? { source: "default", columnId: null, confirmed: false } : { source: "column", columnId: event.target.value, confirmed: false })}>
               <option value="default">فقط مقدار پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}
             </select></div>
-            <div role="cell" data-label="بررسی اتصال"><label className="generation-confirm" data-confirmed={mapping.confirmed}><input type="checkbox" aria-label={`تأیید اتصال ${variable.label}`} checked={mapping.confirmed} onChange={event => updateMapping(variable.id, { ...mapping, confirmed: event.target.checked })} />{mapping.confirmed ? "تأیید شده" : "تأیید اتصال"}</label></div>
+            <div role="cell" data-label="بررسی اتصال"><button type="button" className="generation-confirm-toggle" aria-label={`تأیید اتصال ${variable.label}`} aria-pressed={mapping.confirmed} onClick={() => updateMapping(variable.id, { ...mapping, confirmed: !mapping.confirmed })}>
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{mapping.confirmed ? <path d="m3 8 3 3 7-7" /> : <circle cx="8" cy="8" r="5" />}</svg>تأیید اتصال
+            </button></div>
           </div>;
         })}</div>}</section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">

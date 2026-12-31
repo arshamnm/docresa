@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0071](tracking/sessions/S0071.md)
+- Last session: [S0072](tracking/sessions/S0072.md)
 
 ## Current reality
+
+[S0072](tracking/sessions/S0072.md) replaces the step 3 confirmation checkbox with a toggle button. Web and mocked Chromium checks passed. Continue the deferred H02 review.
 
 [S0071](tracking/sessions/S0071.md) aligns step 3 variable connections into three columns with a narrow-panel layout. Web and mocked Chromium checks passed. Continue the deferred H02 review.
 
