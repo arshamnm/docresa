@@ -461,14 +461,16 @@ export function GenerationSetupPage() {
       {dataset && !allRows && !selectedRows.size && <p role="status">برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
       </>}
       {step === 2 && document && dataset && <>
-        <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
+        <section className="generation-section generation-connection-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping" role="table" aria-label="اتصال متغیرها">
+          <div className="generation-map-heading" role="row"><span role="columnheader">متغیر سند</span><span role="columnheader">متغیر مجموعه‌داده</span><span role="columnheader">بررسی اتصال</span></div>
+          {variables.map(variable => {
           const mapping = mappings[variable.id] ?? { source: "default" as const, columnId: null, confirmed: false };
-          return <div className="generation-map-row" id={`mapping-${variable.id}`} key={variable.id}>
-            <div><strong>{variable.label}</strong><div className="muted">{variable.key}{variable.required ? " · الزامی" : " · اختیاری"}</div></div>
-            <select aria-label={`اتصال ${variable.label}`} value={mapping.source === "column" ? mapping.columnId ?? "" : "default"} onChange={event => updateMapping(variable.id, event.target.value === "default" ? { source: "default", columnId: null, confirmed: false } : { source: "column", columnId: event.target.value, confirmed: false })}>
+          return <div className="generation-map-row" role="row" id={`mapping-${variable.id}`} key={variable.id}>
+            <div role="cell" data-label="متغیر سند"><strong>{variable.label}</strong><div className="muted"><bdi>{variable.key}</bdi>{variable.required ? " · الزامی" : " · اختیاری"}</div></div>
+            <div role="cell" data-label="متغیر مجموعه‌داده"><select aria-label={`اتصال ${variable.label}`} value={mapping.source === "column" ? mapping.columnId ?? "" : "default"} onChange={event => updateMapping(variable.id, event.target.value === "default" ? { source: "default", columnId: null, confirmed: false } : { source: "column", columnId: event.target.value, confirmed: false })}>
               <option value="default">فقط مقدار پیش‌فرض</option>{dataset.data.columns.map(column => <option key={column.id} value={column.id}>{column.header}</option>)}
-            </select>
-            <label className="generation-confirm"><input type="checkbox" checked={mapping.confirmed} onChange={event => updateMapping(variable.id, { ...mapping, confirmed: event.target.checked })} />تأیید اتصال</label>
+            </select></div>
+            <div role="cell" data-label="بررسی اتصال"><label className="generation-confirm" data-confirmed={mapping.confirmed}><input type="checkbox" aria-label={`تأیید اتصال ${variable.label}`} checked={mapping.confirmed} onChange={event => updateMapping(variable.id, { ...mapping, confirmed: event.target.checked })} />{mapping.confirmed ? "تأیید شده" : "تأیید اتصال"}</label></div>
           </div>;
         })}</div>}</section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">

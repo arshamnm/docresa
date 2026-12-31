@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0070](tracking/sessions/S0070.md)
+- Last session: [S0071](tracking/sessions/S0071.md)
 
 ## Current reality
+
+[S0071](tracking/sessions/S0071.md) aligns step 3 variable connections into three columns with a narrow-panel layout. Web and mocked Chromium checks passed. Continue the deferred H02 review.
 
 [S0070](tracking/sessions/S0070.md) moves dataset row selection to wizard step 2 and adds searchable selection, a paginated table and bulk controls. Web and mocked Chromium checks passed. Continue the deferred H02 review.
 
