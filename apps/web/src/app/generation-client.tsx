@@ -7,7 +7,7 @@ import { csrfFetch } from "../api/csrf";
 import type { DocresaDocumentV1, Variable } from "../../../../packages/document-schema/src/generated/document-v1";
 import { renderDocument } from "../../../../packages/renderer/src/index";
 import fontManifest from "../../../../packages/renderer/fonts/manifest.json";
-import { createDataset, saveDataset, DatasetDocument, DatasetSummary, listDatasetsForGeneration, loadDataset } from "../api/datasets";
+import { createDataset, saveDataset, DatasetDocument, DatasetSummary, loadDataset } from "../api/datasets";
 import { createColumn, maxDatasetColumns, maxDatasetRows, parseClipboardTable } from "./datasets/dataset-grid";
 import { loadDocument, PersistedDocument } from "../api/documents";
 import { validateGeneration, GenerationBinding, GenerationValidation, GenerationValidationRequest } from "./api/generation";
@@ -16,6 +16,8 @@ import { unusedColumnMessage } from "./generation-diagnostics";
 import { findElement } from "./editor/layer-tree";
 import { WizardDocumentPreview, WizardFrame } from "./generation-wizard";
 import { FilenameTemplateEditor, type FilenamePart } from "./filename-template-editor";
+import { GenerationDatasetPicker } from "./generation-dataset-picker";
+import { GenerationDatasetTable } from "./generation-dataset-table";
 
 type Mapping = { source: "column" | "default"; columnId: string | null; confirmed: boolean };
 
@@ -148,7 +150,6 @@ export function GenerationSetupPage() {
   const [uncertain, setUncertain] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [documents, setDocuments] = useState<Array<{ id: string; title: string }>>([]);
-  const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
   const [documentId, setDocumentId] = useState("");
   const [datasetId, setDatasetId] = useState("");
   const [document, setDocument] = useState<PersistedDocument | null>(null);
@@ -200,8 +201,7 @@ export function GenerationSetupPage() {
         const data = { schemaVersion: 1 as const, columns, rows: rows.map(row => Array.from({ length: width }, (_, i) => row[i] ?? "")) };
         await saveDataset(created.id, data, created.eTag, crypto.randomUUID());
       }
-      setDatasets(current => [created, ...current.filter(item => item.id !== created.id)]);
-      setDatasetId(created.id); setRecipientMode(null); createdRecipient.current = null;
+      selectDataset(created); setRecipientMode(null); createdRecipient.current = null;
     } catch (reason) { setRecipientError(reason instanceof Error ? reason.message : "ساخت مجموعه‌داده انجام نشد."); }
     finally { setRecipientBusy(false); }
   }
@@ -230,6 +230,10 @@ export function GenerationSetupPage() {
     if (!batchId) {
       setDocumentId(query.get("documentId") ?? "");
       setDatasetId(query.get("datasetId") ?? "");
+      const rows = query.get("rows");
+      if (rows !== null) {
+        setAllRows(false); setSelectedRows(new Set(rows.split(",").filter(value => /^\d{1,3}$/.test(value)).map(Number).filter(index => index < maxDatasetRows)));
+      }
       if (query.get("documentId")) setStep(1);
     }
     if (batchId) setStep(1);
@@ -249,14 +253,11 @@ export function GenerationSetupPage() {
   }, []);
 
   useEffect(() => {
-    void Promise.all([
-      fetch("/api/v1/documents?limit=100", { credentials: "include", cache: "no-store" }).then(async response => {
+    void fetch("/api/v1/documents?limit=100", { credentials: "include", cache: "no-store" }).then(async response => {
         if (!response.ok) throw new Error("سندها بارگیری نشدند.");
         const body = await response.json() as { items: Array<{ id: string; title: string }> };
         setDocuments(body.items);
-      }),
-      listDatasetsForGeneration().then(result => setDatasets(result.items)),
-    ]).catch(reason => setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد."));
+      }).catch(reason => setError(reason instanceof Error ? reason.message : "بارگیری انجام نشد."));
   }, []);
 
   useEffect(() => {
@@ -287,7 +288,7 @@ export function GenerationSetupPage() {
         void revisionDate("datasets", datasetId, value.currentRevisionId).then(date => { if (current) setRevisionDates(previous => ({ document: previous?.document ?? "", dataset: date })); })
           .catch(() => { if (current) setError("تاریخ نسخهٔ داده بارگیری نشد."); });
         setSelectedRows(new Set(rerunSetup.selectedRows.filter(index => index < value.data.rows.length)));
-      } else { setSelectedRows(new Set()); setFilenameColumnId(""); } }
+      } else { setSelectedRows(previous => new Set([...previous].filter(index => index < value.data.rows.length))); setFilenameColumnId(""); } }
     }).catch(() => { if (current) setError("مجموعه‌دادهٔ انتخاب‌شده بارگیری نشد."); });
     return () => { current = false; };
   }, [documentId, datasetId, rerunSetup, revisionMode]);
@@ -381,8 +382,26 @@ export function GenerationSetupPage() {
     } finally { sending.current = false; setBusy(false); }
   }
 
+  function selectDataset(item: DatasetSummary) {
+    if (item.id !== datasetId) {
+      const restore = rerunSetup?.datasetId === item.id && rerunSetup.documentId === documentId;
+      setDatasetId(item.id); setAllRows(!restore); setSelectedRows(new Set(restore ? rerunSetup.selectedRows : [])); setFilenameColumnId("");
+    }
+    setValidation(null);
+  }
   function toggleRow(index: number, checked: boolean) {
-    setSelectedRows(current => { const next = new Set(current); if (checked) next.add(index); else next.delete(index); return next; }); setValidation(null);
+    if (!dataset) return;
+    const next = allRows ? new Set(dataset.data.rows.map((_, i) => i)) : new Set(selectedRows);
+    if (checked) next.add(index); else next.delete(index);
+    setAllRows(next.size === dataset.data.rows.length); setSelectedRows(next); setValidation(null);
+  }
+  function toggleAllRows() {
+    setAllRows(!allRows); setSelectedRows(new Set()); setValidation(null);
+  }
+  function editDatasetHref() {
+    const query = new URLSearchParams({ documentId });
+    if (!allRows) query.set("rows", [...selectedRows].sort((a, b) => a - b).join(","));
+    return `/workspace/datasets/${encodeURIComponent(datasetId)}?${query}`;
   }
 
   const preview = step === 1
@@ -395,7 +414,7 @@ export function GenerationSetupPage() {
           rowIndices={allRows ? dataset.data.rows.map((_, index) => index) : [...selectedRows].sort((a, b) => a - b)} />
       : undefined;
   const footer = step === 1 ? <div className="wizard-actions">
-    <button className="button primary" type="button" disabled={!document || !dataset || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
+    <button className="button primary" type="button" disabled={!document || !dataset || !dataset.data.rows.length || (!allRows && !selectedRows.size) || busy} onClick={() => setStep(2)}>ادامه به تنظیم پردازش</button>
     <button className="button" type="button" onClick={() => setStep(0)}>بازگشت</button>
   </div> : step === 2 ? <div className="wizard-actions">
     <button className="button primary" type="button"
@@ -430,14 +449,16 @@ export function GenerationSetupPage() {
         <button className="button primary" type="button" disabled={!document} onClick={() => setStep(1)}>ادامه</button>
       </section>}
       {step === 1 && <>
-      <section className="generation-section"><h2>مجموعه‌داده</h2><div className="generation-selects">
-        <label>مجموعه‌داده<select value={datasetId} onChange={event => setDatasetId(event.target.value)}><option value="">انتخاب مجموعه‌داده</option>{datasets.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      </div></section>
-      <section className="generation-section"><p>{dataset ? `${dataset.data.rows.length} ردیف · ${dataset.data.columns.length} ستون` : "داده‌های دریافت‌کنندگان را انتخاب یا ایجاد کنید."}</p>
-        <div className="actions"><button type="button" className="button" onClick={() => openRecipient("create")}>ساخت مجموعه‌داده</button>
-          <button type="button" className="button" onClick={() => openRecipient("paste")}>چسباندن داده‌ها</button>
-          <Link className="button" href={`/workspace/datasets/new?documentId=${encodeURIComponent(documentId)}`}>وارد کردن فایل</Link>
-          {dataset && <Link className="button" href={`/workspace/datasets/${encodeURIComponent(dataset.id)}?documentId=${encodeURIComponent(documentId)}`}>ویرایش داده‌ها</Link>}</div></section>
+      <section className="generation-section"><div className="dataset-section-heading"><h2>مجموعه‌داده‌ها</h2>
+        <div className="dataset-header-actions"><Link className="button dataset-small-action" href={`/workspace/datasets/new?documentId=${encodeURIComponent(documentId)}`}>وارد کردن</Link>
+          <button type="button" className="button dataset-small-action" onClick={() => openRecipient("paste")}>چسباندن</button>
+          <button type="button" className="button dataset-small-action" onClick={() => openRecipient("create")}>ساخت</button></div></div>
+        <GenerationDatasetPicker selected={dataset} onSelect={selectDataset} />
+      </section>
+      {dataset && <><GenerationDatasetTable key={dataset.currentRevisionId} data={dataset.data} allRows={allRows} selectedRows={selectedRows}
+        onToggle={toggleRow} onToggleAll={toggleAllRows} />
+        <div><Link className="button dataset-small-action" href={editDatasetHref()}>ویرایش داده‌ها</Link></div></>}
+      {dataset && !allRows && !selectedRows.size && <p role="status">برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
       </>}
       {step === 2 && document && dataset && <>
         <section className="generation-section"><h2>اتصال متغیرها</h2>{variables.length === 0 ? <p>این سند متغیر مرجع ندارد و برای هر ردیف مقدار متنی لازم نیست.</p> : <div className="generation-mapping">{variables.map(variable => {
@@ -450,9 +471,6 @@ export function GenerationSetupPage() {
             <label className="generation-confirm"><input type="checkbox" checked={mapping.confirmed} onChange={event => updateMapping(variable.id, { ...mapping, confirmed: event.target.checked })} />تأیید اتصال</label>
           </div>;
         })}</div>}</section>
-        <section className="generation-section"><h2>ردیف‌ها</h2><label className="generation-confirm"><input type="checkbox" checked={allRows} onChange={event => { setAllRows(event.target.checked); setValidation(null); }} />همهٔ {dataset.data.rows.length} ردیف</label>
-          {!allRows && <div className="generation-rows">{dataset.data.rows.map((row, index) => <label key={index}><input type="checkbox" checked={selectedRows.has(index)} onChange={event => toggleRow(index, event.target.checked)} /><span>ردیف {index + 1} · {row.find(value => value.trim())?.slice(0, 48) || "خالی"}</span></label>)}</div>}
-        </section>
         <section className="generation-section"><h2>خروجی</h2><div className="generation-output">
           <div className="generation-format"><span id="output-format-label">نوع فایل</span>
             <div className="generation-format-options" role="group" aria-labelledby="output-format-label">
@@ -477,7 +495,6 @@ export function GenerationSetupPage() {
           </div>
         </div></section>
         {variables.filter(variable => !mappings[variable.id]?.confirmed).map(variable => <p key={variable.id}><a href={`#mapping-${variable.id}`}>برای ادامه، اتصال {variable.label} را تأیید کنید.</a></p>)}
-        {!allRows && selectedRows.size === 0 && <p>برای ادامه دست‌کم یک ردیف را انتخاب کنید.</p>}
         {validation && <section className="generation-section" aria-live="polite"><h2>{validation.canGenerate ? "اعتبارسنجی کامل شد" : "موارد نیازمند اصلاح"}</h2><p>{validation.validRows} ردیف معتبر از {validation.selectedRows} ردیف انتخاب‌شده · {validation.errorCount} خطا</p>
           {validation.layoutValidation === "previewed_rows_only" && <p>چیدمان متن در این بررسی اجرا نمی‌شود؛ پیش‌نمایش ردیف‌ها در مرحلهٔ بعد چیدمان را می‌سنجد.</p>}
           <ul className="generation-diagnostics">{[...new Map(validation.diagnostics.map(item => [`${item.code}:${item.variableId ?? ""}:${item.columnId ?? ""}:${item.code === "default_substitution" ? "" : item.rowIndex ?? ""}`, item])).values()].map((item, index) => <li key={`${item.code}-${index}`}>{item.code === "unused_column" ? unusedColumnMessage(item.columnId, dataset?.data.columns ?? []) : messages[item.code] ?? item.code}{item.variableId && <> · <a href={`#mapping-${item.variableId}`}>اتصال {variables.find(variable => variable.id === item.variableId)?.label ?? "متغیر"}</a></>}{item.rowIndex !== null && item.code !== "default_substitution" ? ` · ردیف ${Number(item.rowIndex) + 1}` : ""}</li>)}</ul>

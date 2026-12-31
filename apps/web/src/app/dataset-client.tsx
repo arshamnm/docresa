@@ -90,9 +90,13 @@ type CellLocation = { row: number; column: number };
 export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   const router = useRouter();
   const [returnDocumentId, setReturnDocumentId] = useState("");
+  const [returnRows, setReturnRows] = useState<string | null>(null);
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("documentId") ?? "";
+    const query = new URLSearchParams(window.location.search);
+    const id = query.get("documentId") ?? "";
     if (/^[0-9a-f-]{36}$/i.test(id)) setReturnDocumentId(id);
+    const rows = query.get("rows");
+    if (rows !== null && rows.length <= 2000 && /^(?:\d{1,3}(?:,\d{1,3})*)?$/.test(rows)) setReturnRows(rows);
   }, []);
   const [dataset, setDataset] = useState<DatasetDocument | null>(null);
   const [table, setTable] = useState<DatasetTable | null>(null);
@@ -300,7 +304,7 @@ export function DatasetEditorPage({ datasetId }: { datasetId: string }) {
   return <WorkspaceFrame active="datasets">
     {leaveGuard}
     <div className="workspace-heading"><div><Link className="quiet-link" href={returnDocumentId
-      ? `/workspace/generation?documentId=${encodeURIComponent(returnDocumentId)}&datasetId=${encodeURIComponent(datasetId)}`
+      ? `/workspace/generation?documentId=${encodeURIComponent(returnDocumentId)}&datasetId=${encodeURIComponent(datasetId)}${returnRows === null ? "" : `&rows=${encodeURIComponent(returnRows)}`}`
       : "/workspace/datasets"}>{returnDocumentId ? "بازگشت به تولید" : "← مجموعه‌داده‌ها"}</Link>
       <div className="page-heading"><div><div className="dataset-title">
         <DatasetIconButton icon="edit" label="تغییر نام" disabled={dirty || saving} onClick={() => void rename()} /><h1>{dataset.name}</h1>

@@ -3,9 +3,11 @@
 - Workflow state: in_progress
 - Active milestone: 1H
 - Next milestone: none
-- Last session: [S0069](tracking/sessions/S0069.md)
+- Last session: [S0070](tracking/sessions/S0070.md)
 
 ## Current reality
+
+[S0070](tracking/sessions/S0070.md) moves dataset row selection to wizard step 2 and adds searchable selection, a paginated table and bulk controls. Web and mocked Chromium checks passed. Continue the deferred H02 review.
 
 [S0069](tracking/sessions/S0069.md) adds confirmed dataset deletion to the list and editor, with autosave protection and version conflict handling. Focused web and Chromium checks passed. Continue the deferred H02 review.
 
@@ -144,7 +146,7 @@ Task and gate statuses are authoritative in those records. This file is the curr
 
 ## Exact next action
 
-Restart the local API to load the new template endpoints, then review the marketplace in the dashboard.
+Continue the deferred H02 frontend review using the wizard changes verified in [S0070](tracking/sessions/S0070.md).
 
 Continue the next authorized dashboard change. H02 remains in progress.
 

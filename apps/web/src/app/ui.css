@@ -482,6 +482,27 @@ body:has(.wizard) > .site-notices { display: none; }
 .wizard-panel-content :is(input, select, textarea) { min-width: 0; max-width: 100%; }
 .wizard-panel-content :is(.generation-selects, .generation-output) label { display: grid; gap: 6px; }
 .wizard-panel-content :is(.generation-selects, .generation-output) select { width: 100%; }
+.dataset-section-heading, .dataset-table-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dataset-section-heading h2, .dataset-table-heading h2 { margin: 0; }
+.dataset-section-heading { margin-bottom: 12px; }
+.dataset-header-actions, .dataset-table-pagination { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.button.dataset-small-action { min-height: 30px; padding: 4px 9px; font-size: 12px; }
+.dataset-picker { position: relative; display: grid; gap: 6px; }
+.dataset-picker > label { color: var(--muted); font-size: 13px; }
+.dataset-picker > input { width: 100%; min-height: 40px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.dataset-picker-popup { position: absolute; inset-inline: 0; top: 100%; z-index: 5; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); box-shadow: 0 5px 15px #182b3526; }
+.dataset-picker-options { max-height: 220px; overflow: auto; }
+.dataset-picker-options [role="option"] { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; cursor: pointer; }
+.dataset-picker-options [role="option"]:hover, .dataset-picker-options [role="option"].active { background: var(--soft); }
+.dataset-picker-options small, .dataset-picker-popup p { color: var(--muted); font-size: 12px; }
+.dataset-picker-popup p { margin: 6px; }
+.generation-dataset-table > p { margin: 8px 0; font-size: 13px; }
+.generation-table-scroll { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.generation-table-scroll table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: start; }
+.generation-table-scroll :is(th, td) { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.generation-table-scroll thead th { position: sticky; top: 0; background: var(--paper); z-index: 1; }
+.generation-table-scroll td { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.dataset-table-pagination { justify-content: center; margin-top: 8px; color: var(--muted); font-size: 12px; }
 .filename-template { display: grid; gap: 8px; }
 .generation-format { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .generation-format-options { display: flex; width: max-content; max-width: 100%; }

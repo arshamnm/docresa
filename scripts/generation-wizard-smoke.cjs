@@ -36,6 +36,12 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.locator('.wizard-paper svg').waitFor();
     assert.equal(await page.locator('.side-nav').count(), 0);
     const panel = page.locator('.wizard-panel');
+    async function selectDataset() {
+      const picker = panel.getByRole('combobox', { name: 'جست‌وجو و انتخاب مجموعه‌داده' });
+      await picker.fill(dataset.name);
+      await panel.getByRole('option', { name: /شرکت‌کنندگان/ }).click();
+      await panel.getByRole('table').waitFor();
+    }
     const stage = page.locator('.wizard-stage');
     const theme = await page.locator('html').getAttribute('data-theme');
     await page.locator('html').evaluate(el => { el.dataset.theme = 'light'; });
@@ -54,7 +60,19 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     }
     await page.locator('.wizard-paper svg').waitFor();
     await assertPreviewFits('.wizard-paper svg');
-    await panel.locator('select').selectOption(datasetId);
+    await selectDataset();
+    const rows = panel.getByRole('table');
+    assert.equal(await rows.getByRole('checkbox', { checked: true }).count(), 2);
+    await panel.getByRole('button', { name: 'لغو انتخاب همه' }).click();
+    assert.equal(await rows.getByRole('checkbox', { checked: true }).count(), 0);
+    await panel.getByRole('button', { name: 'انتخاب همه' }).click();
+    await rows.getByRole('checkbox').first().uncheck();
+    await panel.getByRole('link', { name: 'ویرایش داده‌ها' }).click();
+    await page.waitForURL(`**/workspace/datasets/${datasetId}*`);
+    await page.getByRole('link', { name: 'بازگشت به تولید' }).click();
+    await panel.getByRole('table').waitFor();
+    assert.equal(await panel.getByRole('table').getByRole('checkbox').first().isChecked(), false);
+    assert.equal(await panel.getByRole('table').getByRole('checkbox').nth(1).isChecked(), true);
     const panelBox = await panel.boundingBox(), stageBox = await stage.boundingBox();
     assert.ok(panelBox && stageBox && panelBox.x > stageBox.x && panelBox.y === stageBox.y);
     assert.ok(Math.abs(panelBox.width - 683) < 2);
@@ -87,6 +105,8 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     await page.getByRole('button', { name: 'ادامه و شروع تولید' }).click();
     await page.getByRole('button', { name: 'دانلود ZIP' }).waitFor();
     assert.equal(submitted, 1);
+    assert.deepEqual(validatedBody.rowSelection, { kind: 'indices', indices: [1] });
+    assert.equal(await page.getByRole('heading', { name: 'ردیف‌ها' }).count(), 0);
     assert.ok(polls >= 2);
     assert.equal(await page.locator('.wizard-job-icon.succeeded').count(), 1);
     const variableId = '10000000-0000-4000-a000-000000000004';
@@ -94,7 +114,7 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
     doc.design.variables = [{ id: variableId, key: 'name', label: 'نام', required: false, defaultValue: 'مریم' }];
     doc.design.elements.find(element => element.kind === 'text').segments = [{ kind: 'variable', variableId }];
     await page.goto('http://127.0.0.1:3000/workspace/generation?documentId=' + id);
-    await panel.locator('select').selectOption(datasetId);
+    await selectDataset();
     await page.getByRole('button', { name: 'ادامه به تنظیم پردازش' }).click();
     await page.getByLabel('تأیید اتصال').check();
     await page.getByRole('button', { name: 'PNG' }).click();
@@ -147,6 +167,18 @@ const dataset = { id: datasetId, name: 'شرکت‌کنندگان', currentRevis
       await page.setViewportSize(viewport);
       await assertPreviewFits('.wizard-paper svg');
     }
+    dataset.data.rows = Array.from({ length: 23 }, (_, i) => [`نام ${i + 1}`]);
+    await page.goto(`http://127.0.0.1:3000/workspace/generation?documentId=${id}&datasetId=${datasetId}`);
+    const table = panel.getByRole('table');
+    await table.waitFor();
+    assert.equal(await table.getByRole('checkbox', { checked: true }).count(), 20);
+    await panel.getByRole('button', { name: 'بعدی' }).click();
+    assert.equal(await table.getByRole('checkbox', { checked: true }).count(), 3);
+    await table.getByRole('checkbox').first().uncheck();
+    await panel.getByRole('button', { name: 'قبلی' }).click();
+    assert.equal(await table.getByRole('checkbox', { checked: true }).count(), 20);
+    await panel.getByRole('button', { name: 'بعدی' }).click();
+    assert.equal(await table.getByRole('checkbox', { checked: true }).count(), 2);
     console.log('PASS: fullscreen preview, dataset, validation, submission, polling and ZIP availability');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -26,11 +26,11 @@ export class DatasetApiError extends Error {
   }
 }
 
-export async function listDatasets(search = "", cursor?: string) {
+export async function listDatasets(search = "", cursor?: string, signal?: AbortSignal) {
   const query = new URLSearchParams({ limit: "50" });
   if (search.trim()) query.set("search", search.trim());
   if (cursor) query.set("cursor", cursor);
-  const response = await fetch(`/api/v1/datasets?${query}`, { credentials: "include", cache: "no-store" });
+  const response = await fetch(`/api/v1/datasets?${query}`, { credentials: "include", cache: "no-store", signal });
   if (!response.ok) throw new DatasetApiError(response.status, "فهرست مجموعه‌داده‌ها بارگیری نشد.");
   return await response.json() as { items: DatasetSummary[]; nextCursor: string | null };
 }
@@ -39,12 +39,6 @@ export async function loadDataset(id: string) {
   const response = await fetch(`/api/v1/datasets/${encodeURIComponent(id)}`, { credentials: "include", cache: "no-store" });
   if (!response.ok) throw new DatasetApiError(response.status, "مجموعه‌داده بارگیری نشد.");
   return await response.json() as DatasetDocument;
-}
-
-export async function listDatasetsForGeneration() {
-  const response = await fetch("/api/v1/datasets?limit=100", { credentials: "include", cache: "no-store" });
-  if (!response.ok) throw new DatasetApiError(response.status, "فهرست مجموعه‌داده‌ها بارگیری نشد.");
-  return await response.json() as { items: DatasetSummary[]; nextCursor: string | null };
 }
 
 export async function createDataset(name: string) {
