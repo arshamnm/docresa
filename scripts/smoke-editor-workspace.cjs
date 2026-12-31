@@ -59,11 +59,14 @@ const fixture = require("../packages/document-schema/fixtures/valid/fa-mixed.jso
     await page.getByRole("button", { name: "افزودن متغیر" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
-    await dialog.getByLabel("برچسب نمایشی").fill("نام مهمان");
+    assert.equal(await dialog.getByLabel("مقدار الزامی است").isChecked(), true);
+    await dialog.getByLabel("نام متغیر").fill("نام مهمان");
+    await dialog.getByLabel("مقدار الزامی است").uncheck();
     await dialog.getByRole("button", { name: "ذخیره" }).click();
     assert.match(await page.getByRole("img", { name: /کلید پایدار/ }).getAttribute("title"), /کلید پایدار/);
     await page.getByRole("button", { name: "ویرایش نام مهمان" }).click();
     await dialog.waitFor();
+    assert.equal(await dialog.getByLabel("مقدار الزامی است").isChecked(), false);
     await dialog.getByRole("button", { name: "انصراف" }).click();
     assert.equal(await page.locator('input[type="color"]').count() > 0, true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true);

@@ -39,7 +39,7 @@ export function VariableEditor({ variables, referencedIds, sampleValues, sampleP
   return <section className={styles.layers} aria-label="متغیرهای سند">
     <div className={styles.layerRow}><h2 className={styles.variableName}>متغیرها</h2>
       <button className="button" type="button" disabled={variables.length >= 100} onClick={() => open({
-        id: crypto.randomUUID(), key: nextVariableKey(variables), label: "", required: false, defaultValue: null,
+        id: crypto.randomUUID(), key: nextVariableKey(variables), label: "", required: true, defaultValue: null,
       })}><EditorIcon name="plus" /> افزودن متغیر</button>
     </div>
     {variables.length === 0 && <p className="muted">هنوز متغیری تعریف نشده است.</p>}
